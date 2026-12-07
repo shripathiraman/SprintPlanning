@@ -28,6 +28,7 @@ SOURCES = [
     "scp-jira.js",
     "scp-store.js",
     "scp-tab-config.js",
+    "scp-tab-mapping.js",
     "scp-tab-tickets.js",
     "scp-tab-resources.js",
     "scp-tab-capacity.js",

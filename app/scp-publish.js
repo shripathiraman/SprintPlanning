@@ -34,7 +34,7 @@
   /* ------------------------------------------------------------------ */
 
   publish.squad = function () {
-    return (S().config.jira.team || '').trim();
+    return (SCP.app.planTeam() || '').trim();
   };
 
   publish.parentTitle = function () {
@@ -323,7 +323,7 @@
     var s = S();
     if (SCP.app.noWrite()) { return SCP.app.NO_WRITE; }
     if (!s.plan) { return 'Open a plan first'; }
-    if (!publish.squad()) { return 'Pick the Team (squad) in Config first: it names the published pages'; }
+    if (!publish.squad()) { return 'Map a team to a board in JIRA Mapping first: the team names the published pages'; }
     if (s.planDirty) { return 'Save the plan first: Publish shares the saved plan'; }
     if (s.saving || s.publishing) { return 'Busy…'; }
     var gate = SCP.app.gate('calendar');

@@ -22,7 +22,7 @@ EVIL = P + Q
 
 def hostile_jira(app):
     """Attack strings in every Jira value the planner shows."""
-    fx = {name: app.fixture(name) for name in ("myself", "users", "sprints", "boards", "project", "teams", "issues", "fields")}
+    fx = {name: app.fixture(name) for name in ("myself", "users", "sprints", "boards", "project", "backlogTeams", "issues", "fields", "versions")}
     fx["myself"]["displayName"] = "Shripathi " + EVIL
     fx["users"] = {k: v + EVIL for k, v in fx["users"].items()}
     for s in fx["sprints"]["41"]:
@@ -31,7 +31,8 @@ def hostile_jira(app):
             s["name"] = s["name"] + EVIL
     fx["boards"]["NWD"][0]["name"] = "NWD Scrum board" + EVIL
     fx["project"]["NWD"]["name"] = "Northwind Orders" + EVIL
-    fx["teams"]["cf[11200]"].append("Squad " + EVIL)
+    fx["backlogTeams"].append("Squad " + EVIL)
+    fx["versions"]["NWD"][2]["name"] = "2027.03" + EVIL
     for i in fx["issues"]["2600"]:
         i["summary"] = i["summary"] + EVIL
     for f in fx["fields"]:
@@ -58,7 +59,7 @@ def _(app):
     app.page.evaluate("v => localStorage.setItem('scp-mock-user', v)", "Tester " + EVIL)
     app.reload()
     app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
-    for label in ("Config",):
+    for label in ("Config", "JIRA Mapping"):
         app.tab(label)
     # Open the Sprint 26 plan (a dialog shows the old plan's sprint name)
     app.tab("1 · Sprint Tickets")
@@ -70,7 +71,7 @@ def _(app):
     app.page.fill("[data-act=note][data-id=marc]", "Support " + EVIL)
     app.page.press("[data-act=note][data-id=marc]", "Tab")
     app.settle()
-    for label in ("3 · Capacity", "4 · Planning Calendar", "1 · Sprint Tickets", "Config"):
+    for label in ("3 · Capacity", "4 · Planning Calendar", "1 · Sprint Tickets", "Config", "JIRA Mapping"):
         app.tab(label)
         app.settle(200)
     app.tab("4 · Planning Calendar")
@@ -151,10 +152,12 @@ def _(app):
     app.open("unauthorised", wait_connected=False)
     app.page.evaluate("() => localStorage.setItem('scp-mock-auth-uri', 'javascript:window.__xss=1')")
     app.reload(wait_connected=False)
+    app.mapping()
     app.page.wait_for_selector("[data-test=authorise]")
     check(app.page.get_attribute("[data-test=authorise]", "href") == "#", app.page.get_attribute("[data-test=authorise]", "href"))
     app.page.evaluate("() => localStorage.removeItem('scp-mock-auth-uri')")
     app.reload(wait_connected=False)
+    app.mapping()
     app.page.wait_for_selector("[data-test=authorise]")
     check(app.page.get_attribute("[data-test=authorise]", "href").startswith("https://"), "a real address is kept")
 

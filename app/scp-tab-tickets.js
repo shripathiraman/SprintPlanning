@@ -43,14 +43,14 @@
     return S().jira.sprints.filter(function (s) { return s.state === 'future'; });
   };
 
-  /** What must be set in Config before tickets can load. */
+  /** What must be set in JIRA Mapping before tickets can load. */
   function missingConfig() {
     var c = cfg();
     var miss = [];
-    if (!c.jira.boardId) { miss.push('a project and board'); }
+    if (!c.jira.projectKey) { miss.push('a project'); }
+    if (!SCP.app.planTeam()) { miss.push('a team mapped to a board'); }
     if (!c.jira.issueTypes.length) { miss.push('at least one issue type to plan'); }
     if (!c.fields.dev || !c.fields.ba || !c.fields.sp || !c.fields.team) { miss.push('the four field mappings'); }
-    if (!c.jira.team) { miss.push('the Team (squad)'); }
     return miss;
   }
 
@@ -83,16 +83,18 @@
     function start() {
       var miss = missingConfig();
       if (miss.length) {
-        SCP.app.notice('warn', 'Set ' + ui.esc(miss.join(', ')) + ' in Config first.');
+        SCP.app.notice('warn', 'Set ' + ui.esc(miss.join(', ')) + ' in JIRA Mapping first.');
         return Promise.resolve(false);
       }
       view.busy = true;
       SCP.app.render();
       var prev = p;
-      return SCP.jira.sprintIssues(s.id, cfg()).then(function (issues) {
+      var team = SCP.app.planTeam();
+      return SCP.jira.sprintIssues(s.id, cfg(), team).then(function (issues) {
         S().plan = {
           schemaVersion: 1,
           status: 'open',
+          squad: team,
           sprint: toSprint(s),
           loadedAt: new Date().toISOString(),
           changesSince: null,
@@ -173,7 +175,7 @@
     if (!p || !SCP.app.connected() || view.busy) { return Promise.resolve(false); }
     view.busy = true;
     SCP.app.render();
-    return Promise.all([SCP.jira.sprint(p.sprint.id), SCP.jira.sprintIssues(p.sprint.id, cfg())]).then(function (r) {
+    return Promise.all([SCP.jira.sprint(p.sprint.id), SCP.jira.sprintIssues(p.sprint.id, cfg(), SCP.app.planTeam())]).then(function (r) {
       var sprint = toSprint(r[0]);
       var fresh = r[1].map(function (i) { return SCP.jira.toTicket(i, cfg()); });
       var changes = tab.diff(p, sprint, fresh);

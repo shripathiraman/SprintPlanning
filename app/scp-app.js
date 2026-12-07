@@ -106,6 +106,7 @@
 
   var TABS = [
     { id: 'config', label: 'Config' },
+    { id: 'mapping', label: 'JIRA Mapping' },
     { id: 'tickets', label: '1 · Sprint Tickets' },
     { id: 'resources', label: '2 · Resources & Leave' },
     { id: 'capacity', label: '3 · Capacity' },
@@ -113,13 +114,18 @@
   ];
   app.TABS = TABS;
 
+  /** Tabs that open before the Jira connection test passes: the settings tabs. */
+  var SETTINGS_TABS = { config: true, mapping: true };
+  app.isSettingsTab = function (id) { return !!SETTINGS_TABS[id]; };
+
   var state = SCP.state = {
     config: null,          // scp-config.json content (edited in place by the Config tab)
     configMeta: null,      // { id, version, by, when } of the attachment, null if never saved
     plan: null,            // scp-plan.json content, null if no plan yet
     planMeta: null,
     conn: { status: 'idle', user: '', error: null },
-    jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], loading: {} },
+    jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], releases: [], loading: {} },
+    configErrors: null,    // reasons the last Save config was blocked, shown on Config and JIRA Mapping
     tab: 'config',
     planDirty: false,      // plan changed since last Save plan
     saving: false,
@@ -129,13 +135,41 @@
     root: null
   };
 
-  /** Config with every key present; defaults follow the PRD (FR-5 to FR-7). */
+  /** One team of JIRA Mapping: its boards (FR-35) and members with allocation (FR-34). */
+  function normaliseTeam(t) {
+    return {
+      name: String(t.name || ''),
+      boards: (t.boards || []).map(function (b) { return { id: b.id, name: b.name || '' }; }),
+      members: (t.members || []).map(function (m) { return { id: m.id, name: m.name || m.id, alloc: Number(m.alloc) || 0 }; })
+    };
+  }
+
+  /**
+   * Teams of a config. A config saved before v0.11 had one board and one Team
+   * value: it opens with that team as the only one, mapped to that board
+   * (PRD v0.11 Edge Cases).
+   */
+  function teamsOf(c) {
+    if (Array.isArray(c.teams)) { return c.teams.map(normaliseTeam).filter(function (t) { return t.name; }); }
+    var old = c.jira || {};
+    if (!old.team) { return []; }
+    return [normaliseTeam({ name: old.team, boards: old.boardId ? [{ id: old.boardId, name: old.boardName }] : [] })];
+  }
+
+  /** Config with every key present; defaults follow the PRD (FR-5 to FR-7, FR-33 to FR-35). */
   app.normaliseConfig = function (c) {
     var calc = SCP.calc;
     c = c || {};
+    var j = c.jira || {};
     return {
-      schemaVersion: 1,
-      jira: Object.assign({ projectKey: '', projectName: '', boardId: null, boardName: '', team: '', issueTypes: [] }, c.jira || {}),
+      schemaVersion: 2,
+      jira: {
+        projectKey: j.projectKey || '',
+        projectName: j.projectName || '',
+        issueTypes: (j.issueTypes || []).slice(),
+        release: j.release && j.release.id ? { id: String(j.release.id), name: j.release.name || '', date: j.release.date || '' } : null
+      },
+      teams: teamsOf(c),
       fields: Object.assign({ dev: null, ba: null, sp: null, team: null }, c.fields || {}),
       bands: (c.bands && c.bands.length ? c.bands : calc.DEFAULT_BANDS).map(function (b) { return Object.assign({}, b); }),
       split: Object.assign({ ba: 40, dev: 60 }, c.split || {}),
@@ -203,6 +237,22 @@
     return app.connected() || app.offline();
   };
 
+  /** The JIRA Mapping entry of a team, or null. */
+  app.team = function (name) {
+    return (state.config.teams || []).filter(function (t) { return t.name === name; })[0] || null;
+  };
+
+  /**
+   * The team being planned (plan.squad; plan.team lists its people, US-12): the open plan's team, else the first mapped team
+   * that has a board (FR-9; the team picker on Sprint Tickets comes with R2).
+   */
+  app.planTeam = function () {
+    var p = state.plan;
+    if (p && p.squad) { return p.squad; }
+    var t = (state.config.teams || []).filter(function (x) { return x.boards.length; })[0];
+    return t ? t.name : '';
+  };
+
   /** Message that blocks a tab, or null (US-05 AC-1). */
   app.gate = function (tabId) {
     if (tabId !== 'capacity' && tabId !== 'calendar') { return null; }
@@ -220,7 +270,7 @@
   };
 
   app.setTab = function (id) {
-    if (id !== 'config' && !app.tabsOpen()) { return; }
+    if (!app.isSettingsTab(id) && !app.tabsOpen()) { return; }
     state.tab = id;
     app.notice('', '');
     app.render();
@@ -228,7 +278,7 @@
 
   /** Default header used when a tab draws nothing of its own. */
   app.defaultHead = function (head) {
-    var team = state.config.jira.team || 'Squad';
+    var team = app.planTeam() || 'Squad';
     head.innerHTML =
       '<div class="scp-head__text"><div class="scp-eyebrow">Sprint Capacity Planner</div>' +
       '<h1 class="scp-title">' + ui.esc(team) + '</h1></div>';
@@ -247,7 +297,7 @@
 
     var connected = app.tabsOpen();
     var nav = TABS.map(function (t) {
-      var disabled = t.id !== 'config' && !connected;
+      var disabled = !app.isSettingsTab(t.id) && !connected;
       return '<button type="button" class="scp-tab' + (state.tab === t.id ? ' is-active' : '') + '" data-tab="' + t.id + '"' +
         (disabled ? ' disabled title="Open after the Jira connection test passes"' : '') +
         ' data-focus="tab-' + t.id + '" role="tab" aria-selected="' + (state.tab === t.id) + '">' + ui.esc(t.label) + '</button>';
@@ -289,19 +339,23 @@
       return;
     }
     tab.render(head, body);
-    if (state.tab !== 'config' && app.readOnly()) { lock(head, body); }
-    if (state.tab !== 'config' && app.offline()) {
+    if (!app.isSettingsTab(state.tab) && app.readOnly()) { lock(head, body); }
+    if (!app.isSettingsTab(state.tab) && app.offline()) {
       var e = state.conn.error;
       body.insertAdjacentHTML('afterbegin', '<div class="scp-banner scp-banner--warn" data-test="offline-banner" role="status">' +
         '<b>Jira is not available</b> (' + ui.esc(e && e.message) + '): showing the data last loaded from Jira on ' +
-        ui.esc(ui.fmtWhen(state.plan.loadedAt)) + '. Reload from Jira is disabled until the connection test in Config passes.</div>');
+        ui.esc(ui.fmtWhen(state.plan.loadedAt)) + '. Reload from Jira is disabled until the connection test in JIRA Mapping passes.</div>');
     }
     if (focusKey) {
       var again = root.querySelector('[data-focus="' + focusKey + '"]');
       if (again) {
         again.focus();
-        // Select the content as Tab does, so typing replaces it instead of appending.
-        if (again.tagName === 'INPUT' && typeof again.select === 'function') { again.select(); }
+        // Select the content as Tab does, so typing replaces it instead of appending;
+        // a search box keeps typing at the end instead (US-26 member search).
+        if (again.hasAttribute('data-caret-end')) {
+          var n = again.value.length;
+          again.setSelectionRange(n, n);
+        } else if (again.tagName === 'INPUT' && typeof again.select === 'function') { again.select(); }
       }
     }
   };
@@ -366,7 +420,7 @@
   app.planHead = function (head, opts) {
     opts = opts || {};
     var plan = state.plan;
-    var team = state.config.jira.team;
+    var team = app.planTeam();
     var title = plan ? plan.sprint.name + (team ? ' \u00b7 ' + team : '') : 'Sprint planning' + (team ? ' \u00b7 ' + team : '');
     head.innerHTML =
       '<div class="scp-head__text"><div class="scp-eyebrow">Sprint Capacity Planner</div>' +
@@ -474,7 +528,7 @@
       app.checkAccess();
       app.checkWrite();
       // Test the Jira connection straight away so Tabs 1-4 open without a click (FR-1).
-      return SCP.tabs.config.testConnection().then(function () { return app.checkSprintState(); });
+      return SCP.tabs.mapping.testConnection().then(function () { return app.checkSprintState(); });
     }).catch(function (err) {
       state.config = state.config || app.normaliseConfig(null);
       app.render();

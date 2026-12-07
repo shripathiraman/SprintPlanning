@@ -23,24 +23,6 @@
     return s.slice(0, end);
   }
 
-  /**
-   * Text without its <tags>, as Jira's value suggestions wrap the match in <b>.
-   * Same result as s.replace(/<[^>]*>/g, ''): a "<" with no ">" after it stays.
-   * An indexOf scan instead of that regex, which is slow on crafted input (Sonar ReDoS rule).
-   */
-  function stripTags(s) {
-    var out = '';
-    var i = 0;
-    while (i < s.length) {
-      var open = s.indexOf('<', i);
-      var close = open === -1 ? -1 : s.indexOf('>', open);
-      if (close === -1) { return out + s.slice(i); }
-      out += s.slice(i, open);
-      i = close + 1;
-    }
-    return out;
-  }
-
   var jira = SCP.jira = {};
 
   function settings() {
@@ -240,20 +222,64 @@
     return m ? 'cf[' + m[1] + ']' : fieldId;
   };
 
+  /** A Team field value as text: select lists give { value }, other team fields { name } or { title }. */
+  function teamText(v) {
+    if (v === null || v === undefined) { return ''; }
+    if (typeof v === 'string' || typeof v === 'number') { return String(v); }
+    if (Array.isArray(v)) { return v.length ? teamText(v[0]) : ''; }
+    return String(v.value || v.name || v.title || '');
+  }
+  jira.teamText = teamText;
+
   /**
-   * Values of the Team field (FR-2), read from Jira's JQL value suggestions,
-   * which only need Browse rights.
+   * Teams of a project (FR-34): the distinct values of the Team field on the
+   * project's open tickets. The field's own list holds every team in Jira, so
+   * it is not used. Reads at most 2,000 tickets, the Team field only.
    */
-  jira.teamValues = function (teamFieldId) {
-    return jira.get('/rest/api/2/jql/autocompletedata/suggestions?fieldName=' +
-      encodeURIComponent(jira.jqlName(teamFieldId)) + '&fieldValue=').then(function (r) {
-      var seen = {};
-      return ((r && r.results) || []).map(function (x) {
-        return stripTags(String(x.value || x.displayName || '')).replace(/^"|"$/g, '');
-      }).filter(function (v) {
-        if (!v || seen[v]) { return false; }
-        seen[v] = true;
-        return true;
+  jira.teamValues = function (teamFieldId, projectKey) {
+    var cf = jira.jqlName(teamFieldId);
+    var jql = 'project = ' + q(projectKey) + ' AND statusCategory != Done AND ' + cf + ' is not EMPTY';
+    var base = '/rest/api/2/search?jql=' + encodeURIComponent(jql) + '&fields=' + encodeURIComponent(teamFieldId);
+    var seen = {};
+    var teams = [];
+    function next(startAt, guard) {
+      return jira.get(base + '&startAt=' + startAt + '&maxResults=100').then(function (r) {
+        var issues = (r && r.issues) || [];
+        issues.forEach(function (i) {
+          var t = teamText((i.fields || {})[teamFieldId]).trim();
+          if (t && !seen[t]) { seen[t] = true; teams.push(t); }
+        });
+        var done = startAt + issues.length;
+        if (issues.length && done < ((r && r.total) || 0) && guard < 19) { return next(done, guard + 1); }
+        return teams.sort(function (a, b) { return a.localeCompare(b); });
+      });
+    }
+    return next(0, 0);
+  };
+
+  /**
+   * Releases to plan (FR-33): not released, dated today or later, or undated;
+   * soonest first, undated last. Overdue releases are left out.
+   */
+  jira.releases = function (projectKey, today) {
+    return jira.get('/rest/api/2/project/' + encodeURIComponent(projectKey) + '/versions').then(function (list) {
+      return (list || []).filter(function (v) {
+        return !v.released && !v.archived && (!v.releaseDate || v.releaseDate >= today);
+      }).map(function (v) {
+        return { id: String(v.id), name: v.name, date: v.releaseDate || '' };
+      }).sort(function (a, b) {
+        if (a.date && b.date) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.name.localeCompare(b.name)); }
+        if (a.date || b.date) { return a.date ? -1 : 1; }
+        return a.name.localeCompare(b.name);
+      });
+    });
+  };
+
+  /** Jira users matching a username (employee code) or a name (FR-34). */
+  jira.userSearch = function (text) {
+    return jira.get('/rest/api/2/user/search?username=' + encodeURIComponent(text) + '&maxResults=10').then(function (list) {
+      return (list || []).filter(function (u) { return u.active !== false; }).map(function (u) {
+        return { id: u.name || u.key, name: u.displayName || u.name };
       });
     });
   };
@@ -269,13 +295,13 @@
   }
 
   /**
-   * Tickets of a sprint, of the ticked issue types and the page's team
+   * Tickets of a sprint, of the ticked issue types and the planned team
    * (Integration Points). Resolves the raw Jira issues.
    */
-  jira.sprintIssues = function (sprintId, config) {
+  jira.sprintIssues = function (sprintId, config, team) {
     var f = config.fields;
     var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
-    if (f.team && config.jira.team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(config.jira.team); }
+    if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
     var wanted = ['summary', 'issuetype'];
     ['dev', 'ba', 'sp', 'team'].forEach(function (k) { if (f[k]) { wanted.push(f[k].id); } });
     var base = '/rest/agile/1.0/sprint/' + encodeURIComponent(sprintId) + '/issue?jql=' + encodeURIComponent(jql) +

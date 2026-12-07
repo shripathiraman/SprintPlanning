@@ -348,10 +348,8 @@ def _(app):
     check(b.is_disabled() and "Save the plan first" in b.get_attribute("title"), b.get_attribute("title"))
     save_plan(app)
     check(app.page.is_enabled("[data-act=publish]"), "enabled once saved")
-    cfg = saved_config()
-    cfg["jira"]["team"] = ""
-    app.page.evaluate("() => { SCP.state.config.jira.team = ''; SCP.app.render(); }")
-    check("Team (squad)" in app.page.get_attribute("[data-act=publish]", "title"), "no team")
+    app.page.evaluate("() => { SCP.state.plan.squad = ''; SCP.state.config.teams = []; SCP.app.render(); }")
+    check("Map a team to a board in JIRA Mapping first" in app.page.get_attribute("[data-act=publish]", "title"), "no team")
 
 
 # ---------------------------------------------------------------- US-24

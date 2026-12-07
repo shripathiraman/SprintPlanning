@@ -9,6 +9,7 @@
  *   scp-jira.js
  *   scp-store.js
  *   scp-tab-config.js
+ *   scp-tab-mapping.js
  *   scp-tab-tickets.js
  *   scp-tab-resources.js
  *   scp-tab-capacity.js
@@ -793,24 +794,6 @@
     return s.slice(0, end);
   }
 
-  /**
-   * Text without its <tags>, as Jira's value suggestions wrap the match in <b>.
-   * Same result as s.replace(/<[^>]*>/g, ''): a "<" with no ">" after it stays.
-   * An indexOf scan instead of that regex, which is slow on crafted input (Sonar ReDoS rule).
-   */
-  function stripTags(s) {
-    var out = '';
-    var i = 0;
-    while (i < s.length) {
-      var open = s.indexOf('<', i);
-      var close = open === -1 ? -1 : s.indexOf('>', open);
-      if (close === -1) { return out + s.slice(i); }
-      out += s.slice(i, open);
-      i = close + 1;
-    }
-    return out;
-  }
-
   var jira = SCP.jira = {};
 
   function settings() {
@@ -1010,20 +993,64 @@
     return m ? 'cf[' + m[1] + ']' : fieldId;
   };
 
+  /** A Team field value as text: select lists give { value }, other team fields { name } or { title }. */
+  function teamText(v) {
+    if (v === null || v === undefined) { return ''; }
+    if (typeof v === 'string' || typeof v === 'number') { return String(v); }
+    if (Array.isArray(v)) { return v.length ? teamText(v[0]) : ''; }
+    return String(v.value || v.name || v.title || '');
+  }
+  jira.teamText = teamText;
+
   /**
-   * Values of the Team field (FR-2), read from Jira's JQL value suggestions,
-   * which only need Browse rights.
+   * Teams of a project (FR-34): the distinct values of the Team field on the
+   * project's open tickets. The field's own list holds every team in Jira, so
+   * it is not used. Reads at most 2,000 tickets, the Team field only.
    */
-  jira.teamValues = function (teamFieldId) {
-    return jira.get('/rest/api/2/jql/autocompletedata/suggestions?fieldName=' +
-      encodeURIComponent(jira.jqlName(teamFieldId)) + '&fieldValue=').then(function (r) {
-      var seen = {};
-      return ((r && r.results) || []).map(function (x) {
-        return stripTags(String(x.value || x.displayName || '')).replace(/^"|"$/g, '');
-      }).filter(function (v) {
-        if (!v || seen[v]) { return false; }
-        seen[v] = true;
-        return true;
+  jira.teamValues = function (teamFieldId, projectKey) {
+    var cf = jira.jqlName(teamFieldId);
+    var jql = 'project = ' + q(projectKey) + ' AND statusCategory != Done AND ' + cf + ' is not EMPTY';
+    var base = '/rest/api/2/search?jql=' + encodeURIComponent(jql) + '&fields=' + encodeURIComponent(teamFieldId);
+    var seen = {};
+    var teams = [];
+    function next(startAt, guard) {
+      return jira.get(base + '&startAt=' + startAt + '&maxResults=100').then(function (r) {
+        var issues = (r && r.issues) || [];
+        issues.forEach(function (i) {
+          var t = teamText((i.fields || {})[teamFieldId]).trim();
+          if (t && !seen[t]) { seen[t] = true; teams.push(t); }
+        });
+        var done = startAt + issues.length;
+        if (issues.length && done < ((r && r.total) || 0) && guard < 19) { return next(done, guard + 1); }
+        return teams.sort(function (a, b) { return a.localeCompare(b); });
+      });
+    }
+    return next(0, 0);
+  };
+
+  /**
+   * Releases to plan (FR-33): not released, dated today or later, or undated;
+   * soonest first, undated last. Overdue releases are left out.
+   */
+  jira.releases = function (projectKey, today) {
+    return jira.get('/rest/api/2/project/' + encodeURIComponent(projectKey) + '/versions').then(function (list) {
+      return (list || []).filter(function (v) {
+        return !v.released && !v.archived && (!v.releaseDate || v.releaseDate >= today);
+      }).map(function (v) {
+        return { id: String(v.id), name: v.name, date: v.releaseDate || '' };
+      }).sort(function (a, b) {
+        if (a.date && b.date) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.name.localeCompare(b.name)); }
+        if (a.date || b.date) { return a.date ? -1 : 1; }
+        return a.name.localeCompare(b.name);
+      });
+    });
+  };
+
+  /** Jira users matching a username (employee code) or a name (FR-34). */
+  jira.userSearch = function (text) {
+    return jira.get('/rest/api/2/user/search?username=' + encodeURIComponent(text) + '&maxResults=10').then(function (list) {
+      return (list || []).filter(function (u) { return u.active !== false; }).map(function (u) {
+        return { id: u.name || u.key, name: u.displayName || u.name };
       });
     });
   };
@@ -1039,13 +1066,13 @@
   }
 
   /**
-   * Tickets of a sprint, of the ticked issue types and the page's team
+   * Tickets of a sprint, of the ticked issue types and the planned team
    * (Integration Points). Resolves the raw Jira issues.
    */
-  jira.sprintIssues = function (sprintId, config) {
+  jira.sprintIssues = function (sprintId, config, team) {
     var f = config.fields;
     var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
-    if (f.team && config.jira.team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(config.jira.team); }
+    if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
     var wanted = ['summary', 'issuetype'];
     ['dev', 'ba', 'sp', 'team'].forEach(function (k) { if (f[k]) { wanted.push(f[k].id); } });
     var base = '/rest/agile/1.0/sprint/' + encodeURIComponent(sprintId) + '/issue?jql=' + encodeURIComponent(jql) +
@@ -1391,14 +1418,15 @@
 /* ==================== scp-tab-config.js ==================== */
 
 /*
- * scp-tab-config.js — Sprint Capacity Planner · Config tab (US-01 to US-06)
+ * scp-tab-config.js — Sprint Capacity Planner · Config tab (US-04 to US-06)
  *
- * Jira connection test (FR-1), project / board / team / issue types fetched
- * from Jira (FR-2, FR-3), field mapping with type check (FR-4), SP -> MD bands
- * and BA/Dev split (FR-5, FR-6), working week, ceremony % and load thresholds
- * (FR-7), locations with yearly office holidays (FR-27), Save config (FR-8).
+ * Three cards that need no Jira data (PRD v0.11): SP -> MD bands and BA/Dev
+ * split (FR-5, FR-6), team rules: working week, ceremony % and load
+ * thresholds (FR-7), one set for every team, and locations with yearly
+ * office holidays (FR-27). Save config (FR-8) saves this tab and JIRA
+ * Mapping (scp-tab-mapping.js) together in scp-config.json.
  *
- * Edits change SCP.state.config in place; Save config writes scp-config.json.
+ * Edits change SCP.state.config in place.
  */
 (function (SCP) {
   'use strict';
@@ -1412,17 +1440,12 @@
   var view = {
     editBands: false,        // bands table in edit mode
     openLocation: null,      // id of the location whose editor is open
-    fieldReject: {},         // role -> rejection message (US-03 AC-2)
     holidayError: {},        // location id -> message (US-06 AC-2)
-    saveErrors: null,        // list of messages after a blocked save
-    saving: false,
-    keyInput: null,          // project key as typed; null = the saved key (US-02)
-    projectError: null       // why the last Fetch from Jira failed (US-02 AC-4)
+    saving: false
   };
 
   function S() { return SCP.state; }
   function cfg() { return SCP.state.config; }
-  function J() { return SCP.state.jira; }
 
   /** Re-draw after the browser has moved focus (keeps keyboard flow on change events). */
   function redraw() {
@@ -1430,53 +1453,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Field types (FR-4)                                                  */
-  /* ------------------------------------------------------------------ */
-
-  var ROLES = [
-    { key: 'dev', label: 'Contributor (Dev)', match: 'Contributor', expect: 'User picker (single or multi)' },
-    { key: 'ba', label: 'Backup Assignee (BA)', match: 'Backup Assignee', expect: 'User picker (single or multi)' },
-    { key: 'sp', label: 'Story Points', match: 'Story Points', expect: 'Number' },
-    { key: 'team', label: 'Team', match: 'Team', expect: 'Select list' }
-  ];
-
-  /** Kind and label of a Jira field from its schema. */
-  function fieldType(f) {
-    var s = f.schema || {};
-    var custom = s.custom || '';
-    if (s.type === 'user') { return { kind: 'user', label: 'User picker' }; }
-    if (s.type === 'array' && s.items === 'user') { return { kind: 'user', label: 'Multi-user picker' }; }
-    if (s.type === 'number') { return { kind: 'number', label: 'Number' }; }
-    if (s.type === 'option') { return { kind: 'select', label: 'Select list' }; }
-    if (s.type === 'array' && s.items === 'option') { return { kind: 'select', label: 'Multi-select list' }; }
-    if (/teams-custom-field-team/.test(custom)) { return { kind: 'select', label: 'Team' }; }
-    if (s.type === 'string') { return { kind: 'text', label: 'Text' }; }
-    if (!s.type) { return { kind: 'none', label: 'No type' }; }
-    return { kind: s.type, label: s.type.charAt(0).toUpperCase() + s.type.slice(1) };
-  }
-
-  var EXPECT_KIND = { dev: 'user', ba: 'user', sp: 'number', team: 'select' };
-
-  function typeOk(roleKey, f) {
-    return fieldType(f).kind === EXPECT_KIND[roleKey];
-  }
-
-  function toMapping(f) {
-    var t = fieldType(f);
-    return { id: f.id, name: f.name, type: t.label, custom: !!f.custom };
-  }
-
-  /** Map each role to the field of the same name when nothing is mapped yet. */
-  function autoMapFields() {
-    ROLES.forEach(function (r) {
-      if (cfg().fields[r.key]) { return; }
-      var f = J().fields.filter(function (x) { return x.name === r.match && typeOk(r.key, x); })[0];
-      if (f) { cfg().fields[r.key] = toMapping(f); }
-    });
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Jira loading (US-01, US-02)                                         */
+  /* Links from other tabs                                               */
   /* ------------------------------------------------------------------ */
 
   /** Bring the Locations & office holidays card into view (link from Tab 2, US-14 AC-3). */
@@ -1488,117 +1465,6 @@
         el.focus({ preventScroll: true });
       }
     }, 0);
-  };
-
-  /** Test connection (US-01). Also called once at page load by scp-app.js. */
-  tab.testConnection = function () {
-    var st = S();
-    st.conn = { status: 'testing', user: '', error: null };
-    SCP.app.render();
-    return SCP.jira.testConnection().then(function (r) {
-      st.conn = { status: 'ok', user: r.user, error: null };
-      SCP.app.render();
-      return tab.loadJira();
-    }, function (err) {
-      st.conn = { status: 'error', user: '', error: err };
-      SCP.app.render();
-    });
-  };
-
-  /** Fields for mapping, then, with a saved key, Fetch from Jira on its own (US-02 AC-6). */
-  tab.loadJira = function () {
-    J().loading.base = true;
-    return SCP.jira.fields().then(function (fields) {
-      J().fields = (fields || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
-      J().loading.base = false;
-      autoMapFields();
-      SCP.app.render();
-      if (cfg().jira.projectKey) { return tab.fetchProject(cfg().jira.projectKey); }
-    }).catch(function (err) {
-      J().loading.base = false;
-      SCP.app.render();
-      SCP.app.notice('error', 'Could not load the Jira fields: ' + ui.esc(err.message));
-    });
-  };
-
-  /** Typed key differs from the key last fetched: board, team, types and sprints are stale (US-02 AC-5). */
-  tab.isStale = function () {
-    var typed = view.keyInput === null ? cfg().jira.projectKey : view.keyInput;
-    return !!typed && typed !== cfg().jira.projectKey;
-  };
-
-  /**
-   * Fetch from Jira (US-02, FR-2): check the project, then load its boards,
-   * issue types, Team values and sprints. Fetching the saved key again keeps
-   * the saved board, issue types and team; a new key resets them.
-   */
-  tab.fetchProject = function (rawKey) {
-    var jc = cfg().jira;
-    var key = String(rawKey || '').trim().toUpperCase();
-    if (!key || !SCP.app.connected()) { return Promise.resolve(false); }
-    var keep = key === jc.projectKey;
-    view.projectError = null;
-    J().loading.project = true;
-    SCP.app.render();
-    return SCP.jira.checkProject(key).then(function (project) {
-      jc.projectKey = key;
-      jc.projectName = project.name || '';
-      view.keyInput = key;
-      if (!keep) {
-        jc.boardId = null;
-        jc.boardName = '';
-        jc.issueTypes = [];
-        jc.team = '';
-        J().sprints = [];
-      }
-      J().issueTypes = (project.issueTypes || []).map(function (t) {
-        return { name: t.name, subtask: !!t.subtask };
-      });
-      return Promise.all([SCP.jira.boards(key), tab.loadTeams()]);
-    }).then(function (r) {
-      J().boards = r[0] || [];
-      var valid = J().boards.some(function (b) { return b.id === jc.boardId; });
-      if (!valid) {
-        var board = J().boards.filter(function (b) { return b.type === 'scrum'; })[0] || J().boards[0];
-        jc.boardId = board ? board.id : null;
-        jc.boardName = board ? board.name : '';
-      }
-      J().loading.project = false;
-      SCP.app.render();
-      return jc.boardId ? tab.loadBoard(jc.boardId) : null;
-    }).catch(function (err) {
-      // Nothing of the new key loads; the last fetched project stays as it was (US-02 AC-4).
-      J().loading.project = false;
-      view.projectError = err.kind === 'projectNotReadable'
-        ? err.message
-        : 'Could not fetch ' + key + ' from Jira: ' + err.message;
-      SCP.app.render();
-      return false;
-    });
-  };
-
-  /** Sprints of the board (US-02 AC-2). */
-  tab.loadBoard = function (boardId) {
-    J().loading.sprints = true;
-    return SCP.jira.sprints(boardId).then(function (sprints) {
-      J().sprints = sprints;
-      J().loading.sprints = false;
-      SCP.app.render();
-    }).catch(function (err) {
-      J().loading.sprints = false;
-      SCP.app.render();
-      SCP.app.notice('error', 'Could not load sprints: ' + ui.esc(err.message));
-    });
-  };
-
-  /** Values of the mapped Team field. */
-  tab.loadTeams = function () {
-    var f = cfg().fields.team;
-    if (!f) { J().teams = []; return Promise.resolve([]); }
-    return SCP.jira.teamValues(f.id).then(function (teams) {
-      J().teams = teams;
-      return teams;
-    });
   };
 
   /* ------------------------------------------------------------------ */
@@ -1614,13 +1480,10 @@
     return errs;
   }
 
-  /** Every reason Save config is blocked. */
+  /** Every reason Save config is blocked: this tab's, then JIRA Mapping's. */
   tab.validate = function () {
     var c = cfg();
     var errors = [];
-    if (tab.isStale()) {
-      errors.push('Project key changed to ' + view.keyInput + ': click Fetch from Jira before saving');
-    }
     var b = calc.validateBands(c.bands);
     if (!b.ok) { errors.push('Story Points bands: ' + b.message); }
     var s = calc.validateSplit(c.split);
@@ -1628,21 +1491,16 @@
     var t = calc.validateThresholds(c.thresholds);
     if (!t.ok) { errors.push('Load thresholds: ' + t.message); }
     if (!c.workingWeek.length) { errors.push('Working week: pick at least one day'); }
-    ROLES.forEach(function (r) {
-      var m = c.fields[r.key];
-      var f = m && J().fields.filter(function (x) { return x.id === m.id; })[0];
-      if (f && !typeOk(r.key, f)) { errors.push(r.label + ': ' + m.name + ' is ' + fieldType(f).label + ', expected ' + r.expect); }
-    });
     (c.locations || []).forEach(function (l) {
       if (!String(l.name || '').trim()) { errors.push('A location has no name'); }
       errors = errors.concat(holidayErrors(l));
     });
-    return errors;
+    return errors.concat(SCP.tabs.mapping ? SCP.tabs.mapping.validate() : []);
   };
 
   tab.save = function (force) {
     var errors = tab.validate();
-    view.saveErrors = errors.length ? errors : null;
+    S().configErrors = errors.length ? errors : null;
     if (errors.length) {
       SCP.app.render();
       SCP.app.notice('error', 'Save blocked: ' + errors.length + ' item(s) to fix, listed below.');
@@ -1680,188 +1538,30 @@
   /* Rendering                                                           */
   /* ------------------------------------------------------------------ */
 
+  /** Save config, the same button on Config and JIRA Mapping. */
+  tab.saveButton = function () {
+    return '<button type="button" class="scp-btn scp-btn--primary" data-act="save-config"' + (view.saving || SCP.app.noWrite() ? ' disabled' : '') +
+      (SCP.app.noWrite() ? ' title="' + ui.esc(SCP.app.NO_WRITE) + '"' : '') + '>' +
+      (view.saving ? 'Saving\u2026' : 'Save config') + '</button>';
+  };
+
+  tab.bindSave = function (head) {
+    head.querySelector('[data-act="save-config"]').addEventListener('click', function () { tab.save(false); });
+  };
+
   function renderHead(head) {
     var meta = S().configMeta;
     var sub = meta
-      ? 'Saved as scp-config.json on this page · last changed by ' + ui.esc(meta.by) + ' on ' + ui.esc(ui.fmtWhen(meta.when))
-      : 'Not saved yet · defaults shown until you click Save config';
+      ? 'Saved as scp-config.json on this page, with JIRA Mapping \u00b7 last changed by ' + ui.esc(meta.by) + ' on ' + ui.esc(ui.fmtWhen(meta.when))
+      : 'Not saved yet \u00b7 defaults shown until you click Save config';
     head.innerHTML =
       '<div class="scp-head__text">' +
       '<div class="scp-eyebrow">Sprint Capacity Planner</div>' +
-      '<h1 class="scp-title">Configuration' + (cfg().jira.team ? ' · ' + ui.esc(cfg().jira.team) : '') + '</h1>' +
+      '<h1 class="scp-title">Configuration</h1>' +
       '<div class="scp-sub" data-test="config-saved">' + sub + '</div>' +
       '</div>' +
-      '<div class="scp-head__actions">' +
-      '<button type="button" class="scp-btn scp-btn--primary" data-act="save-config"' + (view.saving || SCP.app.noWrite() ? ' disabled' : '') +
-      (SCP.app.noWrite() ? ' title="' + ui.esc(SCP.app.NO_WRITE) + '"' : '') + '>' +
-      (view.saving ? 'Saving…' : 'Save config') + '</button></div>';
-    head.querySelector('[data-act="save-config"]').addEventListener('click', function () { tab.save(false); });
-  }
-
-  /* --- US-01 Jira connection --------------------------------------- */
-
-  function connectionMessage(conn) {
-    var e = conn.error;
-    if (conn.status === 'testing') {
-      return { cls: 'neutral', title: 'Testing the connection…', detail: '' };
-    }
-    if (conn.status === 'ok') {
-      return { cls: 'ok', title: 'Connected as ' + ui.esc(conn.user), detail: ui.esc(SCP.jira.hostName()) + ' · via Confluence application link · no API token stored' };
-    }
-    if (conn.status === 'idle' || !e) {
-      return { cls: 'neutral', title: 'Not tested yet', detail: 'Tabs 1–4 open once the connection test passes.' };
-    }
-    if (e.kind === 'notAuthorised') {
-      return {
-        cls: 'error', title: 'Not authorised: Confluence may not read Jira for you yet',
-        detail: (e.authUrl
-          ? '<a href="' + ui.esc(ui.safeUrl(e.authUrl)) + '" target="_blank" rel="noopener" data-test="authorise">Allow access to ' + ui.esc(SCP.jira.hostName()) + '</a> (once per person), approve, then click Test connection again.'
-          : 'Allow Confluence to use your Jira account (any Jira macro on a Confluence page offers "Login & approve"), then click Test connection again.')
-      };
-    }
-    if (e.kind === 'noLink') {
-      return {
-        cls: 'error', title: 'The Confluence–Jira application link is not configured',
-        detail: ui.esc(e.message) + '. Contact your Confluence administrator to link Confluence to Jira (Application Links).'
-      };
-    }
-    if (e.kind === 'proxyBlocked') {
-      return {
-        cls: 'error', title: 'Confluence refused to pass the call to Jira',
-        detail: 'The Jira link proxy may be switched off. Contact your Confluence administrator.'
-      };
-    }
-    if (e.kind === 'notSignedIn') {
-      return { cls: 'error', title: 'You are not signed in to Confluence', detail: 'Sign in, then click Test connection again.' };
-    }
-    if (e.kind === 'unreachable') {
-      return { cls: 'error', title: 'Jira could not be reached', detail: ui.esc(e.message) + '. Try again in a few minutes.' };
-    }
-    return { cls: 'error', title: 'Connection failed', detail: ui.esc(e.message) };
-  }
-
-  function renderConnection() {
-    var m = connectionMessage(S().conn);
-    return '<section class="scp-card">' +
-      '<div class="scp-card__head"><h2>Jira connection</h2>' +
-      '<button type="button" class="scp-btn" data-act="test"' + (S().conn.status === 'testing' ? ' disabled' : '') + '>Test connection</button></div>' +
-      '<div class="scp-status scp-status--' + m.cls + '" data-test="conn-status" role="status">' +
-      '<span class="scp-status__icon" aria-hidden="true"></span><div>' +
-      '<div class="scp-status__title">' + m.title + '</div>' +
-      (m.detail ? '<div class="scp-status__detail">' + m.detail + '</div>' : '') +
-      '</div></div></section>';
-  }
-
-  /* --- US-02 Project & team ---------------------------------------- */
-
-  function options(list, selected, valueOf, labelOf, placeholder) {
-    var html = placeholder ? '<option value="">' + ui.esc(placeholder) + '</option>' : '';
-    return html + list.map(function (x) {
-      var v = String(valueOf(x));
-      return '<option value="' + ui.esc(v) + '"' + (v === String(selected) ? ' selected' : '') + '>' + ui.esc(labelOf(x)) + '</option>';
-    }).join('');
-  }
-
-  function renderSprints() {
-    var sp = J().sprints;
-    if (J().loading.sprints) { return '<div class="scp-muted">Loading sprints…</div>'; }
-    if (!cfg().jira.boardId) { return ''; }
-    var count = { active: 0, future: 0, closed: 0 };
-    sp.forEach(function (s) { count[s.state] = (count[s.state] || 0) + 1; });
-    var rows = sp.map(function (s) {
-      return '<tr><td>' + ui.esc(s.name) + '</td><td><span class="scp-pill scp-pill--' + ui.esc(s.state) + '">' + ui.esc(s.state) + '</span></td>' +
-        '<td>' + (s.startDate ? calc.fmtDay(calc.jiraDate(s.startDate)) + ' ' + calc.jiraDate(s.startDate).slice(0, 4) : '—') + '</td>' +
-        '<td>' + (s.endDate ? calc.fmtDay(calc.jiraDate(s.endDate)) + ' ' + calc.jiraDate(s.endDate).slice(0, 4) : '—') + '</td></tr>';
-    }).join('');
-    return '<details class="scp-sprints" data-test="sprints"><summary>' + sp.length + ' sprints on this board · ' +
-      count.active + ' active · ' + count.future + ' future · ' + count.closed + ' closed</summary>' +
-      '<table class="scp-table scp-table--compact"><thead><tr><th>Sprint</th><th>State</th><th>Start</th><th>End</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table></details>';
-  }
-
-  function renderProject() {
-    var jc = cfg().jira;
-    var on = SCP.app.connected();
-    var stale = tab.isStale();
-    var typed = view.keyInput === null ? jc.projectKey : view.keyInput;
-    var dis = on && !stale ? '' : ' disabled';
-    var boards = J().boards.length ? J().boards : (jc.boardId ? [{ id: jc.boardId, name: jc.boardName }] : []);
-    var teams = J().teams.slice();
-    if (jc.team && teams.indexOf(jc.team) === -1) { teams.unshift(jc.team); }
-    var types = J().issueTypes.length ? J().issueTypes : jc.issueTypes.map(function (n) { return { name: n }; });
-    var chips = types.map(function (t) {
-      var checked = jc.issueTypes.indexOf(t.name) !== -1;
-      return '<label class="scp-chip' + (checked ? ' is-on' : '') + '"><input type="checkbox" data-act="issuetype" value="' +
-        ui.esc(t.name) + '"' + (checked ? ' checked' : '') + dis + '> ' + ui.esc(t.name) + '</label>';
-    }).join('');
-    var keyHint = '';
-    if (view.projectError) {
-      keyHint = '<div class="scp-hint scp-bad" data-test="project-error">' + ui.esc(view.projectError) + '</div>';
-    } else if (stale) {
-      keyHint = '<div class="scp-hint scp-bad" data-test="project-stale">Key changed: click Fetch from Jira to load ' + ui.esc(typed) +
-        '. Board, Team, issue types and sprints below are still ' + ui.esc(jc.projectKey) + '\u2019s.</div>';
-    } else if (jc.projectKey && jc.projectName) {
-      keyHint = '<div class="scp-hint scp-muted" data-test="project-name">' + ui.esc(jc.projectKey + ' \u00b7 ' + jc.projectName) + '</div>';
-    }
-    return '<section class="scp-card' + (stale ? ' is-stale' : '') + '" data-test="project-card">' +
-      '<div class="scp-card__head"><h2>Project &amp; team</h2>' +
-      (J().loading.project ? '<span class="scp-muted">Loading from Jira\u2026</span>' : '') + '</div>' +
-      '<div class="scp-field"><span>Project key</span><div class="scp-inline">' +
-      '<input class="scp-input scp-input--key" data-act="project-key" data-focus="project-key" value="' + ui.esc(typed) + '" placeholder="e.g. NWD"' +
-      ' autocomplete="off" spellcheck="false" aria-label="Jira project key"' + (on ? '' : ' disabled') + '>' +
-      '<button type="button" class="scp-btn" data-act="fetch"' + (on && typed && !J().loading.project ? '' : ' disabled') + '>Fetch from Jira</button>' +
-      '</div>' + keyHint + '</div>' +
-      '<div class="scp-grid2 scp-grid2--tight">' +
-      '<label class="scp-field"><span>Board</span><select data-act="board" data-focus="board"' + dis + '>' +
-      options(boards, jc.boardId, function (b) { return b.id; }, function (b) { return b.name; }, boards.length ? '' : 'Fetch a project first') + '</select></label>' +
-      '<label class="scp-field"><span>Team (squad)</span><select data-act="team" data-focus="team"' + dis + '>' +
-      options(teams, jc.team, function (t) { return t; }, function (t) { return t; },
-        cfg().fields.team ? 'Choose a team' : 'Map the Team field first') + '</select></label>' +
-      '</div>' +
-      '<div class="scp-field"><span>Issue types to plan</span><div class="scp-chips" data-test="issuetypes">' +
-      (chips || '<span class="scp-muted">Fetch a project to load its issue types</span>') + '</div></div>' +
-      renderSprints() +
-      '</section>';
-  }
-
-  /* --- US-03 Field mapping ----------------------------------------- */
-
-  function renderFields() {
-    var fields = J().fields;
-    var rows = ROLES.map(function (r) {
-      var m = cfg().fields[r.key];
-      var f = m && fields.filter(function (x) { return x.id === m.id; })[0];
-      var picker;
-      if (fields.length) {
-        picker = '<select data-act="field" data-role="' + r.key + '" data-focus="field-' + r.key + '" aria-label="Jira field for ' + ui.esc(r.label) + '">' +
-          '<option value="">— choose a field —</option>' +
-          fields.map(function (x) {
-            var t = fieldType(x);
-            return '<option value="' + ui.esc(x.id) + '"' + (m && m.id === x.id ? ' selected' : '') + '>' +
-              ui.esc(x.name + ' · ' + x.id + ' · ' + t.label + ' · ' + (x.custom ? 'Custom' : 'Standard')) + '</option>';
-          }).join('') + '</select>';
-      } else {
-        picker = m ? ui.esc(m.name) + ' <span class="scp-muted">' + ui.esc(m.id) + '</span>' : '<span class="scp-muted">Connect to list fields</span>';
-      }
-      var type = f ? fieldType(f).label : (m ? m.type : '');
-      var kind = f ? f.custom : (m ? m.custom : null);
-      var check;
-      if (view.fieldReject[r.key]) {
-        check = '<span class="scp-bad" data-test="field-reject-' + r.key + '">✕ ' + ui.esc(view.fieldReject[r.key]) + '</span>';
-      } else if (!m) {
-        check = '<span class="scp-muted">Not mapped</span>';
-      } else if (f && !typeOk(r.key, f)) {
-        check = '<span class="scp-bad">✕ Expected ' + ui.esc(r.expect) + '</span>';
-      } else {
-        check = '<span class="scp-good">✓ Type OK</span>';
-      }
-      return '<tr><th scope="row">' + ui.esc(r.label) + '</th><td>' + picker + '</td><td>' + ui.esc(type) + '</td>' +
-        '<td>' + (kind === null ? '' : '<span class="scp-tag">' + (kind ? 'Custom' : 'Standard') + '</span>') + '</td>' +
-        '<td>' + check + '</td></tr>';
-    }).join('');
-    return '<section class="scp-card"><div class="scp-card__head"><h2>Field mapping</h2></div>' +
-      '<table class="scp-table" data-test="field-mapping"><thead><tr><th>Planner role</th><th>Jira field</th><th>Type</th><th>Kind</th><th>Check</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table></section>';
+      '<div class="scp-head__actions">' + tab.saveButton() + '</div>';
+    tab.bindSave(head);
   }
 
   /* --- US-04 / US-05 Team rules ------------------------------------ */
@@ -1884,7 +1584,7 @@
     var t = c.thresholds;
     var tv = calc.validateThresholds(t);
     var ceremonyMissing = !ui.isNum(c.ceremonyPct);
-    return '<section class="scp-card"><div class="scp-card__head"><h2>Team rules</h2></div>' +
+    return '<section class="scp-card"><div class="scp-card__head"><h2>Team rules</h2><span class="scp-muted">One set for every team on this page</span></div>' +
       '<div class="scp-grid2">' +
       '<div><div class="scp-label">BA / Dev split</div>' +
       '<div class="scp-inline">BA <input class="scp-input scp-input--num" type="number" min="0" max="100" data-act="split" data-key="ba" data-focus="split-ba" value="' + ui.esc(c.split.ba) + '" aria-label="BA %"> %' +
@@ -2005,18 +1705,22 @@
 
   /* --- Body ---------------------------------------------------------- */
 
-  function renderErrors() {
-    if (!view.saveErrors) { return ''; }
+  /** Why the last Save config was blocked; shown on Config and JIRA Mapping. */
+  tab.renderErrors = function () {
+    var errs = S().configErrors;
+    if (!errs) { return ''; }
     return '<div class="scp-card scp-errors" data-test="save-errors"><b>Save blocked</b><ul>' +
-      view.saveErrors.map(function (e) { return '<li>' + ui.esc(e) + '</li>'; }).join('') + '</ul></div>';
-  }
+      errs.map(function (e) { return '<li>' + ui.esc(e) + '</li>'; }).join('') + '</ul></div>';
+  };
 
   tab.render = function (head, body) {
     renderHead(head);
-    body.innerHTML = renderErrors() +
+    body.innerHTML = tab.renderErrors() +
+      '<div class="scp-banner scp-banner--info" data-test="config-note">Config needs no Jira data. The Jira connection, project, field mapping, team members and boards are on ' +
+      '<button type="button" class="scp-link" data-act="goto-mapping">JIRA Mapping</button>.</div>' +
       '<div class="scp-cols">' +
-      '<div class="scp-col">' + renderConnection() + renderProject() + renderFields() + renderRules() + '</div>' +
-      '<div class="scp-col">' + renderBands() + renderLocations() + '</div>' +
+      '<div class="scp-col">' + renderRules() + renderLocations() + '</div>' +
+      '<div class="scp-col">' + renderBands() + '</div>' +
       '</div>';
     bind(body);
   };
@@ -2029,20 +1733,20 @@
     return cfg().locations.filter(function (l) { return l.id === id; })[0];
   }
 
-  /** After an edit: clear an old "save blocked" list so it never shows stale messages. */
+  /** After an edit: refresh an old "save blocked" list so it never shows stale messages. */
   function edited() {
-    if (view.saveErrors) { view.saveErrors = tab.validate(); if (!view.saveErrors.length) { view.saveErrors = null; } }
+    var st = S();
+    if (st.configErrors) { st.configErrors = tab.validate(); if (!st.configErrors.length) { st.configErrors = null; } }
   }
+  tab.edited = edited;
 
   function onClick(e) {
     var el = e.target.closest('[data-act]');
     if (!el) { return; }
     var act = el.getAttribute('data-act');
     var c = cfg();
-    if (act === 'test') {
-      tab.testConnection();
-    } else if (act === 'fetch') {
-      tab.fetchProject(view.keyInput === null ? cfg().jira.projectKey : view.keyInput);
+    if (act === 'goto-mapping') {
+      SCP.app.setTab('mapping');
     } else if (act === 'weekday') {
       var d = Number(el.getAttribute('data-day'));
       var i = c.workingWeek.indexOf(d);
@@ -2106,26 +1810,738 @@
     var el = e.target;
     var act = el.getAttribute('data-act');
     var c = cfg();
-    if (act === 'board') {
-      var b = J().boards.filter(function (x) { return String(x.id) === el.value; })[0];
-      c.jira.boardId = b ? b.id : null;
-      c.jira.boardName = b ? b.name : '';
-      J().sprints = [];
-      redraw();
-      if (b) { tab.loadBoard(b.id); }
-    } else if (act === 'team') {
-      c.jira.team = el.value; redraw();
-    } else if (act === 'issuetype') {
-      var list = c.jira.issueTypes.filter(function (n) { return n !== el.value; });
-      if (el.checked) { list.push(el.value); }
-      c.jira.issueTypes = list;
-      redraw();
-    } else if (act === 'field') {
-      onFieldPicked(el);
-    } else if (act === 'project-key' || act === 'split' || act === 'ceremony' || act === 'threshold' || act === 'band' || act === 'loc-name') {
+    if (act === 'split' || act === 'ceremony' || act === 'threshold' || act === 'band' || act === 'loc-name') {
       onInput(e);
       edited();
       redraw();
+    }
+  }
+
+  /** Live typing: update the config and the small derived lines without re-drawing. */
+  function onInput(e) {
+    var el = e.target;
+    var act = el.getAttribute('data-act');
+    var c = cfg();
+    if (act === 'split') {
+      c.split[el.getAttribute('data-key')] = ui.num(el.value);
+      var line = SCP.state.root.querySelector('#scp-split-line');
+      if (line) { line.innerHTML = splitLine(); }
+    } else if (act === 'ceremony') {
+      c.ceremonyPct = ui.num(el.value);
+    } else if (act === 'threshold') {
+      c.thresholds[el.getAttribute('data-key')] = ui.num(el.value);
+    } else if (act === 'band') {
+      c.bands[Number(el.getAttribute('data-i'))][el.getAttribute('data-key')] = ui.num(el.value);
+    } else if (act === 'loc-name') {
+      findLoc(el.getAttribute('data-loc')).name = el.value;
+    }
+  }
+
+  function bind(body) {
+    body.addEventListener('click', onClick);
+    body.addEventListener('change', onChange);
+    body.addEventListener('input', onInput);
+  }
+}(window.SCP = window.SCP || {}));
+
+/* ==================== scp-tab-mapping.js ==================== */
+
+/*
+ * scp-tab-mapping.js — Sprint Capacity Planner · JIRA Mapping tab (US-01 to US-03, US-25 to US-27)
+ *
+ * Five cards, in this order (PRD v0.11):
+ *   Jira connection test (FR-1)
+ *   Project & team: project key + Fetch from Jira, issue types to plan, release (FR-2, FR-3, FR-33)
+ *   Field mapping with type check (FR-4)
+ *   Team members with allocation, at most 100% per person across teams (FR-34)
+ *   Team & board mapping, a board belongs to one team (FR-35)
+ *
+ * Edits change SCP.state.config in place; Save config (shared with the Config
+ * tab) writes scp-config.json. Nothing is ever written to Jira.
+ */
+(function (SCP) {
+  'use strict';
+
+  SCP.tabs = SCP.tabs || {};
+  var tab = SCP.tabs.mapping = {};
+  var ui = SCP.ui = SCP.ui || {};   // helpers are filled in by scp-app.js, used at run time
+
+  var ALLOCATIONS = [25, 50, 75, 100];
+
+  /* Local, unsaved UI state of this tab. */
+  var view = {
+    fieldReject: {},         // role -> rejection message (US-03 AC-2)
+    keyInput: null,          // project key as typed; null = the saved key (US-02)
+    projectError: null,      // why the last Fetch from Jira failed (US-02 AC-6)
+    memberTeam: '',          // Team picked in the Team members card
+    query: '',               // text typed in the member search box
+    results: null,           // users found for the query; null = no search yet
+    searching: false,
+    picked: null,            // { id, name } chosen from the results
+    alloc: 100,
+    memberError: null        // why the last Add was refused (US-26 AC-4)
+  };
+  var searchTimer = null;
+  var searchSeq = 0;
+
+  function S() { return SCP.state; }
+  function cfg() { return SCP.state.config; }
+  function J() { return SCP.state.jira; }
+
+  /** Re-draw after the browser has moved focus (keeps keyboard flow on change events). */
+  function redraw() {
+    setTimeout(function () { SCP.app.render(); }, 0);
+  }
+
+  /** Today in the user's time zone, as YYYY-MM-DD. */
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Field types (FR-4)                                                  */
+  /* ------------------------------------------------------------------ */
+
+  var ROLES = [
+    { key: 'dev', label: 'Contributor (Dev)', match: 'Contributor', expect: 'User picker (single or multi)' },
+    { key: 'ba', label: 'Backup Assignee (BA)', match: 'Backup Assignee', expect: 'User picker (single or multi)' },
+    { key: 'sp', label: 'Story Points', match: 'Story Points', expect: 'Number' },
+    { key: 'team', label: 'Team', match: 'Team', expect: 'Select list' }
+  ];
+
+  /** Kind and label of a Jira field from its schema. */
+  function fieldType(f) {
+    var s = f.schema || {};
+    var custom = s.custom || '';
+    if (s.type === 'user') { return { kind: 'user', label: 'User picker' }; }
+    if (s.type === 'array' && s.items === 'user') { return { kind: 'user', label: 'Multi-user picker' }; }
+    if (s.type === 'number') { return { kind: 'number', label: 'Number' }; }
+    if (s.type === 'option') { return { kind: 'select', label: 'Select list' }; }
+    if (s.type === 'array' && s.items === 'option') { return { kind: 'select', label: 'Multi-select list' }; }
+    if (/teams-custom-field-team/.test(custom)) { return { kind: 'select', label: 'Team' }; }
+    if (s.type === 'string') { return { kind: 'text', label: 'Text' }; }
+    if (!s.type) { return { kind: 'none', label: 'No type' }; }
+    return { kind: s.type, label: s.type.charAt(0).toUpperCase() + s.type.slice(1) };
+  }
+
+  var EXPECT_KIND = { dev: 'user', ba: 'user', sp: 'number', team: 'select' };
+
+  function typeOk(roleKey, f) {
+    return fieldType(f).kind === EXPECT_KIND[roleKey];
+  }
+
+  function toMapping(f) {
+    var t = fieldType(f);
+    return { id: f.id, name: f.name, type: t.label, custom: !!f.custom };
+  }
+
+  /** Map each role to the field of the same name when nothing is mapped yet. */
+  function autoMapFields() {
+    ROLES.forEach(function (r) {
+      if (cfg().fields[r.key]) { return; }
+      var f = J().fields.filter(function (x) { return x.name === r.match && typeOk(r.key, x); })[0];
+      if (f) { cfg().fields[r.key] = toMapping(f); }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Teams (FR-34, FR-35)                                                */
+  /* ------------------------------------------------------------------ */
+
+  /** Team names to offer: those found on the project's tickets, then any saved one Jira no longer shows. */
+  tab.teamNames = function () {
+    var names = J().teams.slice();
+    cfg().teams.forEach(function (t) { if (names.indexOf(t.name) === -1) { names.push(t.name); } });
+    return names;
+  };
+
+  /** The mapping entry of a team, made on first use. */
+  function teamEntry(name) {
+    var t = SCP.app.team(name);
+    if (!t) {
+      t = { name: name, boards: [], members: [] };
+      cfg().teams.push(t);
+    }
+    return t;
+  }
+
+  /** Every team one person belongs to, with the allocation. */
+  tab.allocationsOf = function (userId) {
+    var out = [];
+    cfg().teams.forEach(function (t) {
+      t.members.forEach(function (m) { if (m.id === userId) { out.push({ team: t.name, alloc: m.alloc }); } });
+    });
+    return out;
+  };
+
+  /**
+   * Why adding userId to team at alloc % is refused, or null. A person's
+   * allocations add up to 100% at most (FR-34, US-26 AC-4).
+   */
+  tab.allocationProblem = function (user, team, alloc) {
+    var others = tab.allocationsOf(user.id).filter(function (a) { return a.team !== team; });
+    var used = others.reduce(function (n, a) { return n + a.alloc; }, 0);
+    if (used + alloc <= 100) { return null; }
+    var left = 100 - used;
+    return user.name + ' can’t join ' + team + ' at ' + alloc + '%: already ' +
+      others.map(function (a) { return a.alloc + '% in ' + a.team; }).join(' and ') +
+      ', and one person’s allocations add up to 100% at most.' +
+      (left > 0 ? ' At most ' + left + '% is left.' : ' Nothing is left.');
+  };
+
+  /** The team a board is mapped to, or null (FR-35). */
+  function boardOwner(boardId) {
+    var t = cfg().teams.filter(function (x) { return x.boards.some(function (b) { return String(b.id) === String(boardId); }); })[0];
+    return t ? t.name : null;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Jira loading (US-01, US-02)                                         */
+  /* ------------------------------------------------------------------ */
+
+  /** Test connection (US-01). Also called once at page load by scp-app.js. */
+  tab.testConnection = function () {
+    var st = S();
+    st.conn = { status: 'testing', user: '', error: null };
+    SCP.app.render();
+    return SCP.jira.testConnection().then(function (r) {
+      st.conn = { status: 'ok', user: r.user, error: null };
+      SCP.app.render();
+      return tab.loadJira();
+    }, function (err) {
+      st.conn = { status: 'error', user: '', error: err };
+      SCP.app.render();
+    });
+  };
+
+  /** Fields for mapping, then, with a saved key, Fetch from Jira on its own (US-02 AC-8). */
+  tab.loadJira = function () {
+    J().loading.base = true;
+    return SCP.jira.fields().then(function (fields) {
+      J().fields = (fields || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+      J().loading.base = false;
+      autoMapFields();
+      SCP.app.render();
+      if (cfg().jira.projectKey) { return tab.fetchProject(cfg().jira.projectKey); }
+    }).catch(function (err) {
+      J().loading.base = false;
+      SCP.app.render();
+      SCP.app.notice('error', 'Could not load the Jira fields: ' + ui.esc(err.message));
+    });
+  };
+
+  /** Typed key differs from the key last fetched: types, releases, teams and boards are stale (US-02 AC-7). */
+  tab.isStale = function () {
+    var typed = view.keyInput === null ? cfg().jira.projectKey : view.keyInput;
+    return !!typed && typed !== cfg().jira.projectKey;
+  };
+
+  /**
+   * Fetch from Jira (US-02, FR-2): check the project, then load its issue
+   * types, releases, boards and the teams on its open tickets. Fetching the
+   * saved key again keeps the saved choices; a new key resets them.
+   */
+  tab.fetchProject = function (rawKey) {
+    var jc = cfg().jira;
+    var key = String(rawKey || '').trim().toUpperCase();
+    if (!key || !SCP.app.connected()) { return Promise.resolve(false); }
+    var keep = key === jc.projectKey;
+    view.projectError = null;
+    J().loading.project = true;
+    SCP.app.render();
+    return SCP.jira.checkProject(key).then(function (project) {
+      jc.projectKey = key;
+      jc.projectName = project.name || '';
+      view.keyInput = key;
+      if (!keep) {
+        jc.issueTypes = [];
+        jc.release = null;
+        cfg().teams = [];
+        J().sprints = [];
+      }
+      J().issueTypes = (project.issueTypes || []).map(function (t) {
+        return { name: t.name, subtask: !!t.subtask };
+      });
+      return Promise.all([SCP.jira.boards(key), tab.loadTeams(), SCP.jira.releases(key, today())]);
+    }).then(function (r) {
+      J().boards = r[0] || [];
+      J().releases = r[2] || [];
+      J().releasesFor = cfg().jira.projectKey;
+      J().loading.project = false;
+      SCP.app.render();
+      return tab.loadSprints();
+    }).catch(function (err) {
+      // Nothing of the new key loads; the last fetched project stays as it was (US-02 AC-6).
+      J().loading.project = false;
+      view.projectError = err.kind === 'projectNotReadable'
+        ? err.message
+        : 'Could not fetch ' + key + ' from Jira: ' + err.message;
+      SCP.app.render();
+      return false;
+    });
+  };
+
+  /** Teams found on the project's open tickets (FR-34). Needs the Team field mapped. */
+  tab.loadTeams = function () {
+    var f = cfg().fields.team;
+    var key = cfg().jira.projectKey;
+    if (!f || !key) { J().teams = []; return Promise.resolve([]); }
+    return SCP.jira.teamValues(f.id, key).then(function (teams) {
+      J().teams = teams;
+      return teams;
+    });
+  };
+
+  /**
+   * Sprints of the planned team's boards, each sprint once (FR-9). Sprint
+   * Tickets offers their future ones.
+   */
+  tab.loadSprints = function () {
+    var t = SCP.app.team(SCP.app.planTeam());
+    var boards = t ? t.boards : [];
+    if (!boards.length) { J().sprints = []; SCP.app.render(); return Promise.resolve([]); }
+    J().loading.sprints = true;
+    return Promise.all(boards.map(function (b) { return SCP.jira.sprints(b.id); })).then(function (lists) {
+      var seen = {};
+      J().sprints = [].concat.apply([], lists).filter(function (s) {
+        if (seen[s.id]) { return false; }
+        seen[s.id] = true;
+        return true;
+      });
+      J().loading.sprints = false;
+      SCP.app.render();
+      return J().sprints;
+    }).catch(function (err) {
+      J().loading.sprints = false;
+      SCP.app.render();
+      SCP.app.notice('error', 'Could not load sprints: ' + ui.esc(err.message));
+      return [];
+    });
+  };
+
+  /** Search Jira users as the SM types (US-26 AC-2); the last answer wins. */
+  function search(text) {
+    var seq = ++searchSeq;
+    view.searching = true;
+    return SCP.jira.userSearch(text).then(function (users) {
+      if (seq !== searchSeq) { return; }
+      view.results = users;
+      view.searching = false;
+      SCP.app.render();
+    }, function (err) {
+      if (seq !== searchSeq) { return; }
+      view.results = [];
+      view.searching = false;
+      SCP.app.render();
+      SCP.app.notice('error', 'Could not search Jira users: ' + ui.esc(err.message));
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Validation (part of Save config, FR-8)                              */
+  /* ------------------------------------------------------------------ */
+
+  /** Every reason this tab blocks Save config. */
+  tab.validate = function () {
+    var c = cfg();
+    var errors = [];
+    if (tab.isStale()) {
+      errors.push('Project key changed to ' + view.keyInput + ': click Fetch from Jira before saving');
+    }
+    if (c.jira.projectKey && !c.jira.issueTypes.length) {
+      errors.push('Issue types to plan: switch on at least one');
+    }
+    if (c.jira.projectKey && !c.jira.release) {
+      errors.push('Release to plan: choose one');
+    }
+    ROLES.forEach(function (r) {
+      var m = c.fields[r.key];
+      var f = m && J().fields.filter(function (x) { return x.id === m.id; })[0];
+      if (f && !typeOk(r.key, f)) { errors.push(r.label + ': ' + m.name + ' is ' + fieldType(f).label + ', expected ' + r.expect); }
+    });
+    var people = {};
+    c.teams.forEach(function (t) {
+      t.members.forEach(function (m) {
+        people[m.id] = people[m.id] || { name: m.name, total: 0 };
+        people[m.id].total += m.alloc;
+      });
+    });
+    Object.keys(people).forEach(function (id) {
+      if (people[id].total > 100) { errors.push(people[id].name + ' is allocated ' + people[id].total + '% across teams: 100% at most'); }
+    });
+    return errors;
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Rendering                                                           */
+  /* ------------------------------------------------------------------ */
+
+  function renderHead(head) {
+    var meta = S().configMeta;
+    var sub = meta
+      ? 'Saved with Config in scp-config.json · last changed by ' + ui.esc(meta.by) + ' on ' + ui.esc(ui.fmtWhen(meta.when))
+      : 'Not saved yet · saved with Config by Save config';
+    head.innerHTML =
+      '<div class="scp-head__text">' +
+      '<div class="scp-eyebrow">Sprint Capacity Planner</div>' +
+      '<h1 class="scp-title">JIRA Mapping</h1>' +
+      '<div class="scp-sub" data-test="config-saved">' + sub + '</div>' +
+      '</div>' +
+      '<div class="scp-head__actions">' + SCP.tabs.config.saveButton() + '</div>';
+    SCP.tabs.config.bindSave(head);
+  }
+
+  /* --- US-01 Jira connection --------------------------------------- */
+
+  function connectionMessage(conn) {
+    var e = conn.error;
+    if (conn.status === 'testing') {
+      return { cls: 'neutral', title: 'Testing the connection…', detail: '' };
+    }
+    if (conn.status === 'ok') {
+      return { cls: 'ok', title: 'Connected as ' + ui.esc(conn.user), detail: ui.esc(SCP.jira.hostName()) + ' · via Confluence application link · no API token stored' };
+    }
+    if (conn.status === 'idle' || !e) {
+      return { cls: 'neutral', title: 'Not tested yet', detail: 'Tabs 1–4 open once the connection test passes.' };
+    }
+    if (e.kind === 'notAuthorised') {
+      return {
+        cls: 'error', title: 'Not authorised: Confluence may not read Jira for you yet',
+        detail: (e.authUrl
+          ? '<a href="' + ui.esc(ui.safeUrl(e.authUrl)) + '" target="_blank" rel="noopener" data-test="authorise">Allow access to ' + ui.esc(SCP.jira.hostName()) + '</a> (once per person), approve, then click Test connection again.'
+          : 'Allow Confluence to use your Jira account (any Jira macro on a Confluence page offers "Login & approve"), then click Test connection again.')
+      };
+    }
+    if (e.kind === 'noLink') {
+      return {
+        cls: 'error', title: 'The Confluence–Jira application link is not configured',
+        detail: ui.esc(e.message) + '. Contact your Confluence administrator to link Confluence to Jira (Application Links).'
+      };
+    }
+    if (e.kind === 'proxyBlocked') {
+      return {
+        cls: 'error', title: 'Confluence refused to pass the call to Jira',
+        detail: 'The Jira link proxy may be switched off. Contact your Confluence administrator.'
+      };
+    }
+    if (e.kind === 'notSignedIn') {
+      return { cls: 'error', title: 'You are not signed in to Confluence', detail: 'Sign in, then click Test connection again.' };
+    }
+    if (e.kind === 'unreachable') {
+      return { cls: 'error', title: 'Jira could not be reached', detail: ui.esc(e.message) + '. Try again in a few minutes.' };
+    }
+    return { cls: 'error', title: 'Connection failed', detail: ui.esc(e.message) };
+  }
+
+  function renderConnection() {
+    var m = connectionMessage(S().conn);
+    return '<section class="scp-card">' +
+      '<div class="scp-card__head"><h2>Jira connection</h2>' +
+      '<button type="button" class="scp-btn" data-act="test"' + (S().conn.status === 'testing' ? ' disabled' : '') + '>Test connection</button></div>' +
+      '<div class="scp-status scp-status--' + m.cls + '" data-test="conn-status" role="status">' +
+      '<span class="scp-status__icon" aria-hidden="true"></span><div>' +
+      '<div class="scp-status__title">' + m.title + '</div>' +
+      (m.detail ? '<div class="scp-status__detail">' + m.detail + '</div>' : '') +
+      '</div></div></section>';
+  }
+
+  /* --- US-02 / US-25 Project & team -------------------------------- */
+
+  function fmtRelease(r) {
+    return r.name + ' · ' + (r.date ? 'release ' + SCP.calc.fmtDay(r.date) + ' ' + r.date.slice(0, 4) : 'no date');
+  }
+
+  function renderRelease(dis) {
+    var jc = cfg().jira;
+    var list = J().releases.slice();
+    var saved = jc.release;
+    var loaded = J().releasesFor === jc.projectKey && !J().loading.project;
+    var gone = saved && loaded && !list.some(function (r) { return r.id === saved.id; });
+    var opts = '<option value="">' + (list.length ? '— choose a release —' : 'No release to plan') + '</option>' +
+      (saved && !list.some(function (r) { return r.id === saved.id; })
+        ? '<option value="' + ui.esc(saved.id) + '" selected>' + ui.esc(fmtRelease(saved) + (gone ? ' (no longer open in Jira)' : '')) + '</option>' : '') +
+      list.map(function (r) {
+        return '<option value="' + ui.esc(r.id) + '"' + (saved && saved.id === r.id ? ' selected' : '') + '>' + ui.esc(fmtRelease(r)) + '</option>';
+      }).join('');
+    var hint;
+    if (loaded && !list.length && !tab.isStale()) {
+      hint = '<div class="scp-hint scp-bad" data-test="release-none">' + ui.esc(jc.projectKey) +
+        ' has no unreleased release dated today or later, and none without a date. Create one in Jira, then Fetch from Jira again.</div>';
+    } else if (jc.projectKey && !saved) {
+      hint = '<div class="scp-hint scp-bad" data-test="release-msg">Required: choose the release to plan</div>';
+    } else {
+      hint = '<div class="scp-hint scp-muted">Unreleased releases dated today or later, soonest first; overdue ones are left out</div>';
+    }
+    return '<label class="scp-field"><span>Release to plan (required)</span>' +
+      '<select data-act="release" data-focus="release" data-test="release"' + dis + '>' + opts + '</select></label>' + hint;
+  }
+
+  function renderProject() {
+    var jc = cfg().jira;
+    var on = SCP.app.connected();
+    var stale = tab.isStale();
+    var typed = view.keyInput === null ? jc.projectKey : view.keyInput;
+    var dis = on && !stale ? '' : ' disabled';
+    var types = J().issueTypes.length ? J().issueTypes : jc.issueTypes.map(function (n) { return { name: n }; });
+    var toggles = types.map(function (t) {
+      var checked = jc.issueTypes.indexOf(t.name) !== -1;
+      return '<label class="scp-toggle' + (checked ? ' is-on' : '') + '"><span>' + ui.esc(t.name) + '</span>' +
+        '<input type="checkbox" role="switch" class="scp-switch" data-act="issuetype" data-focus="type-' + ui.esc(t.name) + '" value="' +
+        ui.esc(t.name) + '"' + (checked ? ' checked' : '') + dis + ' aria-label="Plan ' + ui.esc(t.name) + '"></label>';
+    }).join('');
+    var onCount = jc.issueTypes.length;
+    var keyHint = '';
+    if (view.projectError) {
+      keyHint = '<div class="scp-hint scp-bad" data-test="project-error">' + ui.esc(view.projectError) + '</div>';
+    } else if (stale) {
+      keyHint = '<div class="scp-hint scp-bad" data-test="project-stale">Key changed: click Fetch from Jira to load ' + ui.esc(typed) +
+        '. Issue types, releases, teams and boards below are still ' + ui.esc(jc.projectKey) + '’s.</div>';
+    } else if (jc.projectKey && jc.projectName) {
+      keyHint = '<div class="scp-hint scp-muted" data-test="project-name">' + ui.esc(jc.projectKey + ' · ' + jc.projectName) +
+        (J().boards.length || J().teams.length ? ' · ' + J().issueTypes.length + ' issue types, ' + J().releases.length + ' releases, ' +
+          J().teams.length + ' teams, ' + J().boards.length + ' boards fetched' : '') + '</div>';
+    }
+    return '<section class="scp-card' + (stale ? ' is-stale' : '') + '" data-test="project-card">' +
+      '<div class="scp-card__head"><h2>Project &amp; team</h2>' +
+      (J().loading.project ? '<span class="scp-muted">Loading from Jira…</span>' : '') + '</div>' +
+      '<div class="scp-field"><span>Project key</span><div class="scp-inline">' +
+      '<input class="scp-input scp-input--key" data-act="project-key" data-focus="project-key" value="' + ui.esc(typed) + '" placeholder="e.g. NWD"' +
+      ' autocomplete="off" spellcheck="false" aria-label="Jira project key"' + (on ? '' : ' disabled') + '>' +
+      '<button type="button" class="scp-btn" data-act="fetch"' + (on && typed && !J().loading.project ? '' : ' disabled') + '>Fetch from Jira</button>' +
+      '</div>' + keyHint + '</div>' +
+      '<fieldset class="scp-fieldset"><legend>Issue types to plan (at least one)</legend>' +
+      '<div class="scp-toggles" data-test="issuetypes">' +
+      (toggles || '<span class="scp-muted">Fetch a project to load its issue types</span>') + '</div>' +
+      (types.length ? '<div class="scp-hint ' + (onCount ? 'scp-muted' : 'scp-bad') + '" data-test="types-msg">' +
+        (onCount ? onCount + ' of ' + types.length + ' on: ' + ui.esc(jc.issueTypes.join(', ')) + '.' : 'Switch on at least one issue type: Save config is blocked while none is on.') +
+        '</div>' : '') + '</fieldset>' +
+      renderRelease(dis) +
+      '</section>';
+  }
+
+  /* --- US-03 Field mapping ----------------------------------------- */
+
+  function renderFields() {
+    var fields = J().fields;
+    var rows = ROLES.map(function (r) {
+      var m = cfg().fields[r.key];
+      var f = m && fields.filter(function (x) { return x.id === m.id; })[0];
+      var picker;
+      if (fields.length) {
+        picker = '<select data-act="field" data-role="' + r.key + '" data-focus="field-' + r.key + '" aria-label="Jira field for ' + ui.esc(r.label) + '">' +
+          '<option value="">— choose a field —</option>' +
+          fields.map(function (x) {
+            var t = fieldType(x);
+            return '<option value="' + ui.esc(x.id) + '"' + (m && m.id === x.id ? ' selected' : '') + '>' +
+              ui.esc(x.name + ' · ' + x.id + ' · ' + t.label + ' · ' + (x.custom ? 'Custom' : 'Standard')) + '</option>';
+          }).join('') + '</select>';
+      } else {
+        picker = m ? ui.esc(m.name) + ' <span class="scp-muted">' + ui.esc(m.id) + '</span>' : '<span class="scp-muted">Connect to list fields</span>';
+      }
+      var type = f ? fieldType(f).label : (m ? m.type : '');
+      var kind = f ? f.custom : (m ? m.custom : null);
+      var check;
+      if (view.fieldReject[r.key]) {
+        check = '<span class="scp-bad" data-test="field-reject-' + r.key + '">✕ ' + ui.esc(view.fieldReject[r.key]) + '</span>';
+      } else if (!m) {
+        check = '<span class="scp-muted">Not mapped</span>';
+      } else if (f && !typeOk(r.key, f)) {
+        check = '<span class="scp-bad">✕ Expected ' + ui.esc(r.expect) + '</span>';
+      } else {
+        check = '<span class="scp-good">✓ Type OK</span>';
+      }
+      return '<tr><th scope="row">' + ui.esc(r.label) + '</th><td>' + picker + '</td><td>' + ui.esc(type) + '</td>' +
+        '<td>' + (kind === null ? '' : '<span class="scp-tag">' + (kind ? 'Custom' : 'Standard') + '</span>') + '</td>' +
+        '<td>' + check + '</td></tr>';
+    }).join('');
+    return '<section class="scp-card"><div class="scp-card__head"><h2>Field mapping</h2></div>' +
+      '<div class="scp-scroll"><table class="scp-table" data-test="field-mapping"><thead><tr><th>Planner role</th><th>Jira field</th><th>Type</th><th>Kind</th><th>Check</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div></section>';
+  }
+
+  /* --- US-26 Team members ------------------------------------------- */
+
+  function renderResults() {
+    if (view.searching && !view.results) { return '<div class="scp-hint scp-muted">Searching Jira…</div>'; }
+    if (!view.results || view.picked) { return ''; }
+    if (!view.results.length) {
+      return '<div class="scp-hint scp-muted" data-test="member-none">No Jira user matches “' + ui.esc(view.query) + '”</div>';
+    }
+    return '<ul class="scp-results" role="listbox" id="scp-member-list" aria-label="Matching Jira users" data-test="member-results">' +
+      view.results.map(function (u, i) {
+        return '<li role="presentation"><button type="button" role="option" aria-selected="false" class="scp-result" data-act="member-pick" data-i="' + i + '" data-focus="member-pick-' + i + '">' +
+          '<b>' + ui.esc(u.name) + '</b><span class="scp-muted">' + ui.esc(u.id) + '</span></button></li>';
+      }).join('') + '</ul>';
+  }
+
+  function renderMembers() {
+    var on = SCP.app.connected() && !tab.isStale();
+    var names = tab.teamNames();
+    if (names.indexOf(view.memberTeam) === -1) { view.memberTeam = names[0] || ''; }
+    var dis = on && names.length ? '' : ' disabled';
+    var canAdd = on && view.memberTeam && view.picked;
+    var form =
+      '<div class="scp-memberform">' +
+      '<label class="scp-field"><span>Team</span><select data-act="member-team" data-focus="member-team"' + dis + '>' +
+      (names.length ? names.map(function (n) { return '<option' + (n === view.memberTeam ? ' selected' : '') + '>' + ui.esc(n) + '</option>'; }).join('')
+        : '<option value="">' + (cfg().fields.team ? 'Fetch a project first' : 'Map the Team field first') + '</option>') + '</select></label>' +
+      '<div class="scp-field"><label for="scp-member-q">Member (code or name)</label>' +
+      '<input id="scp-member-q" type="search" class="scp-input" data-act="member-q" data-focus="member-q" autocomplete="off" spellcheck="false"' +
+      ' value="' + ui.esc(view.picked ? view.picked.name : view.query) + '" placeholder="Type 2 letters" data-caret-end' +
+      ' aria-controls="scp-member-list" aria-expanded="' + !!(view.results && view.results.length && !view.picked) + '"' + dis + '>' +
+      renderResults() + '</div>' +
+      '<label class="scp-field"><span>Allocation</span><select data-act="member-alloc" data-focus="member-alloc"' + dis + '>' +
+      ALLOCATIONS.map(function (a) { return '<option value="' + a + '"' + (a === view.alloc ? ' selected' : '') + '>' + a + '%</option>'; }).join('') +
+      '</select></label>' +
+      '<button type="button" class="scp-btn scp-btn--primary scp-memberform__add" data-act="member-add"' + (canAdd ? '' : ' disabled') + '>Add</button>' +
+      '</div>' +
+      (view.memberError ? '<div class="scp-alert" role="alert" data-test="member-error">' + ui.esc(view.memberError) + '</div>' : '');
+    var lists = cfg().teams.filter(function (t) { return t.members.length; }).map(function (t) {
+      var rows = t.members.map(function (m) {
+        var other = tab.allocationsOf(m.id).filter(function (a) { return a.team !== t.name; });
+        return '<li class="scp-member" data-test="member">' +
+          '<span><b>' + ui.esc(m.name) + '</b> <span class="scp-muted">' + ui.esc(m.id) + '</span></span>' +
+          '<span class="scp-tag">' + m.alloc + '%</span>' +
+          '<span class="scp-muted">' + ui.esc(other.map(function (a) { return 'Also ' + a.team + ' ' + a.alloc + '%'; }).join(', ')) + '</span>' +
+          '<button type="button" class="scp-btn scp-btn--icon" data-act="member-del" data-team="' + ui.esc(t.name) + '" data-id="' + ui.esc(m.id) + '"' +
+          (on ? '' : ' disabled') + ' aria-label="Remove ' + ui.esc(m.name) + ' from ' + ui.esc(t.name) + '">✕</button></li>';
+      }).join('');
+      return '<div class="scp-teamlist" data-test="team-members" data-team="' + ui.esc(t.name) + '">' +
+        '<div class="scp-teamlist__head"><b>' + ui.esc(t.name) + '</b><span class="scp-muted">' + t.members.length + ' member' + (t.members.length === 1 ? '' : 's') + '</span></div>' +
+        '<ul class="scp-members">' + rows + '</ul></div>';
+    }).join('');
+    return '<section class="scp-card" data-test="members-card">' +
+      '<div class="scp-card__head"><h2>Team members</h2><span class="scp-muted">Teams found on ' + ui.esc(cfg().jira.projectKey || 'the project') + '’s open tickets</span></div>' +
+      form + (lists || '<div class="scp-muted">No members yet. Pick a team, find a person and set their allocation.</div>') +
+      '</section>';
+  }
+
+  /* --- US-27 Team & board mapping ----------------------------------- */
+
+  function renderBoards() {
+    var on = SCP.app.connected() && !tab.isStale();
+    var names = tab.teamNames();
+    var rows = names.map(function (n) {
+      var t = SCP.app.team(n);
+      var mine = t ? t.boards : [];
+      var free = J().boards.filter(function (b) { return !boardOwner(b.id); });
+      var chips = mine.map(function (b) {
+        return '<span class="scp-boardchip" data-test="board-chip">' + ui.esc(b.name) +
+          '<button type="button" class="scp-boardchip__x" data-act="board-del" data-team="' + ui.esc(n) + '" data-id="' + ui.esc(b.id) + '"' +
+          (on ? '' : ' disabled') + ' aria-label="Unmap ' + ui.esc(b.name) + ' from ' + ui.esc(n) + '">✕</button></span>';
+      }).join('');
+      return '<div class="scp-boardrow" data-test="board-row" data-team="' + ui.esc(n) + '">' +
+        '<b class="scp-boardrow__team">' + ui.esc(n) + '</b>' +
+        '<div class="scp-boardrow__boards">' + chips +
+        '<select data-act="board-add" data-team="' + ui.esc(n) + '" data-focus="board-add-' + ui.esc(n) + '" aria-label="Add a board to ' + ui.esc(n) + '"' +
+        (on && free.length ? '' : ' disabled') + '><option value="">+ Add board</option>' +
+        free.map(function (b) { return '<option value="' + ui.esc(b.id) + '">' + ui.esc(b.name) + '</option>'; }).join('') +
+        '</select></div></div>';
+    }).join('');
+    return '<section class="scp-card" data-test="boards-card">' +
+      '<div class="scp-card__head"><h2>Team &amp; board mapping</h2><span class="scp-muted">A board belongs to one team</span></div>' +
+      (rows || '<div class="scp-muted">Fetch a project to map its boards to its teams.</div>') +
+      '<div class="scp-hint scp-muted">Each team’s future sprints in Sprint Tickets come from its own boards only. A team with no board can’t be planned.</div>' +
+      '</section>';
+  }
+
+  tab.render = function (head, body) {
+    renderHead(head);
+    body.innerHTML = SCP.tabs.config.renderErrors() +
+      '<div class="scp-cols">' +
+      '<div class="scp-col">' + renderConnection() + renderProject() + renderFields() + '</div>' +
+      '<div class="scp-col">' + renderMembers() + renderBoards() + '</div>' +
+      '</div>';
+    bind(body);
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Events                                                              */
+  /* ------------------------------------------------------------------ */
+
+  function edited() {
+    SCP.tabs.config.edited();
+  }
+
+  function addMember() {
+    var team = view.memberTeam;
+    var user = view.picked;
+    if (!team || !user) { return; }
+    var problem = tab.allocationProblem(user, team, view.alloc);
+    view.memberError = problem;
+    if (!problem) {
+      var t = teamEntry(team);
+      var m = t.members.filter(function (x) { return x.id === user.id; })[0];
+      if (m) { m.alloc = view.alloc; } else { t.members.push({ id: user.id, name: user.name, alloc: view.alloc }); }
+      view.picked = null;
+      view.query = '';
+      view.results = null;
+      edited();
+    }
+    redraw();
+  }
+
+  function onClick(e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) { return; }
+    var act = el.getAttribute('data-act');
+    if (act === 'test') {
+      tab.testConnection();
+    } else if (act === 'fetch') {
+      tab.fetchProject(view.keyInput === null ? cfg().jira.projectKey : view.keyInput);
+    } else if (act === 'member-pick') {
+      view.picked = view.results[Number(el.getAttribute('data-i'))];
+      view.memberError = null;
+      redraw();
+    } else if (act === 'member-add') {
+      addMember();
+    } else if (act === 'member-del') {
+      var t = SCP.app.team(el.getAttribute('data-team'));
+      var id = el.getAttribute('data-id');
+      if (t) { t.members = t.members.filter(function (m) { return m.id !== id; }); }
+      view.memberError = null;
+      edited(); redraw();
+    } else if (act === 'board-del') {
+      var bt = SCP.app.team(el.getAttribute('data-team'));
+      var bid = el.getAttribute('data-id');
+      if (bt) { bt.boards = bt.boards.filter(function (b) { return String(b.id) !== bid; }); }
+      edited(); redraw();
+      tab.loadSprints();
+    }
+  }
+
+  function onChange(e) {
+    var el = e.target;
+    var act = el.getAttribute('data-act');
+    var c = cfg();
+    if (act === 'issuetype') {
+      var list = c.jira.issueTypes.filter(function (n) { return n !== el.value; });
+      if (el.checked) { list.push(el.value); }
+      c.jira.issueTypes = list;
+      edited(); redraw();
+    } else if (act === 'release') {
+      var r = J().releases.filter(function (x) { return x.id === el.value; })[0];
+      if (r) { c.jira.release = { id: r.id, name: r.name, date: r.date }; } else if (!el.value) { c.jira.release = null; }
+      edited(); redraw();
+    } else if (act === 'field') {
+      onFieldPicked(el);
+    } else if (act === 'member-team') {
+      view.memberTeam = el.value;
+      view.memberError = null;
+      redraw();
+    } else if (act === 'member-alloc') {
+      view.alloc = Number(el.value);
+      view.memberError = null;
+      redraw();
+    } else if (act === 'board-add') {
+      var b = J().boards.filter(function (x) { return String(x.id) === el.value; })[0];
+      if (b && !boardOwner(b.id)) { teamEntry(el.getAttribute('data-team')).boards.push({ id: b.id, name: b.name }); }
+      edited(); redraw();
+      tab.loadSprints();
+    } else if (act === 'project-key') {
+      onInput(e);
+      edited(); redraw();
     }
   }
 
@@ -2143,18 +2559,16 @@
       cfg().fields[role] = toMapping(f);
       view.fieldReject[role] = null;
       if (role === 'team') {
-        cfg().jira.team = '';
         tab.loadTeams().then(function () { SCP.app.render(); });
       }
     }
-    redraw();
+    edited(); redraw();
   }
 
-  /** Live typing: update the config and the small derived lines without re-drawing. */
+  /** Live typing: the project key and the member search. */
   function onInput(e) {
     var el = e.target;
     var act = el.getAttribute('data-act');
-    var c = cfg();
     if (act === 'project-key') {
       // Upper-case as typed; the stale state shows once the field is left (change).
       var pos = el.selectionStart;
@@ -2164,18 +2578,18 @@
       view.projectError = null;
       var fetchBtn = SCP.state.root.querySelector('[data-act="fetch"]');
       if (fetchBtn) { fetchBtn.disabled = !view.keyInput || !SCP.app.connected(); }
-    } else if (act === 'split') {
-      c.split[el.getAttribute('data-key')] = ui.num(el.value);
-      var line = SCP.state.root.querySelector('#scp-split-line');
-      if (line) { line.innerHTML = splitLine(); }
-    } else if (act === 'ceremony') {
-      c.ceremonyPct = ui.num(el.value);
-    } else if (act === 'threshold') {
-      c.thresholds[el.getAttribute('data-key')] = ui.num(el.value);
-    } else if (act === 'band') {
-      c.bands[Number(el.getAttribute('data-i'))][el.getAttribute('data-key')] = ui.num(el.value);
-    } else if (act === 'loc-name') {
-      findLoc(el.getAttribute('data-loc')).name = el.value;
+    } else if (act === 'member-q') {
+      view.query = el.value;
+      view.picked = null;
+      view.memberError = null;
+      clearTimeout(searchTimer);
+      var text = el.value.trim();
+      if (text.length < 2) {
+        view.results = null;
+        redraw();
+        return;
+      }
+      searchTimer = setTimeout(function () { search(text); }, 250);
     }
   }
 
@@ -2240,14 +2654,14 @@
     return S().jira.sprints.filter(function (s) { return s.state === 'future'; });
   };
 
-  /** What must be set in Config before tickets can load. */
+  /** What must be set in JIRA Mapping before tickets can load. */
   function missingConfig() {
     var c = cfg();
     var miss = [];
-    if (!c.jira.boardId) { miss.push('a project and board'); }
+    if (!c.jira.projectKey) { miss.push('a project'); }
+    if (!SCP.app.planTeam()) { miss.push('a team mapped to a board'); }
     if (!c.jira.issueTypes.length) { miss.push('at least one issue type to plan'); }
     if (!c.fields.dev || !c.fields.ba || !c.fields.sp || !c.fields.team) { miss.push('the four field mappings'); }
-    if (!c.jira.team) { miss.push('the Team (squad)'); }
     return miss;
   }
 
@@ -2280,16 +2694,18 @@
     function start() {
       var miss = missingConfig();
       if (miss.length) {
-        SCP.app.notice('warn', 'Set ' + ui.esc(miss.join(', ')) + ' in Config first.');
+        SCP.app.notice('warn', 'Set ' + ui.esc(miss.join(', ')) + ' in JIRA Mapping first.');
         return Promise.resolve(false);
       }
       view.busy = true;
       SCP.app.render();
       var prev = p;
-      return SCP.jira.sprintIssues(s.id, cfg()).then(function (issues) {
+      var team = SCP.app.planTeam();
+      return SCP.jira.sprintIssues(s.id, cfg(), team).then(function (issues) {
         S().plan = {
           schemaVersion: 1,
           status: 'open',
+          squad: team,
           sprint: toSprint(s),
           loadedAt: new Date().toISOString(),
           changesSince: null,
@@ -2370,7 +2786,7 @@
     if (!p || !SCP.app.connected() || view.busy) { return Promise.resolve(false); }
     view.busy = true;
     SCP.app.render();
-    return Promise.all([SCP.jira.sprint(p.sprint.id), SCP.jira.sprintIssues(p.sprint.id, cfg())]).then(function (r) {
+    return Promise.all([SCP.jira.sprint(p.sprint.id), SCP.jira.sprintIssues(p.sprint.id, cfg(), SCP.app.planTeam())]).then(function (r) {
       var sprint = toSprint(r[0]);
       var fresh = r[1].map(function (i) { return SCP.jira.toTicket(i, cfg()); });
       var changes = tab.diff(p, sprint, fresh);
@@ -3786,7 +4202,7 @@
   /* ------------------------------------------------------------------ */
 
   publish.squad = function () {
-    return (S().config.jira.team || '').trim();
+    return (SCP.app.planTeam() || '').trim();
   };
 
   publish.parentTitle = function () {
@@ -4075,7 +4491,7 @@
     var s = S();
     if (SCP.app.noWrite()) { return SCP.app.NO_WRITE; }
     if (!s.plan) { return 'Open a plan first'; }
-    if (!publish.squad()) { return 'Pick the Team (squad) in Config first: it names the published pages'; }
+    if (!publish.squad()) { return 'Map a team to a board in JIRA Mapping first: the team names the published pages'; }
     if (s.planDirty) { return 'Save the plan first: Publish shares the saved plan'; }
     if (s.saving || s.publishing) { return 'Busy…'; }
     var gate = SCP.app.gate('calendar');
@@ -4310,6 +4726,7 @@
 
   var TABS = [
     { id: 'config', label: 'Config' },
+    { id: 'mapping', label: 'JIRA Mapping' },
     { id: 'tickets', label: '1 · Sprint Tickets' },
     { id: 'resources', label: '2 · Resources & Leave' },
     { id: 'capacity', label: '3 · Capacity' },
@@ -4317,13 +4734,18 @@
   ];
   app.TABS = TABS;
 
+  /** Tabs that open before the Jira connection test passes: the settings tabs. */
+  var SETTINGS_TABS = { config: true, mapping: true };
+  app.isSettingsTab = function (id) { return !!SETTINGS_TABS[id]; };
+
   var state = SCP.state = {
     config: null,          // scp-config.json content (edited in place by the Config tab)
     configMeta: null,      // { id, version, by, when } of the attachment, null if never saved
     plan: null,            // scp-plan.json content, null if no plan yet
     planMeta: null,
     conn: { status: 'idle', user: '', error: null },
-    jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], loading: {} },
+    jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], releases: [], loading: {} },
+    configErrors: null,    // reasons the last Save config was blocked, shown on Config and JIRA Mapping
     tab: 'config',
     planDirty: false,      // plan changed since last Save plan
     saving: false,
@@ -4333,13 +4755,41 @@
     root: null
   };
 
-  /** Config with every key present; defaults follow the PRD (FR-5 to FR-7). */
+  /** One team of JIRA Mapping: its boards (FR-35) and members with allocation (FR-34). */
+  function normaliseTeam(t) {
+    return {
+      name: String(t.name || ''),
+      boards: (t.boards || []).map(function (b) { return { id: b.id, name: b.name || '' }; }),
+      members: (t.members || []).map(function (m) { return { id: m.id, name: m.name || m.id, alloc: Number(m.alloc) || 0 }; })
+    };
+  }
+
+  /**
+   * Teams of a config. A config saved before v0.11 had one board and one Team
+   * value: it opens with that team as the only one, mapped to that board
+   * (PRD v0.11 Edge Cases).
+   */
+  function teamsOf(c) {
+    if (Array.isArray(c.teams)) { return c.teams.map(normaliseTeam).filter(function (t) { return t.name; }); }
+    var old = c.jira || {};
+    if (!old.team) { return []; }
+    return [normaliseTeam({ name: old.team, boards: old.boardId ? [{ id: old.boardId, name: old.boardName }] : [] })];
+  }
+
+  /** Config with every key present; defaults follow the PRD (FR-5 to FR-7, FR-33 to FR-35). */
   app.normaliseConfig = function (c) {
     var calc = SCP.calc;
     c = c || {};
+    var j = c.jira || {};
     return {
-      schemaVersion: 1,
-      jira: Object.assign({ projectKey: '', projectName: '', boardId: null, boardName: '', team: '', issueTypes: [] }, c.jira || {}),
+      schemaVersion: 2,
+      jira: {
+        projectKey: j.projectKey || '',
+        projectName: j.projectName || '',
+        issueTypes: (j.issueTypes || []).slice(),
+        release: j.release && j.release.id ? { id: String(j.release.id), name: j.release.name || '', date: j.release.date || '' } : null
+      },
+      teams: teamsOf(c),
       fields: Object.assign({ dev: null, ba: null, sp: null, team: null }, c.fields || {}),
       bands: (c.bands && c.bands.length ? c.bands : calc.DEFAULT_BANDS).map(function (b) { return Object.assign({}, b); }),
       split: Object.assign({ ba: 40, dev: 60 }, c.split || {}),
@@ -4407,6 +4857,22 @@
     return app.connected() || app.offline();
   };
 
+  /** The JIRA Mapping entry of a team, or null. */
+  app.team = function (name) {
+    return (state.config.teams || []).filter(function (t) { return t.name === name; })[0] || null;
+  };
+
+  /**
+   * The team being planned (plan.squad; plan.team lists its people, US-12): the open plan's team, else the first mapped team
+   * that has a board (FR-9; the team picker on Sprint Tickets comes with R2).
+   */
+  app.planTeam = function () {
+    var p = state.plan;
+    if (p && p.squad) { return p.squad; }
+    var t = (state.config.teams || []).filter(function (x) { return x.boards.length; })[0];
+    return t ? t.name : '';
+  };
+
   /** Message that blocks a tab, or null (US-05 AC-1). */
   app.gate = function (tabId) {
     if (tabId !== 'capacity' && tabId !== 'calendar') { return null; }
@@ -4424,7 +4890,7 @@
   };
 
   app.setTab = function (id) {
-    if (id !== 'config' && !app.tabsOpen()) { return; }
+    if (!app.isSettingsTab(id) && !app.tabsOpen()) { return; }
     state.tab = id;
     app.notice('', '');
     app.render();
@@ -4432,7 +4898,7 @@
 
   /** Default header used when a tab draws nothing of its own. */
   app.defaultHead = function (head) {
-    var team = state.config.jira.team || 'Squad';
+    var team = app.planTeam() || 'Squad';
     head.innerHTML =
       '<div class="scp-head__text"><div class="scp-eyebrow">Sprint Capacity Planner</div>' +
       '<h1 class="scp-title">' + ui.esc(team) + '</h1></div>';
@@ -4451,7 +4917,7 @@
 
     var connected = app.tabsOpen();
     var nav = TABS.map(function (t) {
-      var disabled = t.id !== 'config' && !connected;
+      var disabled = !app.isSettingsTab(t.id) && !connected;
       return '<button type="button" class="scp-tab' + (state.tab === t.id ? ' is-active' : '') + '" data-tab="' + t.id + '"' +
         (disabled ? ' disabled title="Open after the Jira connection test passes"' : '') +
         ' data-focus="tab-' + t.id + '" role="tab" aria-selected="' + (state.tab === t.id) + '">' + ui.esc(t.label) + '</button>';
@@ -4493,19 +4959,23 @@
       return;
     }
     tab.render(head, body);
-    if (state.tab !== 'config' && app.readOnly()) { lock(head, body); }
-    if (state.tab !== 'config' && app.offline()) {
+    if (!app.isSettingsTab(state.tab) && app.readOnly()) { lock(head, body); }
+    if (!app.isSettingsTab(state.tab) && app.offline()) {
       var e = state.conn.error;
       body.insertAdjacentHTML('afterbegin', '<div class="scp-banner scp-banner--warn" data-test="offline-banner" role="status">' +
         '<b>Jira is not available</b> (' + ui.esc(e && e.message) + '): showing the data last loaded from Jira on ' +
-        ui.esc(ui.fmtWhen(state.plan.loadedAt)) + '. Reload from Jira is disabled until the connection test in Config passes.</div>');
+        ui.esc(ui.fmtWhen(state.plan.loadedAt)) + '. Reload from Jira is disabled until the connection test in JIRA Mapping passes.</div>');
     }
     if (focusKey) {
       var again = root.querySelector('[data-focus="' + focusKey + '"]');
       if (again) {
         again.focus();
-        // Select the content as Tab does, so typing replaces it instead of appending.
-        if (again.tagName === 'INPUT' && typeof again.select === 'function') { again.select(); }
+        // Select the content as Tab does, so typing replaces it instead of appending;
+        // a search box keeps typing at the end instead (US-26 member search).
+        if (again.hasAttribute('data-caret-end')) {
+          var n = again.value.length;
+          again.setSelectionRange(n, n);
+        } else if (again.tagName === 'INPUT' && typeof again.select === 'function') { again.select(); }
       }
     }
   };
@@ -4570,7 +5040,7 @@
   app.planHead = function (head, opts) {
     opts = opts || {};
     var plan = state.plan;
-    var team = state.config.jira.team;
+    var team = app.planTeam();
     var title = plan ? plan.sprint.name + (team ? ' \u00b7 ' + team : '') : 'Sprint planning' + (team ? ' \u00b7 ' + team : '');
     head.innerHTML =
       '<div class="scp-head__text"><div class="scp-eyebrow">Sprint Capacity Planner</div>' +
@@ -4678,7 +5148,7 @@
       app.checkAccess();
       app.checkWrite();
       // Test the Jira connection straight away so Tabs 1-4 open without a click (FR-1).
-      return SCP.tabs.config.testConnection().then(function () { return app.checkSprintState(); });
+      return SCP.tabs.mapping.testConnection().then(function () { return app.checkSprintState(); });
     }).catch(function (err) {
       state.config = state.config || app.normaliseConfig(null);
       app.render();

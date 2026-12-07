@@ -1,5 +1,5 @@
 /*
- * scp-planner.css — Sprint Capacity Planner · styles for Config and Tabs 1-4
+ * scp-planner.css — Sprint Capacity Planner · styles for Config, JIRA Mapping and Tabs 1-4
  *
  * Scoped as the Release Impact main.css is (#ri-admin-root ...): every rule starts with the
  * planner's root ID, #scp-root (and #scp-modal for the confirmation dialog), so nothing leaks
@@ -457,3 +457,49 @@
 /* ---- No permission to add attachments: nothing can be saved (as the Release Impact admin tool) ---- */
 #scp-root .scp-topbar, #scp-modal .scp-topbar { gap: 16px; align-items: center; flex-wrap: wrap; }
 #scp-root .scp-nowrite, #scp-modal .scp-nowrite { color: #b54708; font-size: 13px; font-weight: 600; }
+
+/* ---------------- v0.11 · JIRA Mapping tab (US-02, US-25 to US-27) ---------------- */
+#scp-root .scp-banner--info, #scp-modal .scp-banner--info { background: #eef3fe; color: #1d3f91; border: 1px solid #c7d5f7; }
+#scp-root .scp-field > label, #scp-modal .scp-field > label { font-size: 13px; color: #344054; font-weight: 500; margin-bottom: 4px; }
+#scp-root .scp-fieldset, #scp-modal .scp-fieldset { border: 0; padding: 0; margin: 14px 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+#scp-root .scp-fieldset > legend, #scp-modal .scp-fieldset > legend { padding: 0; margin-bottom: 8px; font-size: 13px; color: #344054; font-weight: 500; }
+#scp-root .scp-toggles, #scp-modal .scp-toggles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#scp-root .scp-toggle, #scp-modal .scp-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 12px;
+  border: 1px solid #c9d0db; border-radius: 8px; background: #fff; font-weight: 500; cursor: pointer; }
+#scp-root .scp-toggle.is-on, #scp-modal .scp-toggle.is-on { border-color: var(--scp-primary); background: #eef3ff; }
+#scp-root .scp-switch, #scp-modal .scp-switch { appearance: none; -webkit-appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 10px; background: #aeb6c2;
+  position: relative; cursor: pointer; transition: background .15s; }
+#scp-root .scp-switch::before, #scp-modal .scp-switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: left .15s; }
+#scp-root .scp-switch:checked, #scp-modal .scp-switch:checked { background: var(--scp-primary); }
+#scp-root .scp-switch:checked::before, #scp-modal .scp-switch:checked::before { left: 18px; }
+#scp-root .scp-switch:focus-visible, #scp-modal .scp-switch:focus-visible { outline: 2px solid var(--scp-primary); outline-offset: 2px; }
+#scp-root .scp-switch:disabled, #scp-modal .scp-switch:disabled { opacity: .5; cursor: default; }
+#scp-root .scp-memberform, #scp-modal .scp-memberform { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr) minmax(0, .8fr) auto; gap: 10px; align-items: start; }
+#scp-root .scp-memberform__add, #scp-modal .scp-memberform__add { margin-top: 23px; }
+#scp-root .scp-results, #scp-modal .scp-results { list-style: none; margin: 4px 0 0; padding: 4px; border: 1px solid #c9d0db; border-radius: 8px; background: #fff;
+  box-shadow: 0 6px 16px rgba(22, 32, 46, .12); display: flex; flex-direction: column; gap: 2px; }
+#scp-root .scp-result, #scp-modal .scp-result { display: flex; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 6px;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#scp-root .scp-result:hover, #scp-modal .scp-result:hover, #scp-root .scp-result:focus-visible, #scp-modal .scp-result:focus-visible { background: #eef3ff; }
+#scp-root .scp-alert, #scp-modal .scp-alert { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--scp-bad-bg); color: #7a1712; font-size: 13px; }
+#scp-root .scp-teamlist, #scp-modal .scp-teamlist { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+#scp-root .scp-teamlist__head, #scp-modal .scp-teamlist__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#scp-root .scp-members, #scp-modal .scp-members { list-style: none; margin: 0; padding: 0; border: 1px solid var(--scp-line); border-radius: 8px; }
+#scp-root .scp-member, #scp-modal .scp-member { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) 40px; gap: 8px; align-items: center; padding: 4px 4px 4px 12px;
+  border-bottom: 1px solid #edf0f4; font-size: 13px; }
+#scp-root .scp-member:last-child, #scp-modal .scp-member:last-child { border-bottom: 0; }
+#scp-root .scp-member .scp-tag, #scp-modal .scp-member .scp-tag { justify-self: start; font-weight: 600; }
+#scp-root .scp-boardrow, #scp-modal .scp-boardrow { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid #edf0f4; }
+#scp-root .scp-boardrow__team, #scp-modal .scp-boardrow__team { padding-top: 10px; }
+#scp-root .scp-boardrow__boards, #scp-modal .scp-boardrow__boards { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#scp-root .scp-boardchip, #scp-modal .scp-boardchip { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 4px 0 12px; border: 1px solid var(--scp-primary);
+  background: #eef3ff; border-radius: 20px; font-weight: 500; }
+#scp-root .scp-boardchip__x, #scp-modal .scp-boardchip__x { width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #1d3f91; font: inherit; cursor: pointer; }
+#scp-root .scp-boardchip__x:hover, #scp-modal .scp-boardchip__x:hover { background: #dbe6fd; }
+@media (max-width: 700px) {
+  #scp-root .scp-toggles, #scp-modal .scp-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #scp-root .scp-memberform, #scp-modal .scp-memberform { grid-template-columns: 1fr; }
+  #scp-root .scp-memberform__add, #scp-modal .scp-memberform__add { margin-top: 0; }
+  #scp-root .scp-boardrow, #scp-modal .scp-boardrow { grid-template-columns: 1fr; }
+}

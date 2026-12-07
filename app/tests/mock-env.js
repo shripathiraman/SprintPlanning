@@ -41,7 +41,8 @@
         { name: 'Story', subtask: false }, { name: 'Incident', subtask: false }] }
     },
     boards: {
-      NWD: [{ id: 41, name: 'NWD Scrum board', type: 'scrum' }, { id: 42, name: 'NWD Kanban', type: 'kanban' }],
+      NWD: [{ id: 41, name: 'NWD Scrum board', type: 'scrum' }, { id: 42, name: 'NWD Kanban', type: 'kanban' },
+        { id: 43, name: 'NWD Support board', type: 'scrum' }, { id: 44, name: 'NWD Payments board', type: 'scrum' }],
       TC316: [{ id: 77, name: 'TC316 board', type: 'scrum' }]
     },
     sprints: {
@@ -52,6 +53,14 @@
         { id: 2700, name: 'Sprint 27', state: 'future', startDate: '2027-01-25T09:00:00.000+01:00', endDate: '2027-02-12T18:00:00.000+01:00', goal: 'Customer portal exports' }
       ],
       42: [],
+      43: [
+        { id: 2600, name: 'Sprint 26', state: 'future', startDate: '2027-01-04T09:00:00.000+01:00', endDate: '2027-01-22T18:00:00.000+01:00', goal: 'Delivery fee lines live for all store customers' },
+        { id: 4309, name: 'Support 9', state: 'future', startDate: '2027-01-04T09:00:00.000+01:00', endDate: '2027-01-15T18:00:00.000+01:00' }
+      ],
+      44: [
+        { id: 4401, name: 'Vega 12', state: 'active', startDate: '2026-12-07T09:00:00.000+01:00', endDate: '2026-12-18T18:00:00.000+01:00' },
+        { id: 4402, name: 'Vega 13', state: 'future', startDate: '2027-01-04T09:00:00.000+01:00', endDate: '2027-01-15T18:00:00.000+01:00' }
+      ],
       77: [{ id: 9100, name: 'TC316 Sprint 3', state: 'future', startDate: '2027-01-04T09:00:00.000+01:00', endDate: '2027-01-15T18:00:00.000+01:00' }]
     },
     fields: [
@@ -63,9 +72,23 @@
       { id: 'customfield_11200', name: 'Team', custom: true, schema: { type: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:select' } },
       { id: 'customfield_10500', name: 'Dev notes', custom: true, schema: { type: 'string', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:textfield' } }
     ],
-    teams: { 'cf[11200]': ['Squad Orion', 'Squad Vega'] },
+    /* Releases of NWD (FR-33). Dates are days from today, so the test data never goes stale:
+       released, overdue, two dated ahead and one undated. */
+    versions: {
+      NWD: [
+        { id: '10010', name: '2026.11', released: true, releaseDateIn: -30 },
+        { id: '10011', name: '2026.12', released: false, releaseDateIn: -7 },
+        { id: '10013', name: '2027.03', released: false, releaseDateIn: 80 },
+        { id: '10012', name: '2027.02', released: false, releaseDateIn: 52 },
+        { id: '10014', name: '2027.Q2 Hotfixes', released: false }
+      ],
+      TC316: []
+    },
+    /* Open NWD tickets outside the sprints, so the Team list holds a team with no sprint ticket (FR-34). */
+    backlogTeams: ['Squad Lyra'],
     users: {
-      lorenzo: 'Lorenzo', marc: 'Marc', priya: 'Priya', gabriela: 'Gabriela', karthik: 'Karthik', chloe: 'Chloe'
+      lorenzo: 'Lorenzo', marc: 'Marc', priya: 'Priya', gabriela: 'Gabriela', karthik: 'Karthik', chloe: 'Chloe',
+      anna: 'Anna Schmit', marco: 'Marco Rossi'
     },
     /* Sprint 26 tickets as on the Sprint Tickets screen (10 tickets, 31 SP, 48.0 MD),
        plus tickets the filters must drop: a Task, and a ticket of Squad Vega. */
@@ -179,11 +202,46 @@
       return sp ? json(200, sp) : json(404, { errorMessages: ['No sprint'] });
     }
     if ((m = /^\/rest\/agile\/1\.0\/sprint\/(\d+)\/issue$/.exec(p))) { return json(200, sprintIssues(m[1], u.searchParams)); }
-    if (p === '/rest/api/2/jql/autocompletedata/suggestions') {
-      var vals = FIX.teams[u.searchParams.get('fieldName')] || [];
-      return json(200, { results: vals.map(function (v) { return { value: '"' + v + '"', displayName: '<b></b>' + v }; }) });
+    if ((m = /^\/rest\/api\/2\/project\/([^/]+)\/versions$/.exec(p))) {
+      return json(200, (FIX.versions[m[1]] || []).map(version));
+    }
+    if (p === '/rest/api/2/search') { return json(200, teamSearch(u.searchParams)); }
+    if (p === '/rest/api/2/user/search') {
+      var typed = (u.searchParams.get('username') || '').toLowerCase();
+      return json(200, Object.keys(FIX.users).filter(function (id) {
+        return id.indexOf(typed) !== -1 || FIX.users[id].toLowerCase().indexOf(typed) !== -1;
+      }).map(function (id) { return { name: id, key: id, displayName: FIX.users[id], active: true }; }));
     }
     return json(404, { errorMessages: ['Mock has no route for ' + p] });
+  }
+
+  /** A Jira version with its release date as YYYY-MM-DD, counted from today. */
+  function version(v) {
+    var out = { id: v.id, name: v.name, released: !!v.released, archived: false };
+    if (typeof v.releaseDateIn === 'number') {
+      var d = new Date(Date.now() + v.releaseDateIn * 86400000);
+      out.releaseDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    return out;
+  }
+
+  /**
+   * /rest/api/2/search for the Team values (FR-34): the project's open tickets
+   * with a Team, Team field only. Tickets of every sprint, plus FIX.backlogTeams.
+   */
+  function teamSearch(params) {
+    var jql = params.get('jql') || '';
+    var key = /project = "([^"]*)"/.exec(jql);
+    MOCK.lastSearchJql = jql;
+    var all = [].concat.apply([], Object.keys(FIX.issues).map(function (k) { return FIX.issues[k]; }))
+      .filter(function (i) { return i.team && key && i.key.indexOf(key[1] + '-') === 0; });
+    if (key && key[1] === 'NWD') {
+      (FIX.backlogTeams || []).forEach(function (t, n) { all.push({ key: 'NWD-9' + n, team: t }); });
+    }
+    var start = Number(params.get('startAt') || 0);
+    var max = Number(params.get('maxResults') || 50);
+    var issues = all.slice(start, start + max).map(function (i) { return { key: i.key, fields: { customfield_11200: { value: i.team } } }; });
+    return { startAt: start, maxResults: max, total: all.length, issues: issues };
   }
 
   /** Sprint issues filtered by the JQL the planner sends (issue types and team). */

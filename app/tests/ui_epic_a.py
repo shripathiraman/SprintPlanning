@@ -1,5 +1,6 @@
 """
-tests/ui_epic_a.py — TEST ONLY. Browser tests for Epic A · Config (US-01 to US-06).
+tests/ui_epic_a.py — TEST ONLY. Browser tests for Epic A · Config (US-04 to US-06).
+The Jira cards moved to JIRA Mapping in PRD v0.11: their tests are in ui_epic_g.py.
 Run: python3 tests/ui_epic_a.py   (or tests/run-all.sh)
 """
 import sys
@@ -9,250 +10,30 @@ from uitest import check, run, test
 from fixtures import BANDS, att, saved_config  # noqa: F401
 
 
-def tabs_enabled(app):
-    return app.page.evaluate("() => [...document.querySelectorAll('.scp-tab')].slice(1).every(b => !b.disabled)")
+# ---------------------------------------------------------------- Config (v0.11)
 
-
-def tabs_disabled(app):
-    return app.page.evaluate("() => [...document.querySelectorAll('.scp-tab')].slice(1).every(b => b.disabled)")
-
-
-# ---------------------------------------------------------------- US-01
-
-@test("US-01 AC-1 Success: 'Connected as <name>' and Tabs 1-4 available")
+@test("Config v0.11 Three cards only: Story Points to Man-days, Team rules, Locations; no Jira cards")
 def _(app):
-    app.open("ok")
-    status = app.text("[data-test=conn-status]")
-    check("Connected as Shripathi Raman Radhakrishnan" in status, status)
-    check("no API token stored" in status, status)
-    check("jira.northwind.example · via Confluence" in status, "names the linked Jira: " + status)
-    check(tabs_enabled(app), "tabs 1-4 should be enabled")
-    app.page.click("[data-act=test]")            # clicking Test connection again also works
-    app.page.wait_for_selector("[data-test=conn-status] >> text=Connected as")
+    app.open("ok", attachments=att("scp-config.json", saved_config()))
+    heads = app.page.eval_on_selector_all(".scp-body .scp-card h2", "hs => hs.map(h => h.textContent)")
+    check(sorted(heads) == sorted(["Team rules", "Locations & office holidays", "Story Points \u2192 Man-Days"]), heads)
+    for sel in ["[data-test=conn-status]", "[data-act=project-key]", "[data-test=field-mapping]", "[data-act=board]", "[data-act=team]"]:
+        check(app.page.locator(sel).count() == 0, sel + " is not on Config any more")
+    check("One set for every team" in app.text(".scp-body"), "team rules apply to every team")
+    check(app.text(".scp-title") == "Configuration", app.text(".scp-title"))
+    app.page.click("[data-act=goto-mapping]")
+    app.settle()
+    check(app.state("S.tab") == "mapping", "the note links to JIRA Mapping")
 
 
-@test("US-01 AC-2 Not authorised: message with the step to authorise, Tabs 1-4 disabled")
+@test("Config v0.11 needs no Jira: editable while the connection fails")
 def _(app):
     app.open("unauthorised", wait_connected=False)
-    app.page.wait_for_selector("[data-test=conn-status] >> text=Not authorised")
-    check(app.page.is_visible("[data-test=authorise]"), "authorise link missing")
-    href = app.page.get_attribute("[data-test=authorise]", "href")
-    check("login-dance/authorize" in href, href)
-    check(tabs_disabled(app), "tabs should stay disabled")
-    app.page.click(".scp-tab >> text=1 · Sprint Tickets", force=True)
-    check(app.state("S.tab") == "config", "a disabled tab must not open")
-
-
-@test("US-01 AC-3 Link missing: says the link is not configured and whom to contact")
-def _(app):
-    app.open("nolink", wait_connected=False)
-    app.page.wait_for_selector("[data-test=conn-status] >> text=not configured")
-    t = app.text("[data-test=conn-status]")
-    check("Confluence administrator" in t, t)
-    check(tabs_disabled(app), "tabs should stay disabled")
-
-
-@test("US-01 Jira is found through Confluence's linked servers: no link ID set anywhere")
-def _(app):
-    app.open("ok")
-    check(app.page.evaluate("() => window.SCP.settings.jiraServer") == "", "no server configured")
-    check(app.page.evaluate("() => window.SCP.jira.server.id") == "mock-link", "link id discovered")
-    check(app.page.evaluate("() => window.SCP.jira.browseUrl('NWD-1')") == "https://jira.northwind.example/browse/NWD-1", "browse URL from the link")
-
-
-@test("US-01 Proxy wants Jira's full URL: the planner switches path form and connects")
-def _(app):
-    app.open("absolute")
-    check(tabs_enabled(app), "connected with the absolute path form")
-
-
-@test("US-01 AC-4 Proxy blocked (HTTP 403, not JSON): says so and whom to contact")
-def _(app):
-    app.open("proxyblocked", wait_connected=False)
-    app.page.wait_for_selector("[data-test=conn-status] >> text=refused to pass the call")
-    check("Confluence administrator" in app.text("[data-test=conn-status]"), app.text("[data-test=conn-status]"))
-    check(tabs_disabled(app), "tabs should stay disabled")
-
-
-@test("US-01 Jira unreachable: reason shown, tabs disabled")
-def _(app):
-    app.open("down", wait_connected=False)
-    app.page.wait_for_selector("[data-test=conn-status] >> text=could not be reached")
-    check(tabs_disabled(app), "tabs should stay disabled")
-
-
-@test("US-01 Test connection needs no project and does not check one (FR-1)")
-def _(app):
-    app.open("noperm")                      # no rights on NWD, but the link and the user are fine
-    check(tabs_enabled(app), "connection passes without a project check")
-    calls = app.page.evaluate("() => window.SCP_MOCK.calls")
-    check("/rest/api/2/myself" in calls and not any(c.startswith("/rest/api/2/project") for c in calls), calls)
-
-
-@test("US-01 Out of scope: scp-jira.js only ever sends GET (no write to Jira)")
-def _(app):
-    import os
-    src = open(os.path.join(os.path.dirname(__file__), "..", "scp-jira.js")).read()
-    check("method:" not in src and "'POST'" not in src and "'PUT'" not in src, "scp-jira.js must not write")
-    app.open("ok")
-
-
-# ---------------------------------------------------------------- US-02
-
-def fetch(app, key):
-    app.page.fill("[data-act=project-key]", key)
-    app.page.click("[data-act=fetch]")
-    app.settle(400)
-
-
-@test("US-02 AC-1 Type a key, click Fetch from Jira: boards, Team values, issue types and sprints load")
-def _(app):
-    app.open("ok")
-    check(app.page.get_attribute("[data-act=project-key]", "placeholder") == "e.g. NWD", "text field")
-    check(app.page.locator("select[data-act=project]").count() == 0, "no project dropdown any more")
-    check(app.page.is_disabled("[data-act=fetch]"), "Fetch disabled while the key is empty")
-    check(app.page.locator("[data-test=sprints]").count() == 0, "nothing fetched yet")
-    fetch(app, "NWD")
-    app.page.wait_for_selector("[data-test=sprints]")
-    boards = app.page.eval_on_selector("[data-act=board]", "s => [...s.options].map(o => o.text)")
-    check(boards == ["NWD Scrum board", "NWD Kanban"], boards)
-    check(app.page.eval_on_selector("[data-act=board]", "s => s.selectedOptions[0].text") == "NWD Scrum board", "scrum board pre-selected")
-    teams = app.page.eval_on_selector("[data-act=team]", "s => [...s.options].map(o => o.text)")
-    check("Squad Orion" in teams and "Squad Vega" in teams, teams)
-    types = app.text("[data-test=issuetypes]")
-    for t in ["Story", "Bug", "Task", "Sub-task", "Epic"]:
-        check(t in types, "missing issue type " + t)
-    check("4 sprints" in app.text("[data-test=sprints]"), app.text("[data-test=sprints]"))
-    check("NWD \u00b7 Northwind Orders" in app.text("[data-test=project-name]"), "project name shown")
-
-
-@test("US-02 The key is upper-cased as typed; Enter fetches too")
-def _(app):
-    app.open("ok")
-    app.page.type("[data-act=project-key]", "nwd")
-    check(app.page.input_value("[data-act=project-key]") == "NWD", app.page.input_value("[data-act=project-key]"))
-    app.page.press("[data-act=project-key]", "Enter")
-    app.page.wait_for_selector("[data-test=sprints]")
-    check(app.state("S.config.jira.projectKey") == "NWD", "fetched")
-
-
-@test("US-02 AC-4 Unknown key: 'not found, or you lack Browse Projects', nothing loads")
-def _(app):
-    app.open("ok")
-    fetch(app, "XYZ")
-    app.page.wait_for_selector("[data-test=project-error]")
-    t = app.text("[data-test=project-error]")
-    check("XYZ was not found, or you lack the Browse Projects permission on it" in t, t)
-    check(app.state("S.config.jira.projectKey") == "" and app.state("S.jira.boards.length") == 0, "nothing loaded")
-
-
-@test("US-02 AC-4 No Browse Projects on the key: the same message (Jira cannot tell them apart)")
-def _(app):
-    app.open("noperm")
-    fetch(app, "NWD")
-    app.page.wait_for_selector("[data-test=project-error]")
-    check("NWD was not found, or you lack the Browse Projects permission" in app.text("[data-test=project-error]"),
-          app.text("[data-test=project-error]"))
-    check(app.page.locator("[data-test=sprints]").count() == 0, "nothing loaded")
-
-
-@test("US-02 AC-5 Key edited after a fetch: stale, Save config blocked until the next fetch")
-def _(app):
-    app.open("ok", attachments=att("scp-config.json", saved_config()))
-    app.page.wait_for_selector("[data-test=sprints]")
-    app.page.fill("[data-act=project-key]", "TC316")
-    app.page.press("[data-act=project-key]", "Tab")
+    check(app.state("S.tab") == "config", "opens on Config")
+    app.page.fill("[data-act=ceremony]", "12")
+    app.page.press("[data-act=ceremony]", "Tab")
     app.settle()
-    check("Key changed: click Fetch from Jira to load TC316" in app.text("[data-test=project-stale]"), app.text("[data-test=project-card]"))
-    check(app.page.is_disabled("[data-act=board]") and app.page.is_disabled("[data-act=team]"), "stale fields locked")
-    app.page.click("[data-act=save-config]")
-    app.page.wait_for_selector("[data-test=save-errors]")
-    check("click Fetch from Jira before saving" in app.text("[data-test=save-errors]"), app.text("[data-test=save-errors]"))
-    check(app.attachment("scp-config.json")["jira"]["projectKey"] == "NWD", "nothing overwritten")
-    app.page.click("[data-act=fetch]")
-    app.page.wait_for_selector("[data-test=issuetypes] >> text=Incident")
-    app.settle(300)
-    check(app.page.locator("[data-test=project-stale]").count() == 0, "no longer stale")
-    check(app.state("S.config.jira.boardId") == 77 and app.state("S.config.jira.issueTypes") == [], "new project's values, reset")
-    check(app.state("S.config.jira.team") == "", "team reset")
-
-
-@test("US-02 AC-6 Page load with a saved key: connection test and fetch run without a click")
-def _(app):
-    app.open("ok", attachments=att("scp-config.json", saved_config()))
-    app.page.wait_for_selector("[data-test=sprints]")
-    check(app.page.input_value("[data-act=project-key]") == "NWD", "saved key shown")
-    check(app.state("S.config.jira.boardId") == 41 and app.state("S.config.jira.issueTypes") == ["Story", "Bug"], "saved values kept")
-    check(app.state("S.config.jira.team") == "Squad Orion", "team kept")
-
-
-@test("US-02 AC-2 Each sprint shows name, state, start and end date")
-def _(app):
-    app.open("ok", attachments=att("scp-config.json", saved_config()))
-    app.page.wait_for_selector("[data-test=sprints]")
-    app.page.click("[data-test=sprints] summary")
-    t = app.text("[data-test=sprints]")
-    check("1 active · 2 future · 1 closed" in t, t)
-    row = app.page.inner_text("[data-test=sprints] tr:has-text('Sprint 26')")
-    check("future" in row and "Mon 4 Jan 2027" in row and "Fri 22 Jan 2027" in row, row)
-    check("active" in app.page.inner_text("[data-test=sprints] tr:has-text('Sprint 25')"), "Sprint 25 active")
-    check("closed" in app.page.inner_text("[data-test=sprints] tr:has-text('Sprint 24')"), "Sprint 24 closed")
-
-
-@test("US-02 AC-3 (config part) Unticking Bug leaves only the ticked types to plan")
-def _(app):
-    app.open("ok", attachments=att("scp-config.json", saved_config()))
-    app.page.wait_for_selector("[data-test=issuetypes] >> text=Bug")
-    app.page.uncheck("[data-act=issuetype][value=Bug]")
-    app.settle()
-    check(app.state("S.config.jira.issueTypes") == ["Story"], app.state("S.config.jira.issueTypes"))
-    # The Tab 1 half of this criterion (no Bug ticket listed) is tested with US-08.
-
-
-# ---------------------------------------------------------------- US-03
-
-@test("US-03 AC-1 Field picker lists the instance's fields with type and Standard/Custom")
-def _(app):
-    app.open("ok")
-    opts = app.page.eval_on_selector("[data-act=field][data-role=dev]", "s => [...s.options].map(o => o.text)")
-    check("Contributor · customfield_10412 · Multi-user picker · Custom" in opts, opts)
-    check("Assignee · assignee · User picker · Standard" in opts, opts)
-    check("Dev notes · customfield_10500 · Text · Custom" in opts, opts)
-    table = app.text("[data-test=field-mapping]")
-    check(table.count("Type OK") == 4, "the four same-named fields are mapped automatically:\n" + table)
-
-
-@test("US-03 AC-2 A text field for Contributor is rejected with the expected type named")
-def _(app):
-    app.open("ok")
-    app.page.select_option("[data-act=field][data-role=dev]", "customfield_10500")
-    app.page.wait_for_selector("[data-test=field-reject-dev]")
-    msg = app.text("[data-test=field-reject-dev]")
-    check("Dev notes is Text" in msg and "expected User picker" in msg, msg)
-    check(app.state("S.config.fields.dev.id") == "customfield_10412", "previous mapping is kept")
-
-
-@test("US-03 AC-3 A multi-user picker is accepted for Contributor")
-def _(app):
-    app.open("ok")
-    app.page.select_option("[data-act=field][data-role=dev]", "assignee")
-    app.settle()
-    app.page.select_option("[data-act=field][data-role=dev]", "customfield_10412")
-    app.settle()
-    row = app.page.inner_text("[data-test=field-mapping] tr:has-text('Contributor (Dev)')")
-    check("Multi-user picker" in row and "Type OK" in row, row)
-    check(app.state("S.config.fields.dev.id") == "customfield_10412", "mapped")
-
-
-@test("US-03 Story Points must be a number, Team a select list")
-def _(app):
-    app.open("ok")
-    app.page.select_option("[data-act=field][data-role=sp]", "customfield_10500")
-    app.page.wait_for_selector("[data-test=field-reject-sp]")
-    check("expected Number" in app.text("[data-test=field-reject-sp]"), app.text("[data-test=field-reject-sp]"))
-    app.page.select_option("[data-act=field][data-role=team]", "assignee")
-    app.page.wait_for_selector("[data-test=field-reject-team]")
-    check("expected Select list" in app.text("[data-test=field-reject-team]"), "team")
+    check(app.state("S.config.ceremonyPct") == 12, "edited without Jira")
 
 
 # ---------------------------------------------------------------- US-04
@@ -367,10 +148,13 @@ def _(app):
     app.page.press("[data-focus=th-over]", "Tab")
     app.page.click("[data-act=weekday][data-day='6']")       # add Saturday
     app.settle()
-    fetch(app, "NWD")
-    app.page.wait_for_selector("[data-test=sprints]")
-    app.page.select_option("[data-act=team]", "Squad Orion")
+    app.mapping()
+    app.page.fill("[data-act=project-key]", "NWD")
+    app.page.click("[data-act=fetch]")
+    app.page.wait_for_selector("[data-test=project-name] >> text=boards fetched")
     app.page.check("[data-act=issuetype][value=Story]")
+    app.settle()
+    app.page.select_option("[data-act=release]", "10012")
     app.settle()
     app.page.click("[data-act=save-config]")
     app.page.wait_for_selector(".scp-notice >> text=Config saved")
@@ -378,16 +162,18 @@ def _(app):
     check(app.state("S.config.ceremonyPct") == 15, "ceremony")
     check(app.state("S.config.thresholds.over") == 110, "threshold")
     check(app.state("S.config.workingWeek") == [1, 2, 3, 4, 5, 6], app.state("S.config.workingWeek"))
-    check(app.state("S.config.jira.team") == "Squad Orion", "team")
+    check(app.state("S.config.jira.release.name") == "2027.02", "release")
     check(app.page.input_value("[data-act=ceremony]") == "15", "ceremony shown")
     sub = app.text("[data-test=config-saved]")
     check("last changed by Shripathi R. on" in sub and "scp-config.json" in sub, sub)
-    check("Configuration · Squad Orion" in app.text(".scp-title"), app.text(".scp-title"))
+    check(app.text(".scp-title") == "Configuration", app.text(".scp-title"))
 
 
 @test("US-05 Concurrent save: warned before overwriting someone else's config")
 def _(app):
-    app.open("ok", attachments=att("scp-config.json", saved_config()))
+    cfg = saved_config()
+    cfg["jira"]["release"] = {"id": "10012", "name": "2027.02", "date": ""}
+    app.open("ok", attachments=att("scp-config.json", cfg))
     # The PO saves after we opened the page:
     app.page.evaluate("""() => { const a = JSON.parse(localStorage.getItem('scp-mock-attachments'));
         a['scp-config.json'].version = 2; a['scp-config.json'].by = 'Product Owner';

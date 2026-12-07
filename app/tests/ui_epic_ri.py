@@ -98,6 +98,7 @@ def _(app):
     urls = app.page.evaluate("() => window.SCP.loader.urls")
     check(urls == ["/download/attachments/900001/scp-planner.css?api=v2&v=3",
                    "/download/attachments/900001/scp-planner.js?api=v2&v=7"], urls)
+    app.mapping()
     check("Connected as" in app.text("[data-test=conn-status]"), "the planner started")
 
 
@@ -189,6 +190,8 @@ def _(app):
     as_attachments(app, settings='{ "jiraServer": "jira.northwind.example", "page": "" }')
     check(app.page.evaluate("() => window.SCP.settings.jiraServer") == "jira.northwind.example", "setting read")
     as_attachments(app, settings='{ "jiraServer": "jira.other.example", "page": "" }', wait=False)
+    app.page.wait_for_selector(".scp-tab >> text=JIRA Mapping", timeout=8000)
+    app.mapping()
     app.page.wait_for_selector("[data-test=conn-status] >> text=No Jira link called", timeout=8000)
 
 

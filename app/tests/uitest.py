@@ -128,10 +128,16 @@ class App:
 
     def reload(self, wait_connected=True, page="harness.html"):
         self.page.goto(self.base + "/tests/" + page)
-        self.page.wait_for_selector("[data-test=conn-status]", timeout=8000)
+        # The connection status sits on JIRA Mapping, not on the first tab, so wait on the state.
+        self.page.wait_for_function(
+            "() => window.SCP && SCP.state && SCP.state.conn && ['ok', 'error'].indexOf(SCP.state.conn.status) !== -1", timeout=8000)
         if wait_connected:
-            self.page.wait_for_selector("[data-test=conn-status] >> text=Connected as", timeout=8000)
+            self.page.wait_for_function("() => SCP.state.conn.status === 'ok'", timeout=8000)
         self.settle()
+
+    def mapping(self):
+        """Open the JIRA Mapping tab (connection, project, fields, members, boards)."""
+        self.tab("JIRA Mapping")
 
     def settle(self, ms=150):
         self.page.wait_for_timeout(ms)

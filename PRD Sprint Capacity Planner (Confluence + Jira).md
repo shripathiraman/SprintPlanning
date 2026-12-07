@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Nov 21, 2026 · @Shripathi Raman R · Status: Draft v0.10
+Dec 7, 2026 · @Shripathi Raman R · Status: Draft v0.11
 
 ## Overview
 
@@ -10,13 +10,14 @@ Scrum Masters commit sprints without knowing whether the people named on the tic
 
 ### Solution Summary
 
-A Sprint Capacity Planner embedded in a Confluence page, fed live from Jira. It has five tabs:
+A Sprint Capacity Planner embedded in a Confluence page, fed live from Jira. It has six tabs:
 
-1. **Config**: connect to Jira and test the connection, type the project key and fetch its boards, team/squad values, issue types and sprints, map fields, define the Story Point to Man-Day (MD) bands and the BA/Dev split.
-2. **Sprint Tickets**: the selected future sprint's tickets with Dev, BA, Story Points and the derived Total, Dev and BA MD.
-3. **Resources & Leave**: the people on the sprint with role, location and availability %, a day-by-person leave grid, and the office holidays that fall in this sprint.
-4. **Capacity**: read-only calculation of gross capacity from sprint dates and resources, minus office holidays, personal leave, ceremonies and availability, giving net capacity per person and per role.
-5. **Planning Calendar**: a day-by-resource calendar where the SM places and drags work, sees each person's load against capacity, and gets a feasible / at-risk / not-feasible verdict for the sprint.
+1. **Config**: define the Story Point to Man-Day (MD) bands, the team rules (BA/Dev split, working week, ceremony %, load thresholds) and the locations with their office holidays.
+2. **JIRA Mapping**: connect to Jira and test the connection, type the project key and fetch its project name, issue types, releases, teams and boards, choose the issue types and the release to plan, map fields, map team members with their allocation %, and map boards to teams.
+3. **Sprint Tickets**: pick a team and one of its boards' future sprints; the sprint's tickets and the team's backlog for the chosen release, with Dev, BA, Story Points and the derived Total, Dev and BA MD. Tickets move between sprint and backlog by drag and drop, and an empty Dev, BA or Story Points can be filled in the plan.
+4. **Resources & Leave**: the people on the sprint with role, location and availability %, a day-by-person leave grid, and the office holidays that fall in this sprint.
+5. **Capacity**: read-only calculation of gross capacity from sprint dates and resources, minus office holidays, personal leave, ceremonies and availability, giving net capacity per person and per role.
+6. **Planning Calendar**: a day-by-resource calendar where the SM places and drags work, sees each person's load against capacity, and gets a feasible / at-risk / not-feasible verdict for the sprint.
 
 The reference for look and behaviour is Bloompeak's [Sprint Capacity Planner for Jira](https://bloompeak.atlassian.net/wiki/spaces/DOC/pages/2651619334/Sprint+Capacity+Planner+for+jira). The difference: this one lives on Confluence and models the BA/Dev split of every ticket. It is built like the Release Impact Dashboard: an HTML macro on a planning page restricted to the SM and PO, reading Jira through the Confluence-Jira application link, and a read-only page per sprint that everyone can view.
 
@@ -53,7 +54,7 @@ Baselines do not exist yet. They are measured manually over the two sprints befo
 
 - Not a time-tracking or timesheet tool: actuals are not recorded.
 - Not a replacement for Jira's sprint board or backlog grooming.
-- Not a cross-team portfolio planner in v1: one team, one sprint per plan.
+- Not a cross-team portfolio planner in v1: the page holds the mapping of several teams, but each plan covers one team and one sprint.
 - Not an estimation tool: Story Points stay owned by the team in Jira.
 
 ## User Stories
@@ -61,7 +62,7 @@ Baselines do not exist yet. They are measured manually over the two sprints befo
 | ID | User Story | Priority |
 | --- | --- | --- |
 | US-1 | As an SM, I want to connect the page to Jira and test the connection, so that I know data will load before planning starts | P0 |
-| US-2 | As an SM, I want to type the project key once and fetch its boards, team/squad values and sprints from Jira, so that I don't type them by hand | P0 |
+| US-2 | As an SM, I want to type the project key once and fetch its project name, issue types, releases, teams and boards from Jira, so that I don't type them by hand | P0 |
 | US-3 | As an SM, I want to choose which issue types are planned, so that sub-tasks or epics don't inflate the load | P0 |
 | US-4 | As an SM, I want to define Story Point to MD bands and the BA/Dev split once, so that every ticket converts the same way | P0 |
 | US-5 | As an SM, I want to see each ticket's Dev, BA, SP, Total MD, Dev MD and BA MD for the sprint, so that I know the workload per role | P0 |
@@ -72,6 +73,10 @@ Baselines do not exist yet. They are measured manually over the two sprints befo
 | US-10 | As an SM, I want to publish a read-only view of the plan for the team, so that everyone sees the commitment without seeing each other's leave | P1 |
 | US-11 | As a PO, I want to see which tickets cause the overload, so that I know what to drop | P1 |
 | US-12 | As a team member, I want to see my own load and leave on the page, so that I can correct it before commitment | P2 |
+| US-13 | As an SM, I want to map each team's members with their allocation %, so that only a team's own people are planned and nobody is planned above 100% across teams | P0 |
+| US-14 | As an SM, I want to map boards to teams, so that each team sees the future sprints of its own boards only | P0 |
+| US-15 | As an SM, I want the sprint and the backlog of the chosen release side by side and to drag tickets between them, so that I shape the sprint scope before checking capacity | P0 |
+| US-16 | As an SM, I want to fill a missing Dev, BA or Story Points in the plan, so that the capacity check runs before the ticket is fixed in Jira | P0 |
 
 Acceptance criteria sit in the Functional Requirements below (FR-n).
 
@@ -79,26 +84,27 @@ Acceptance criteria sit in the Functional Requirements below (FR-n).
 
 ### In Scope
 
-- Jira read through Confluence's own link to Jira (no API token, no link ID to set), connection test, typed project key with Fetch from Jira of boards, Team values, issue types and sprints with state, and the instance's fields for mapping
+- Jira read through Confluence's own link to Jira (no API token, no link ID to set), connection test, typed project key with Fetch from Jira of project name, issue types, unreleased releases, Team values found on the project's tickets and boards, and the instance's fields for mapping
+- A JIRA Mapping tab: issue types to plan, one release to plan, field mapping, team members with allocation % (at most 100% per person across teams), boards mapped to teams (a board belongs to one team)
 - Configurable SP to MD bands (upper bound used) and BA/Dev split percentage (default 40 / 60)
-- One open plan per page; one page per team
-- Ticket table with derived MD per role, reload and change detection
+- One open plan per page, for one team and one future sprint; the page holds the mapping of every team
+- Sprint table and backlog table for the chosen team, sprint and release, drag and drop between them, missing Dev, BA or Story Points filled in the plan, derived MD per role, reload and change detection
 - A Resources & Leave tab for people, leave and this sprint's holidays; read-only gross and net capacity with location-based office holidays, personal leave, team ceremony % and personal availability %
 - Calendar planning with drag-and-drop, live load per resource, sprint verdict
 - Planning page restricted to SM and PO; plan saved as a page attachment; read-only once the sprint starts
-- Publish creates one read-only page per sprint, titled "\<Sprint name> - \<Squad name>", viewable by everyone, without leave detail
+- Publish creates one read-only page per team and sprint, titled "\<Sprint name> - \<Squad name>", viewable by everyone, without leave detail
 
 ### Out of Scope
 
-- Any write-back to Jira (assignees, dates, story points): the plan stays in Confluence
+- Any write-back to Jira (assignees, story points, sprint membership, dates): moves and values set in the plan stay in Confluence; write-back is planned for the next MVP
 - Tracking actual effort or burndown during the sprint
-- Planning several sprints or several teams on one page
+- Planning several sprints, or several teams, in one plan
 - Integration with HR leave systems (leave is entered by the SM)
 - Roles other than Dev and BA (QA, Ops) in v1
 
 ### Future Considerations
 
-- Push Dev/BA reassignments to Jira - plan stays in Confluence for the pilot; revisit once SMs trust the plan
+- Push Dev/BA reassignments, Story Points and sprint moves to Jira - next MVP; the plan stays in Confluence until then
 - Import of leave from an HR or Outlook calendar - removes double entry, needs a separate integration and data-privacy review
 - More roles with their own split (e.g. QA 20%) - v1 proves the two-role model first
 - Multi-sprint and cross-team view for Delivery Managers - needs the single-sprint model to be stable
@@ -110,19 +116,31 @@ Acceptance criteria sit in the Functional Requirements below (FR-n).
 
 #### Config tab
 
-Screen design: [Config](screens/screen-0-config.png)
+Screen design: [Config](screens/screen-0-config.png) (to be redrawn without the Jira cards, which move to JIRA Mapping)
 
-![Config screen: Jira connection, project key with Fetch from Jira, board and team, issue types, field mapping, team rules, SP to MD bands, locations](screens/screen-0-config.png)
+![Config screen as drawn for v0.10: its Jira cards now belong to JIRA Mapping](screens/screen-0-config.png)
 
-- FR-1: Jira is reached through Confluence's own link to Jira, as in the Release Impact admin tool: Confluence lists its linked Jira servers and the link is taken from that list (the default Jira, or the one named by `jiraServer` in the macro's settings block, see File Structure). No API token and no link ID are stored or typed. **Test connection** checks the link and the user only, and needs no project: it shows the connected user's name, or the failure reason: Confluence not linked to Jira, the link proxy switched off, or the user not yet authorised on the link (with an **Allow access** link when Jira gives one). Tabs 1-4 open once it passes.
-- FR-2: The SM types the **project key** (a text field, upper-cased as typed; the project is never picked from a list) and clicks **Fetch from Jira** next to it. Fetch checks that the project can be read, then loads its boards, Team values, issue types and sprints; a scrum board is pre-selected. Sprints show name, state (active, future, closed), start and end date. If the project cannot be read, the message says the key was not found or the user lacks Browse Projects on it: Jira answers the same for both, so the tool cannot tell which. Editing the key after a fetch marks board, Team, issue types and sprints as stale, and Save config is blocked until Fetch from Jira runs again. When the page loads with a saved key, Test connection and Fetch from Jira run on their own.
-- FR-3: The SM multi-selects the issue types to plan (e.g. Story, Bug). Only those types load in Tab 1.
-- FR-4: The SM maps Jira fields: Contributor (Dev), Backup Assignee (BA), Story Points and Team. Contributor and Backup Assignee may be single or multi-user pickers (see FR-32). Pickers list the instance's fields with their type and show whether each is a Jira standard or custom field; the tool works with either. A field of the wrong type (e.g. text instead of user picker or number) is rejected.
+Config holds three cards only: Story Points to Man-days, Team rules and Locations & office holidays. They need no Jira data, so Config can be filled before the connection test. Team rules are one set for every team on the page.
+
 - FR-5: The SM maintains SP to MD bands: SP value, MD lower bound (exclusive), MD upper bound (inclusive). The tool always uses the upper bound: 5 SP banded above 5 up to 8 MD counts as 8 MD. Bands must ascend, not overlap, and cover every SP value the team uses; the SM configures them up to 144 SP (Fibonacci scale 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144).
 - FR-6: The SM sets BA % and Dev %, default 40 / 60. Save is blocked unless they sum to 100.
 - FR-7: The SM sets the working week (default Mon-Fri), the team ceremony % (share of every working day spent in stand-up, refinement, review and retro; required, no default) and load thresholds (default: under-loaded below 80%, overloaded above 100%).
 - FR-27: The SM maintains locations (e.g. Luxembourg, Chennai), each with its own office holiday calendar for the year.
-- FR-8: Config is saved as a JSON attachment on the planning page, with last-changed by and date shown.
+- FR-8: Config and JIRA Mapping are saved together by **Save config** as one JSON attachment on the planning page, with last-changed by and date shown.
+
+#### JIRA Mapping tab
+
+Screen design: to be added to the design canvas, laid out in the existing style. Until then this PRD is the reference.
+
+The tab sits between Config and Sprint Tickets and holds five cards, in this order: Jira connection, Project & team, Field mapping, Team members, Team & board mapping.
+
+- FR-1: Jira is reached through Confluence's own link to Jira, as in the Release Impact admin tool: Confluence lists its linked Jira servers and the link is taken from that list (the default Jira, or the one named by `jiraServer` in the macro's settings block, see File Structure). No API token and no link ID are stored or typed. **Test connection** checks the link and the user only, and needs no project: it shows the connected user's name, or the failure reason: Confluence not linked to Jira, the link proxy switched off, or the user not yet authorised on the link (with an **Allow access** link when Jira gives one). Tabs 1-4 open once it passes.
+- FR-2: **Project & team** holds the **project key** (a text field, upper-cased as typed; the project is never picked from a list) and **Fetch from Jira** next to it; there is no Board or Team (Squad) selector. Fetch checks that the project can be read, then loads its project name, issue types, unreleased releases, boards, the Team values found on the project's backlog tickets (FR-34), and the instance's fields so that Contributor, Backup Assignee, Story Points and Team can be mapped (FR-4). If the project cannot be read, the message says the key was not found or the user lacks Browse Projects on it: Jira answers the same for both, so the tool cannot tell which. Editing the key after a fetch marks issue types, releases, teams and boards as stale, and Save config is blocked until Fetch from Jira runs again. When the page loads with a saved key, Test connection and Fetch from Jira run on their own.
+- FR-3: The SM chooses the issue types to plan from toggle switches, three to a row, aligned in columns. At least one must be on: Save config is blocked, with the reason shown, while none is. Only the chosen types load in Sprint Tickets.
+- FR-33: A **Release** dropdown lists the project's releases that are not released and whose release date is today or later; a release with no date is listed too. Overdue releases (date past, not released) are left out. Exactly one release is chosen, and it is required: Save config is blocked while none is chosen. Releases are listed by date, soonest first.
+- FR-4: The SM maps Jira fields: Contributor (Dev), Backup Assignee (BA), Story Points and Team. Contributor and Backup Assignee may be single or multi-user pickers (see FR-32). Pickers list the instance's fields with their type and show whether each is a Jira standard or custom field; the tool works with either. A field of the wrong type (e.g. text instead of user picker or number) is rejected.
+- FR-34: **Team members** maps people to teams. The **Team** dropdown lists the distinct values of the mapped Team field found on the project's backlog tickets (tickets not done), not every value the Jira Team field offers. The **Team member** box searches Jira users as the SM types an employee code (username) or a name, and lists the matching users by display name and username. The SM picks one and sets an **allocation** of 25%, 50%, 75% or 100%. A person may belong to several teams, but the allocations of one person add up to at most 100%: a choice that would pass 100% is refused, naming the person's other teams and their allocations. Members are listed per team with their allocation and can be removed.
+- FR-35: **Team & board mapping** maps the project's boards to teams. The Team dropdown lists the same teams as FR-34; for each team the SM selects one or more boards. A board mapped to one team is not offered to any other team. A team with no board cannot be planned (FR-9).
 
 #### Tab 1 - Sprint Tickets
 
@@ -130,11 +148,15 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png)
 
 ![Tab 1 Sprint Tickets: sprint facts, change list, flags, Contributor dropdown, ticket table with MD per role](screens/screen-1-sprint-tickets.png)
 
-- FR-9: A sprint selector lists **future** sprints only. **New Sprint Planning** opens a plan for the selected sprint. Each page serves one team and holds one open plan; starting another asks the SM to close the current one first.
+- FR-9: The SM first picks a **team** (teams with at least one mapped board, FR-35). The sprint selector then lists the **future** sprints of that team's boards, each sprint once even when two of its boards share it; active and closed sprints are never shown. **New Sprint Planning** opens a plan for the chosen team and sprint. The page holds one open plan at a time; starting another asks the SM to close the current one first.
 - FR-10: The tab header shows sprint name, goal, start date, end date and number of working days.
-- FR-11: The ticket table shows Ticket (link to Jira), Summary, Issue type, Contributor (Dev), Backup Assignee (BA), Story Points, Total MD, Dev MD, BA MD, with a totals row.
-- FR-12: **Reload from Jira** refetches the sprint and lists what changed since the last load: tickets added or removed, SP changed, Dev or BA changed. The last-loaded time is shown.
-- FR-13: Tickets with missing SP, missing Dev, missing BA, or SP outside the bands are flagged and counted. A ticket with no SP, or SP outside the bands, shows 0 MD until fixed in Jira. A ticket missing only its Dev or only its BA keeps its full MD: the named half is planned as usual and the missing half goes to the Unassigned lane (see Edge Cases).
+- FR-11: The **sprint table** shows the sprint's tickets of the chosen issue types and team: Ticket (link to Jira), Summary, Issue type, Release, Contributor (Dev), Backup Assignee (BA), Story Points, Total MD, Dev MD, BA MD, with a totals row. The KPI cards above it sum the sprint table only.
+- FR-36: A **backlog table** below the sprint table has the same columns plus Sprint. It lists the tickets on the team's mapped boards of the chosen issue types, the chosen team and the release chosen in JIRA Mapping (FR-33) that are not done and not in the planned sprint. A ticket already in another sprint is listed with that sprint's name, so the SM sees it is planned elsewhere. Tickets with no release are not listed.
+- FR-37: In the sprint table, a ticket whose release is not the chosen release, or that has no release, stays in the table and counts toward load, and is highlighted with the reason ("Release 2027.03, not 2027.02" or "No release"). A ticket whose Contributor or Backup Assignee is not a member of the chosen team (FR-34) is highlighted "not in team". The highlights are counted next to the flags (FR-13).
+- FR-38: The SM drags a ticket from the sprint table to the backlog table, or from the backlog to the sprint. The move lives in the plan only (nothing is written to Jira): the ticket shows "moved in plan", the KPI cards, Resources and the calendar follow it, and Save plan keeps it.
+- FR-39: When a sprint ticket's Contributor, Backup Assignee or Story Points is empty, the SM can fill it in the sprint table. The person lists offer only the chosen team's members (FR-34); Story Points offer the values that have a band (FR-5). The value lives in the plan only, is shown as "set in plan", clears that ticket's flag and is kept by Save plan.
+- FR-12: **Reload from Jira** refetches the sprint and the backlog, fills the KPI cards and both tables, and lists what changed since the last load: tickets added or removed, SP changed, Dev or BA changed, release changed. The last-loaded time is shown. A move or value set in the plan (FR-38, FR-39) is kept until Jira's own value for it changes; then **Jira wins**: the plan's value is dropped, the cell shows the Jira value marked "replaced by Jira", and the change list names it.
+- FR-13: Tickets with missing SP, missing Dev, missing BA, or SP outside the bands are flagged and counted. A ticket with no SP, or SP outside the bands, shows 0 MD until fixed in Jira or filled in the plan (FR-39). A ticket missing only its Dev or only its BA keeps its full MD: the named half is planned as usual and the missing half goes to the Unassigned lane (see Edge Cases).
 - FR-32: When Contributor or Backup Assignee holds more than one person, Tab 1 shows a dropdown in that cell listing everyone in the field. It defaults to the first name listed, so the ticket is planned straight away; the SM can pick anyone else listed. The ticket keeps its full MD on the chosen person. The choice is saved with the plan and survives Reload; if the chosen person is removed from the field in Jira, the ticket returns to the default and Reload lists the change. An info note counts these tickets; they are not flagged and do not block planning. The dropdown only sets who the ticket starts on: dragging the card to another person in Tab 4 always wins, and the Tab 1 cell then shows that person marked "moved in calendar".
 
 #### Tab 2 - Resources & Leave
@@ -143,9 +165,9 @@ Screen design: [Tab 2 · Resources & Leave](screens/screen-2-resources-leave.png
 
 ![Tab 2 Resources and Leave: resource table, leave grid, office holidays in this sprint and one-off form](screens/screen-2-resources-leave.png)
 
-- FR-15: The resource list is pre-filled from every Dev and BA on the sprint's tickets plus the team's members. The SM can add or remove people and sets each one's role (Dev, BA or Both) and location (from FR-27). A resource with no location blocks the capacity calculation until one is set.
+- FR-15: The resource list is pre-filled from every Dev and BA in the sprint table, after moves and values set in the plan (FR-38, FR-39), plus the chosen team's members (FR-34), including members with no ticket. The table keeps its columns and logic. The SM can add or remove people and sets each one's role (Dev, BA or Both) and location (from FR-27). A resource with no location blocks the capacity calculation until one is set.
 - FR-17: Office holidays come from each resource's location calendar and are deducted only for resources in that location. The SM can add a one-off holiday for this sprint and choose which locations it applies to.
-- FR-18: Per resource, the SM sets availability % (default 100) and personal leave dates, as full days or half days; a half day is either the morning or the afternoon. Availability % covers the person's own non-sprint time (support duty, part-time, other projects); team ceremonies are deducted separately by the ceremony % (FR-7).
+- FR-18: Per resource, the SM sets availability % (default: the person's allocation to the chosen team, FR-34; 100 for someone who is not a member; it can be lowered but not raised above the allocation) and personal leave dates, as full days or half days; a half day is either the morning or the afternoon. Availability % covers the person's own non-sprint time (support duty, part-time, other projects); team ceremonies are deducted separately by the ceremony % (FR-7).
 - FR-30: A leave grid shows one row per resource and one column per working day. Clicking a day cycles free → Full day → Morning → Afternoon → free, and the cell shows that label. Either half counts as half a day of leave. Office-holiday days are locked. Each row shows the person's leave total, and each resource shows net MD that updates as leave changes.
 - FR-31: The tab lists the office holidays that fall in the sprint, with date, name, locations, source (location calendar or one-off) and capacity effect in days. Yearly location calendars are edited only in Config (FR-27), linked from this list.
 
@@ -180,7 +202,7 @@ Screen design: [Published sprint page](screens/screen-5-published-page.png); Sav
 ![Published sprint page: verdict and load per person, no leave detail](screens/screen-5-published-page.png)
 
 - FR-28: The planning page is restricted to the SM and PO through Confluence page restrictions. Only they can edit the plan and see leave dates and availability. The planner's top bar shows whether the page has view restrictions of its own (who can view it, on hover) and warns when it has none, since leave would then be visible to everyone who can view the page.
-- FR-29: **Publish** creates, on first use, a new Confluence page titled "\<Sprint name> - \<Squad name>" (squad = this page's Team value), readable by everyone. It holds a snapshot: tickets, cards, load and net capacity per resource, verdict. Publishing again updates the same page and never creates a second one. Sprint pages sit under a parent page "Sprint plans - \<Squad name>" in the same space; the first Publish creates that parent if it does not exist. Leave dates, availability % and holidays per person are left out of the snapshot. Every Publish also writes the viewer files (scp-view.css, scp-view.js) to the parent page, so a parent page created by Publish works at once and the viewer is never kept on the planning page. Publish needs a saved plan: it is disabled, with the reason shown, while there are unsaved changes or while the user may not add attachments on the planning page (FR-25).
+- FR-29: **Publish** creates, on first use, a new Confluence page titled "\<Sprint name> - \<Squad name>" (squad = the plan's team, FR-9), readable by everyone. It holds a snapshot: tickets, cards, load and net capacity per resource, verdict. Publishing again updates the same page and never creates a second one. Sprint pages sit under a parent page "Sprint plans - \<Squad name>" in the same space, one parent per team; the first Publish for a team creates that parent if it does not exist. Leave dates, availability % and holidays per person are left out of the snapshot. Every Publish also writes the viewer files (scp-view.css, scp-view.js) to the parent page, so a parent page created by Publish works at once and the viewer is never kept on the planning page. Publish needs a saved plan: it is disabled, with the reason shown, while there are unsaved changes or while the user may not add attachments on the planning page (FR-25).
 
 ### Calculation Rules
 
@@ -236,9 +258,10 @@ Worked example: a sprint from 3 Aug to 21 Aug has 15 working days. With 5 resour
 
 ### User Experience
 
-All six screens are in the [screens folder](screens/), built with the sample Sprint 26 (4-22 Jan 2027, Squad Orion) whose numbers follow the Calculation Rules: [Config](screens/screen-0-config.png), [Sprint Tickets](screens/screen-1-sprint-tickets.png), [Resources & Leave](screens/screen-2-resources-leave.png), [Capacity](screens/screen-3-capacity.png), [Planning Calendar](screens/screen-4-planning-calendar.png), [Published sprint page](screens/screen-5-published-page.png). Where a screen and this PRD disagree, the PRD wins.
+All six screens are in the [screens folder](screens/), built with the sample Sprint 26 (4-22 Jan 2027, Squad Orion) whose numbers follow the Calculation Rules: [Config](screens/screen-0-config.png), [Sprint Tickets](screens/screen-1-sprint-tickets.png), [Resources & Leave](screens/screen-2-resources-leave.png), [Capacity](screens/screen-3-capacity.png), [Planning Calendar](screens/screen-4-planning-calendar.png), [Published sprint page](screens/screen-5-published-page.png). Where a screen and this PRD disagree, the PRD wins. The JIRA Mapping tab and the backlog table (v0.11) have no screen yet; they are to be added to the canvas in the existing style, and the Config and Sprint Tickets screens redrawn.
 
-- The tabs run in working order: Config, Sprint Tickets, Resources & Leave, Capacity, Planning Calendar. Tabs 1-4 are disabled until Config passes the connection test. Inputs are edited in Config and Tab 2; Tab 3 only shows the result.
+- The tabs run in working order: Config, JIRA Mapping, Sprint Tickets, Resources & Leave, Capacity, Planning Calendar. Tabs 1-4 are disabled until JIRA Mapping passes the connection test. Inputs are edited in Config, JIRA Mapping, Tab 1 (moves and missing values) and Tab 2; Tab 3 only shows the result.
+- The sprint table and the backlog table use the same columns, so a dragged ticket keeps its row as it moves; while dragging, the table it can be dropped on is outlined.
 - Tab 4 follows the Bloompeak layout in the reference screenshot: sprint progress bar with Planned / Done / Target counts, resource rows with load / capacity badges (green within capacity, red above), ticket cards sized by days, Today and Sprint End markers.
 - Dev and BA cards share the ticket key but differ by a small role tag (DEV / BA) and colour, so one ticket's two halves are easy to spot.
 - Hovering a resource's badge shows the breakdown: working days, holidays, leave, availability, net, load.
@@ -253,7 +276,7 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | SP value has no band (e.g. 13 with bands up to 8) | Flagged "SP outside bands"; 0 MD until a band is added |
 | Ticket has a Dev but no BA | Dev card placed; BA card goes to Unassigned |
 | Same person is Dev and BA on one ticket | Both cards on that person's row; load counts both |
-| Resource on tickets but not in the team | Added to Tab 2 with a "not in team" tag; SM confirms or removes |
+| Resource on tickets but not in the team | Highlighted "not in team" in the sprint table (FR-37); added to Tab 2 with a "not in team" tag; SM confirms or removes |
 | Resource has 0 net capacity (full leave) | Row shown hatched; any card dropped there makes the verdict At risk |
 | Office holiday falls on a weekend | Rejected with a message; it does not reduce capacity |
 | Sprint dates change in Jira after planning started | Reload shows the change; working days and capacity recalculate; cards beyond the new end move to Unassigned |
@@ -264,8 +287,8 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | Two SMs edit the same plan at once | Last save wins only after a warning that the plan changed since it was opened |
 | A page titled "\<Sprint> - \<Squad>" already exists in the space but was not created by this plan | Publish stops and names the existing page; nothing is overwritten. The SM renames that page or confirms a suffix such as "(plan)" |
 | Ceremony % not set in Config | Tab 3 and Tab 4 stay blocked with a message pointing to Config |
-| Project key typed wrong, or the user lacks Browse Projects on it | Fetch from Jira says the key was not found or not browsable (Jira gives the same answer for both); board, Team, issue types and sprints stay empty |
-| Project key edited after a fetch | Board, Team, issue types and sprints are marked stale; Save config is blocked until Fetch from Jira runs again |
+| Project key typed wrong, or the user lacks Browse Projects on it | Fetch from Jira says the key was not found or not browsable (Jira gives the same answer for both); issue types, releases, teams and boards stay empty |
+| Project key edited after a fetch | Issue types, releases, teams and boards are marked stale; Save config is blocked until Fetch from Jira runs again |
 | Parent page "Sprint plans - \<Squad>" was renamed or moved | Publish finds it by its stored page ID, not its title; if it was deleted, Publish asks before creating a new parent |
 | Plan saved before v0.7 holds a half day of leave | It loads as a Morning; leave totals and capacity do not change |
 | Contributor or Backup Assignee holds two or more people | Planned on the first name listed by default; the SM can pick another listed person from a dropdown in Tab 1 (FR-32) |
@@ -273,6 +296,16 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | The settings block in the macro has a typo | The planner does not start; the message says the block is not valid JSON and what to check (a missing comma or quote, or a comma after the last item) |
 | The user can view the planning page but may not add attachments | Save config, Save plan and Publish are disabled, with a note at the top saying why (FR-25) |
 | This Confluence expects the XSRF header spelled "nocheck" rather than "no-check" | The write is retried once with the other spelling; the one that works is kept for the rest of the visit |
+| No issue type toggled on, or no release chosen | Save config is blocked with the reason shown (FR-3, FR-33) |
+| The project has no unreleased release with a date today or later, and none without a date | The Release dropdown is empty with a message; Sprint Tickets cannot open a plan until a release exists in Jira |
+| An allocation would take a person above 100% across teams | Refused; the message names the person's other teams and allocations (FR-34) |
+| A board is already mapped to another team | It is not offered for this team (FR-35) |
+| A team has no board, or its boards have no future sprint | The team is not offered in Sprint Tickets, or the sprint list says there is no future sprint on its boards |
+| A sprint ticket belongs to another release, or has none | Kept in the sprint table, counted, highlighted with the reason (FR-37) |
+| A backlog ticket is already in another sprint | Listed in the backlog with that sprint's name (FR-36) |
+| A value set in the plan is changed in Jira, or a moved ticket's sprint is changed in Jira | Jira wins on Reload: the plan's value or move is dropped, shown as "replaced by Jira" and listed (FR-12) |
+| Config saved before v0.11 (one board and one Team value) | Opens with that Team value as the only team, mapped to the saved board; no members and no release yet, so Save config asks for a release first |
+| Plan saved before v0.11 (no team stored) | Opens for the Team value of the old config; it keeps its tickets, resources, leave and cards |
 
 ## Technical Considerations
 
@@ -282,10 +315,10 @@ The platform is settled: Confluence Data Center 10.2.14 and Jira Data Center, bu
 
 - **Delivery pattern:** an HTML macro that runs the app's JavaScript, with its CSS, JS and data JSON held as attachments on the page. No plugin install, no Forge, no separate server.
 - **Jira access:** through Confluence's application-link proxy to the linked Jira, the same route the Release Impact admin tool uses: the link is found from Confluence's list of linked Jira servers, so nothing is configured by hand. Calls run with the viewer's own Jira rights; no API token is stored. The proxy accepts either a relative path or Jira's full URL depending on the Confluence version; the tool tries the other form once and keeps the one that works.
-- **Page structure:** one planning page per team, restricted to SM and PO (config, capacity inputs, plan), plus one read-only page per sprint created by Publish through the Confluence REST API (POST /rest/api/content, as the publishing user). Each sprint page carries the view macro and its own snapshot attachment; the viewer's CSS and JS sit on the parent page (see File Structure), and inherits the space's view permissions.
+- **Page structure:** one planning page per project (it holds the mapping of every team and one open plan), restricted to SM and PO (config, capacity inputs, plan), plus one read-only page per sprint created by Publish through the Confluence REST API (POST /rest/api/content, as the publishing user). Each sprint page carries the view macro and its own snapshot attachment; the viewer's CSS and JS sit on the parent page (see File Structure), and inherits the space's view permissions.
 - **Storage = page attachments:** saving needs edit rights on the planning page. Concurrent saves by SM and PO overwrite each other unless the app checks the attachment version before writing (see Edge Cases).
 - Jira permissions: Browse Projects on the project. No edit rights are needed; the tool never writes to Jira.
-- Contributor, Backup Assignee and Story Points are custom fields on Data Center, and so is Team (confirmed custom field). Field IDs are mapped in Config (FR-4), never hard-coded.
+- Contributor, Backup Assignee and Story Points are custom fields on Data Center, and so is Team (confirmed custom field). Field IDs are mapped in JIRA Mapping (FR-4), never hard-coded. Team values are read from the project's tickets, because the Team field's own list holds every team in Jira.
 - **Release Impact safeguards (21 Nov 2026):** the planner runs inside Confluence the way the Release Impact admin tool does:
   - every write sends the XSRF header `X-Atlassian-Token`, and on a 403 retries once with the other spelling (`no-check` / `nocheck`), since Atlassian documents both;
   - the loader reads the attachments' versions and adds `&v=<version>` to each file's address, so a replaced file is never served from the browser cache;
@@ -294,17 +327,17 @@ The platform is settled: Confluence Data Center 10.2.14 and Jira Data Center, bu
 
 ### File Structure
 
-The product is built only from plain HTML, CSS, JavaScript and JSON files: no outside libraries, no ES modules. It **ships as three files**, as the Release Impact admin tool does: the macro body `scp-macro.html`, `scp-planner.css` and `scp-planner.js`. The JavaScript is written and tested as ten source files, each a self-contained block sharing one global namespace (`window.SCP`); `build.py` joins them in load order into `scp-planner.js` before each release (Release Impact is built the same way, by `build_confluence_macro.py`). The joined file runs exactly as the ten did, and a test fails when the shipped file does not match the sources, so a forgotten build or a hand edit never reaches Confluence. Every file is neatly formatted and commented. A cross-page load (sprint page macro loading the parent page's files) was tested on the target Confluence on 19 Nov 2026.
+The product is built only from plain HTML, CSS, JavaScript and JSON files: no outside libraries, no ES modules. It **ships as three files**, as the Release Impact admin tool does: the macro body `scp-macro.html`, `scp-planner.css` and `scp-planner.js`. The JavaScript is written and tested as eleven source files, each a self-contained block sharing one global namespace (`window.SCP`); `build.py` joins them in load order into `scp-planner.js` before each release (Release Impact is built the same way, by `build_confluence_macro.py`). The joined file runs exactly as the eleven did, and a test fails when the shipped file does not match the sources, so a forgotten build or a hand edit never reaches Confluence. Every file is neatly formatted and commented. A cross-page load (sprint page macro loading the parent page's files) was tested on the target Confluence on 19 Nov 2026.
 
 **On the Confluence pages** (the first three are shipped; the rest the planner writes itself)
 
 | Page | File | Holds |
 | --- | --- | --- |
 | Planning page (SM and PO only) | `scp-macro.html` | Pasted into the HTML macro (not an attachment): a settings block (`scp-settings`: `jiraServer`, and `page`, the page that holds `scp-planner.css` and `scp-planner.js`, blank = this page), one container, and the loader that loads the two files with their versions and explains either one that fails to load |
-| Planning page | `scp-planner.css` | All styles for Config and Tabs 1-4 |
+| Planning page | `scp-planner.css` | All styles for Config, JIRA Mapping and Tabs 1-4 |
 | Planning page | `scp-planner.js` | All planner code, built by `build.py` from the source files below; never edited by hand |
-| Planning page | `scp-config.json` | Team config: field mapping, SP bands, split, ceremony %, thresholds, locations and holiday calendars |
-| Planning page | `scp-plan.json` | The open plan: resources, leave, availability, dropdown choices, card positions, verdict |
+| Planning page | `scp-config.json` | Config and JIRA Mapping: project key, issue types, release, field mapping, team members with allocation, team-board mapping, SP bands, split, ceremony %, thresholds, locations and holiday calendars, parent page ID per team |
+| Planning page | `scp-plan.json` | The open plan: team and sprint, moves between sprint and backlog, values set in the plan, resources, leave, availability, dropdown choices, card positions, verdict |
 | Parent page "Sprint plans - \<Squad>" (everyone) | Page body | One sentence naming the squad, written when Publish creates the page |
 | Parent page "Sprint plans - \<Squad>" (everyone) | `scp-view.css`, `scp-view.js` | The read-only viewer, shared by every sprint page; written here by every Publish (its code travels in `scp-publish.js`), not per sprint page |
 | Each sprint page (everyone) | Page body (not a file) | An HTML macro that Publish writes into the page's content: it loads `scp-view.css` and `scp-view.js` from the parent page |
@@ -319,7 +352,7 @@ The product is built only from plain HTML, CSS, JavaScript and JSON files: no ou
 | `scp-calc.js` | Calculation Rules only: SP to MD, BA/Dev split, capacity, card length in days, verdict. No DOM or network code, so it can be tested alone against this PRD's worked examples |
 | `scp-jira.js` | Every Jira call through the application link (Integration Points) |
 | `scp-store.js` | Reading and writing JSON attachments, with the attachment-version check for concurrent saves |
-| `scp-tab-config.js`, `scp-tab-tickets.js`, `scp-tab-resources.js`, `scp-tab-capacity.js`, `scp-tab-calendar.js` | One file per tab |
+| `scp-tab-config.js`, `scp-tab-mapping.js`, `scp-tab-tickets.js`, `scp-tab-resources.js`, `scp-tab-capacity.js`, `scp-tab-calendar.js` | One file per tab |
 | `scp-publish.js` | Creates or updates the sprint page and its snapshot (FR-29) |
 | `scp-app.js` | Start-up, tab switching, Save plan (FR-25); last, so it starts everything |
 
@@ -334,19 +367,22 @@ The viewer files must never sit on the planning page: people outside SM and PO c
 | Which Jira is linked (Confluence) | `GET <ctx>/rest/jiraanywhere/1.0/servers` |
 | Every Jira call (Confluence proxy) | `GET <ctx>/plugins/servlet/applinks/proxy?appId={linked server id}&path={Jira REST path}` |
 | Test connection | `GET /rest/api/2/myself` |
-| Fetch from Jira: project check and issue types | `GET /rest/api/2/project/{key}` (issueTypes; 404 when not found or not browsable) |
+| Fetch from Jira: project check, name and issue types | `GET /rest/api/2/project/{key}` (name, issueTypes; 404 when not found or not browsable) |
+| Fetch from Jira: releases | `GET /rest/api/2/project/{key}/versions` (kept: `released` false, `releaseDate` today or later or absent) |
 | Fetch from Jira: boards for the project | `GET /rest/agile/1.0/board?projectKeyOrId={key}` |
-| Fetch from Jira: sprints with state, dates, goal | `GET /rest/agile/1.0/board/{boardId}/sprint?state=active,future,closed` |
-| Fetch from Jira: Team values | `GET /rest/api/2/jql/autocompletedata/suggestions?fieldName=cf[{teamId}]&fieldValue=` (needs Browse rights only; to be confirmed on the linked Jira that it returns every squad) |
+| Fetch from Jira: Team values | `GET /rest/api/2/search?jql=project = {key} AND statusCategory != Done AND cf[{teamId}] is not EMPTY&fields=cf[{teamId}]`, paged; distinct values kept |
+| Team members: user search | `GET /rest/api/2/user/search?username={typed text}` (matches username and display name) |
+| Sprint Tickets: future sprints of a team's boards | `GET /rest/agile/1.0/board/{boardId}/sprint?state=future`, for each mapped board, same sprint ID kept once |
+| Backlog of a team's boards | `GET /rest/agile/1.0/board/{boardId}/issue?jql=issuetype in (...) AND {team} = ... AND fixVersion = {release} AND statusCategory != Done&fields=summary,issuetype,fixVersions,sprint,{dev},{ba},{sp},{team}`, for each mapped board, same ticket kept once |
 | Fields for mapping, standard vs custom | `GET /rest/api/2/field` (`custom` flag and `schema`), loaded once the connection test passes |
 | Sprint after Reload | `GET /rest/agile/1.0/sprint/{sprintId}` |
-| Sprint tickets of chosen types and team | `GET /rest/agile/1.0/sprint/{sprintId}/issue?jql=issuetype in (...) AND {team} = ...&fields=summary,issuetype,{dev},{ba},{sp},{team}` |
+| Sprint tickets of chosen types and team | `GET /rest/agile/1.0/sprint/{sprintId}/issue?jql=issuetype in (...) AND {team} = ...&fields=summary,issuetype,fixVersions,{dev},{ba},{sp},{team}` |
 
-Team: a custom field, mapped in Config by its ID. The SM picks the squad value the page serves; tickets are filtered by it, and its name is used in the published sprint page title.
+Team: a custom field, mapped in JIRA Mapping by its ID. Its values are read from the project's backlog tickets; the team picked in Sprint Tickets filters the tickets, and its name is used in the published sprint page title.
 
 ### Data Requirements
 
-- Planning page attachment (JSON): config, SP bands, split %, locations and holiday calendars, resources with role, location and availability, leave dates, card placements, verdict. The config also keeps the parent page's ID, and the plan the ID of its published sprint page, so Publish finds both after a rename or move.
+- Planning page attachment (JSON): config, JIRA mapping (release, issue types, team members with allocation, team-board mapping), SP bands, split %, locations and holiday calendars, resources with role, location and availability, leave dates, card placements, verdict. The config also keeps the parent page's ID, and the plan the ID of its published sprint page, so Publish finds both after a rename or move.
 - Sprint page attachment (JSON), one per published sprint: snapshot of tickets, cards, load and net capacity per resource, verdict. No leave dates, availability % or per-person holidays.
 - Not stored: Jira ticket content beyond the fields listed; it is re-read on Reload.
 - Leave dates are personal data (GDPR, Luxembourg). Any attachment is readable by everyone who can view its page, so leave data lives only on the restricted planning page. Leave is removed from the attachment once the sprint closes plus the retention period set by the data owner.
@@ -423,6 +459,26 @@ Added in v0.4:
 | FR-25 (read-only user) | A user who may view but not add attachments sees the note and disabled Save config, Save plan and Publish; when Confluence does not report permissions, the buttons stay enabled | Automated |
 | Release Impact safeguards | Against a Confluence that wants "nocheck", Save plan and Publish succeed after one retry; each file's address carries its attachment version; with the planner inside `#main-content.wiki-content`, page rules by element, class and ID and `!important` font rules leave the planner and the sprint page unchanged; a missing file, a refused file and a settings typo each show their message; no browser pop-up appears in any test | Automated |
 
+Added in v0.11 (replacing the earlier rows for FR-2, FR-3, FR-9, FR-11 and FR-12 where they differ):
+
+| Requirement | How it is verified | Who verifies |
+| --- | --- | --- |
+| Config (v0.11) | Config shows only Story Points to Man-days, Team rules and Locations & office holidays, and can be edited before the connection test | QA |
+| FR-2 (v0.11) | Fetch from Jira fills project name, issue types, releases, teams and boards that match Jira; there is no board or team selector on the card; an unknown key gives the "not found or no permission" message; editing the key blocks Save config until the next fetch | QA |
+| FR-3 (v0.11) | Issue types show as toggles, three to a row; with all off, Save config is blocked with the reason; deselecting Bug removes Bug tickets from both tables | Automated |
+| FR-33 | Fixture versions: released, overdue, future-dated and undated; only the future-dated and undated appear, soonest first; no release chosen blocks Save config | Automated |
+| FR-34 | Team list equals the distinct Team values on the fixture's backlog tickets, not the field's full list; typing part of a username or a name lists matching users; 50% in team A then 75% in team B is refused naming team A; 50% + 50% is accepted | Automated |
+| FR-35 | A board mapped to team A is not offered for team B; a team with no board is not offered in Sprint Tickets | Automated |
+| FR-9 (v0.11) | Only future sprints of the chosen team's boards appear, a sprint shared by two boards once; an active sprint never appears | Automated |
+| FR-11 (v0.11) | Sprint table columns include Release; KPI cards and totals match a hand-calculated fixture | Automated |
+| FR-36 | Backlog lists the fixture's tickets of the chosen types, team and release that are not done and not in the sprint; a ticket in another sprint shows that sprint; a ticket with no release is not listed | Automated |
+| FR-37 | A sprint ticket of another release and one with no release are highlighted with the reason and still counted; a ticket whose Contributor is not a team member is highlighted "not in team" | Automated |
+| FR-38 | Dragging a ticket to the backlog removes its cards and load; dragging it back restores them; Save plan and page reload keep the move; Jira history shows no change | QA |
+| FR-39 | A ticket with no SP filled as 5 in the plan shows 8 MD and loses its flag; person lists offer only team members; the value survives Save plan and Reload | Automated |
+| FR-12 (v0.11) | A value set in the plan stays on Reload while Jira is unchanged; after Jira sets a different value, Reload shows the Jira value marked "replaced by Jira" and lists it | Automated |
+| FR-15 / FR-18 (v0.11) | A team member with no ticket appears in Resources; a member at 50% allocation starts at 50% availability and cannot be raised above it | Automated |
+| FR-29 (v0.11) | Publishing plans of two teams creates two parent pages, each titled with its team | QA |
+
 ### Stop and Escalate
 
 | Condition | Escalate to |
@@ -432,6 +488,7 @@ Added in v0.4:
 | The Team field is neither standard nor a usable custom field | Jira admin |
 | Any need for an API token, plugin or server outside the HTML macro | Shripathi + IT security |
 | Leave data would be visible to anyone beyond SM and PO | Shripathi + data protection officer |
+| The linked Jira refuses user search or the Team value query through the application link | Shripathi + Jira admin |
 
 ## Dependencies & Risks
 
@@ -441,7 +498,8 @@ Added in v0.4:
 | --- | --- | --- | --- |
 | HTML macro with script execution on the target space | Confluence admin | In place (Release Impact uses it) | No delivery path inside Confluence |
 | Confluence-Jira application link authorised for planner users | Confluence admin | In place (Release Impact readiness uses it) | No Jira data |
-| Team field identified (standard or custom) and filled on tickets | Shripathi, Jira admin | Open | Tickets cannot be filtered by team |
+| Team field identified (standard or custom) and filled on tickets | Shripathi, Jira admin | Custom field confirmed; filling open | Tickets cannot be filtered by team; a team with no open ticket does not appear in JIRA Mapping |
+| Every planned ticket carries a release (fixVersion) | SMs | Open | Tickets with no release are left out of the backlog and highlighted in the sprint |
 | Contributor and Backup Assignee filled consistently | SMs | Assumed | Tab 1 shows empty Dev/BA; plan is meaningless |
 | Location of every team member and each location's holiday list | Pilot SM | Open | Net capacity is wrong |
 | Pilot team and SM available for 3 sprints | Shripathi | Open | No baseline, no proof of metrics |
@@ -458,7 +516,7 @@ Added in v0.4:
 | Story Points not filled before planning, so MD is understated | H | M | FR-13 flags and counts them; verdict shows "n tickets unestimated" |
 | SP-to-MD bands treated as truth, hiding estimate quality | M | M | Show bands on every page; review them after each pilot sprint against actuals |
 | A flat 40 / 60 split misfits some tickets (pure Dev bugs, analysis spikes) | H | M | v1.1: per-ticket split override; until then SM moves cards manually |
-| Plan and Jira drift, since reassignments are not written back | M | M | SM updates Jira by hand after planning; Reload shows differences |
+| Plan and Jira drift, since reassignments, moves and values set in the plan are not written back | H | M | Each is marked in the tables ("moved in plan", "set in plan"); SM updates Jira by hand after planning; Jira wins on Reload; write-back in the next MVP |
 | SMs keep their spreadsheet in parallel | M | M | Pilot with one SM; drop the spreadsheet from sprint 2 by agreement |
 
 ## Timeline & Milestones
@@ -469,7 +527,30 @@ The platform is settled, so Gate 1 is now about data: the Team field mapped and 
 
 ## Open Questions
 
-No questions open at v0.10. New ones from the pilot SM or the Confluence admin go here.
+No questions open at v0.11. New ones from the pilot SM or the Confluence admin go here.
+
+### Resolved on 7 Dec 2026
+
+| Question | Decision |
+| --- | --- |
+| Can two teams' plans be open on the same page at once? | No: one open plan per page, as before (FR-9) |
+| Releases with no release date | Listed in the Release dropdown (FR-33) |
+| Done tickets in the backlog | Left out (FR-36) |
+| Can availability be raised above the team allocation? | No; it starts at the allocation and can only be lowered (FR-18) |
+| Release column | Added to the sprint and backlog tables, so the release highlight has something to point at (FR-11, FR-36) |
+| Where Jira settings live | A new JIRA Mapping tab between Config and Sprint Tickets holds Jira connection, Project & team, Field mapping, Team members and Team & board mapping; Config keeps Story Points to Man-days, Team rules and Locations & office holidays |
+| Project & team card | Project key and Fetch from Jira only; Board and Team (Squad) selectors removed |
+| Releases | One release per plan, required; unreleased releases only, overdue ones left out |
+| Team values | Distinct values on the project's backlog tickets, because the Team field lists every team in Jira |
+| Team members | Picked by Jira user search on username or name; allocation 25 / 50 / 75 / 100%, at most 100% per person across teams; allocation feeds the person's availability |
+| Boards | Several boards per team; a board belongs to one team |
+| Sprints | Only future sprints of the team's boards; the SM picks one; active sprints never shown |
+| Backlog | The team's boards' tickets of the chosen types, team and release; a ticket in another sprint shows that sprint |
+| Tickets with no release | Not in the backlog; in the sprint table they stay, counted and highlighted |
+| People outside the team | Only team members can be picked in the plan; a sprint ticket on someone outside the team is highlighted |
+| Values and moves set in the plan | Kept in the plan only; Jira wins on Reload once Jira's value changes; write-back to Jira in the next MVP |
+| Team rules | One set for every team on the page |
+| Fields | Developer = Contributor; BA = Backup Assignee |
 
 ### Resolved on 19 Nov 2026
 
@@ -520,11 +601,15 @@ No questions open at v0.10. New ones from the pilot SM or the Confluence admin g
 | Gross capacity | Working days x resources, before any deduction |
 | Net capacity | Capacity after office holidays, leave and availability % |
 | SM / PO | Scrum Master / Product Owner |
+| Allocation | Share of a person's time given to one team (25, 50, 75 or 100%); a person's allocations add up to at most 100% |
+| Backlog (in this tool) | Tickets on the team's boards for the chosen types, team and release that are not done and not in the planned sprint |
+| Release | Jira fix version; one is chosen per plan |
 
 ### Revision History
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.11 | 2026-12-07 | Shripathi Raman Radhakrishnan | Rewrite scope (branch `feature/rewrite`): new JIRA Mapping tab between Config and Sprint Tickets with the Jira cards from Config; Config keeps SP to MD, Team rules (one set for all teams) and Locations; FR-2 project key and Fetch only, no board or team selector; FR-3 issue type toggles, at least one; new FR-33 release, FR-34 team members with allocation, FR-35 team-board mapping; FR-9 team then future sprint of its boards; FR-11 Release column; new FR-36 backlog table, FR-37 highlights, FR-38 drag between sprint and backlog, FR-39 values filled in the plan; FR-12 Jira wins on Reload; FR-15 / FR-18 team members and allocation feed Resources; FR-29 one parent page per team; scope, user stories US-13 to US-16, edge cases, integration points, file structure (`scp-tab-mapping.js`), verification rows, risks, resolved decisions (approved as drafted on 2026-12-07, including the five proposed defaults), glossary |
 | 0.10 | 2026-11-21 | Shripathi Raman Radhakrishnan | Ships as three files (`scp-macro.html`, `scp-planner.css`, `scp-planner.js`), as the Release Impact admin tool: File Structure split into shipped files and source files, `build.py` joins the ten JS sources, a test checks the shipped file matches them; `scp-macro.html` row and the `page` setting refer to the two attached files; Resolved decision. 2026-11-21: File Structure corrected: the sprint page's macro is written into the page body, not a file `scp-view-macro.html`; parent page body row added |
 | 0.9 | 2026-11-21 | Shripathi Raman Radhakrishnan | Confluence safeguards from the Release Impact admin tool: settings block (`jiraServer`, `page`) in the macro (FR-1, File Structure); FR-25 saving disabled with a note without Add Attachment permission, questions in an in-page dialog; FR-29 Publish disabled likewise; Constraints list the safeguards; four edge cases; two verification rows; one risk; Resolved decision. 2026-11-21: styles constraint made precise (scoped as the Release Impact main.css, fonts forced; the two kinds of page rule that can still get through named) and the safeguards verification row aligned |
 | 0.8 | 2026-11-20 | Shripathi Raman Radhakrishnan | Epic F as built: FR-29 Publish writes the viewer files to the parent page on every Publish and needs a saved plan; FR-26 sprint state read on every page load, a locked plan still publishes; FR-28 top bar shows whether the planning page is restricted; File Structure parent row and Data Requirements (parent and sprint page IDs kept); Resolved decision |

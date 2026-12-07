@@ -2,22 +2,22 @@
 
 Nov 19, 2026 · @Shripathi Raman R
 
-Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 24 user stories cover every functional requirement in [PRD v0.9](<PRD Sprint Capacity Planner (Confluence + Jira) v0.5.md>), grouped in six epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
+Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.11](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
 
 ## Story index
 
-17 stories are Must for the pilot, 4 Should, 3 Could (US-11 Reload moved to Must on 19 Nov 2026). Estimates are T-shirt sizes as a first guess, to be sized with the vendor at refinement.
+24 stories are Must for the pilot, 4 Should, 3 Could (US-11 Reload moved to Must on 19 Nov 2026; US-25 to US-31 added as Must on 7 Dec 2026). Estimates are T-shirt sizes as a first guess, to be sized with the vendor at refinement.
 
 | ID | Story | Persona | PRD requirement | PRD priority | MoSCoW | Size |
 | --- | --- | --- | --- | --- | --- | --- |
 | US-01 | Connect to Jira and test the link | SM | FR-1 | P0 | Must | S |
-| US-02 | Type the project key and fetch boards, team, sprints and issue types | SM | FR-2, FR-3 | P0 | Must | M |
+| US-02 | Type the project key, fetch from Jira and choose issue types | SM | FR-2, FR-3 | P0 | Must | M |
 | US-03 | Map Jira fields | SM | FR-4 | P0 | Must | M |
 | US-04 | Set SP-to-MD bands and BA/Dev split | SM | FR-5, FR-6 | P0 | Must | S |
 | US-05 | Set working week, ceremony % and load thresholds | SM | FR-7, FR-8 | P0 | Must | S |
 | US-06 | Maintain locations and yearly holiday calendars | SM | FR-27 | P0 | Must | M |
-| US-07 | Open a plan for a future sprint | SM | FR-9, FR-10 | P0 | Must | S |
-| US-08 | See tickets with MD per role | SM | FR-11 | P0 | Must | M |
+| US-07 | Pick a team and open a plan for a future sprint of its boards | SM | FR-9, FR-10 | P0 | Must | S |
+| US-08 | See the sprint's tickets with MD per role | SM | FR-11 | P0 | Must | M |
 | US-09 | See incomplete tickets flagged | SM | FR-13 | P0 | Must | S |
 | US-10 | Pick the person on multi-person tickets | SM | FR-32 | P0 | Could | M |
 | US-11 | Reload from Jira and see what changed | SM | FR-12 | P0 | Must | L |
@@ -34,88 +34,23 @@ Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeg
 | US-22 | Keep the planning page to SM and PO | SM, PO | FR-28 | P0 | Must | S |
 | US-23 | Publish a team page per sprint | SM | FR-29 | P1 | Should | L |
 | US-24 | See my own load on the team page | Team member | FR-29 (PRD US-12) | P2 | Could | S |
+| US-25 | Choose the release to plan | SM | FR-33 | P0 | Must | S |
+| US-26 | Map team members with their allocation | SM | FR-34 | P0 | Must | M |
+| US-27 | Map boards to teams | SM | FR-35 | P0 | Must | S |
+| US-28 | See the team's backlog for the release | SM | FR-36 | P0 | Must | M |
+| US-29 | See tickets outside the release or the team highlighted | SM | FR-37 | P0 | Must | S |
+| US-30 | Move tickets between sprint and backlog | SM | FR-38 | P0 | Must | L |
+| US-31 | Fill a missing Dev, BA or Story Points in the plan | SM | FR-39 | P0 | Must | M |
 
 Personas follow the PRD: Scrum Master (SM, primary), Product Owner (PO), team members (Dev, BA), Delivery / Change Manager.
 
 ## Epic A — Config
 
-Everything here is set once per team and saved with Save config (FR-8). Tabs 1-4 stay disabled until US-01 passes.
+Config holds three cards only: Story Points to Man-days, Team rules and Locations & office holidays (PRD v0.11). They need no Jira data, and Team rules are one set for every team on the page. Config and JIRA Mapping are saved together with Save config (FR-8).
 
-Screen design: [Config](screens/screen-0-config.png) — US-01 to US-06.
+Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The screen still shows the Jira cards, which move to JIRA Mapping (Epic G); it is to be redrawn.
 
 ![Config screen](screens/screen-0-config.png)
-
-### US-01 · Connect to Jira and test the link
-
-| ID | Persona | Priority | Epic | Size |
-| --- | --- | --- | --- | --- |
-| US-01 | Scrum Master | P0 · Must | Config | S |
-
-**As a** Scrum Master, **I want** to test the page's connection to Jira, **so that** I know data will load before I start planning.
-
-**Context.** FR-1 (PRD v0.6). The planner reads Jira through Confluence's own link to Jira, as the Release Impact admin tool does: Confluence lists its linked Jira servers and the link is taken from that list, so no API token and no link ID are stored or typed. Test connection checks the link and the user only and needs no project; the project is checked by Fetch from Jira (US-02).
-
-**Acceptance criteria**
-
-- **AC-1 Success** — **Given** Confluence is linked to Jira and I am authorised on the link, **when** I click Test connection, **then** I see "Connected as \<my name>" and Tabs 1-4 become available.
-- **AC-2 Not authorised** — **Given** I have not yet authorised the link, **when** I test, **then** I see a message saying so with an Allow access link (or the step to authorise), and Tabs 1-4 stay disabled.
-- **AC-3 Link missing** — **Given** Confluence is not linked to any Jira, **when** I test, **then** the message says the link is not configured and whom to contact, and Tabs 1-4 stay disabled.
-- **AC-4 Proxy blocked** — **Given** Confluence refuses to pass calls to Jira, **when** I test, **then** the message says so and whom to contact, and Tabs 1-4 stay disabled.
-
-**Design notes.** Green status box with the user's name; red box with the reason (see the Config screen on the design canvas).
-
-**Technical notes.** `GET <ctx>/rest/jiraanywhere/1.0/servers` to find the linked Jira, then `GET /rest/api/2/myself` through the link proxy; code in `scp-jira.js`. Runs on its own when the page loads. To use a Jira other than the default link, set `jiraServer` (its name, address or link id) in the macro's settings block (`scp-settings`, PRD v0.9 File Structure); a name that matches no link gives its own message ("No Jira link called …"). The same block's `page` names the page holding the planner's files (blank = this page). The loader adds each file's attachment version to its address, so a replaced file is never served from the browser cache, and if a file does not load it names the file, the HTTP status, Content-Type and X-Content-Type-Options and says what to do; a typo in the settings block stops the planner with a message saying the block is not valid JSON.
-
-**Dependencies.** Confluence linked to Jira and the link authorised for planner users (Confluence admin, in place).
-
-**Out of scope.** Any write to Jira. Checking the project (US-02).
-
-### US-02 · Type the project key and fetch boards, team, sprints and issue types
-
-| ID | Persona | Priority | Epic | Size |
-| --- | --- | --- | --- | --- |
-| US-02 | Scrum Master | P0 · Must | Config | M |
-
-**As a** Scrum Master, **I want** to type our project key and fetch its boards, Team values, issue types and sprints with one click, **so that** I never scroll a long project list or type the rest by hand.
-
-**Context.** FR-2 and FR-3 (PRD v0.6). The project key is a text field, upper-cased as typed, with a Fetch from Jira button beside it. Fetch also checks that I can read the project (moved here from US-01). Only the issue types I tick are planned, so sub-tasks and epics don't inflate the load.
-
-**Acceptance criteria**
-
-- **AC-1 Fetch** — **Given** I am connected and type NWD, **when** I click Fetch from Jira, **then** its boards (a scrum board pre-selected), Team values, issue types and sprints load.
-- **AC-2 Sprint details** — **Given** sprints have loaded, **when** I view them, **then** each shows name, state (active, future, closed), start and end date.
-- **AC-3 Issue types** — **Given** I untick Bug, **when** Tab 1 loads, **then** no Bug tickets appear.
-- **AC-4 Not found or no permission** — **Given** the key does not exist or I lack Browse Projects on it, **when** I click Fetch from Jira, **then** the message names the key and says it was not found or I lack Browse Projects on it, and nothing loads.
-- **AC-5 Key edited** — **Given** I fetched NWD, **when** I change the key without fetching again, **then** board, Team, issue types and sprints are marked stale and Save config is blocked until I fetch.
-- **AC-6 Page load** — **Given** a key is saved in the config, **when** the page loads, **then** the connection test and the fetch run without a click.
-
-**Design notes.** Project key field and Fetch from Jira button at the top of Project & team, then Board and Team (squad) dropdowns (Config screen on the design canvas).
-
-**Technical notes.** `project/{key}` for the check and issue types, Agile board and sprint endpoints, JQL value suggestions for Team values (PRD Integration Points). Jira answers 404 both for a missing key and for one the user cannot browse, so AC-4 cannot say which.
-
-**Dependencies.** US-01; Team field mapped (US-03) for Team values.
-
-**Out of scope.** Picking the project from a list. Choosing several projects or teams on one page.
-
-### US-03 · Map Jira fields
-
-| ID | Persona | Priority | Epic | Size |
-| --- | --- | --- | --- | --- |
-| US-03 | Scrum Master | P0 · Must | Config | M |
-
-**As a** Scrum Master, **I want** to map Contributor, Backup Assignee, Story Points and Team to my Jira fields, **so that** the planner reads the right data whatever IDs our instance uses.
-
-**Context.** FR-4. All four are custom fields on Data Center; IDs are never hard-coded.
-
-**Acceptance criteria**
-
-- **AC-1 Field list** — **Given** I open a mapping picker, **when** it loads, **then** it lists the instance's fields with type and a Standard / Custom tag.
-- **AC-2 Wrong type rejected** — **Given** I pick a text field for Contributor, **when** I confirm, **then** it is rejected with the expected type named.
-- **AC-3 Single or multi-user** — **Given** Contributor is a multi-user picker, **when** I map it, **then** it is accepted.
-
-**Dependencies.** US-02; Team field identified and filled on tickets (Jira admin, open).
-
-**Out of scope.** Mapping roles other than Dev and BA.
 
 ### US-04 · Set SP-to-MD bands and BA/Dev split
 
@@ -176,35 +111,199 @@ Screen design: [Config](screens/screen-0-config.png) — US-01 to US-06.
 
 **Out of scope.** Importing holidays from HR or Outlook.
 
+## Epic G — JIRA Mapping
+
+The JIRA Mapping tab sits between Config and Sprint Tickets (PRD v0.11). Its five cards, in order: Jira connection (US-01), Project & team (US-02, US-25), Field mapping (US-03), Team members (US-26), Team & board mapping (US-27). Saved with Save config. Tabs 1-4 stay disabled until US-01 passes.
+
+Screen design: none yet; to be added to the design canvas in the existing style. Until then the PRD is the reference.
+
+### US-01 · Connect to Jira and test the link
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-01 | Scrum Master | P0 · Must | JIRA Mapping | S |
+
+**As a** Scrum Master, **I want** to test the page's connection to Jira, **so that** I know data will load before I start planning.
+
+**Context.** FR-1 (PRD v0.6). The planner reads Jira through Confluence's own link to Jira, as the Release Impact admin tool does: Confluence lists its linked Jira servers and the link is taken from that list, so no API token and no link ID are stored or typed. Test connection checks the link and the user only and needs no project; the project is checked by Fetch from Jira (US-02).
+
+**Acceptance criteria**
+
+- **AC-1 Success** — **Given** Confluence is linked to Jira and I am authorised on the link, **when** I click Test connection, **then** I see "Connected as \<my name>" and Tabs 1-4 become available.
+- **AC-2 Not authorised** — **Given** I have not yet authorised the link, **when** I test, **then** I see a message saying so with an Allow access link (or the step to authorise), and Tabs 1-4 stay disabled.
+- **AC-3 Link missing** — **Given** Confluence is not linked to any Jira, **when** I test, **then** the message says the link is not configured and whom to contact, and Tabs 1-4 stay disabled.
+- **AC-4 Proxy blocked** — **Given** Confluence refuses to pass calls to Jira, **when** I test, **then** the message says so and whom to contact, and Tabs 1-4 stay disabled.
+
+**Design notes.** Green status box with the user's name; red box with the reason (see the Config screen on the design canvas).
+
+**Technical notes.** `GET <ctx>/rest/jiraanywhere/1.0/servers` to find the linked Jira, then `GET /rest/api/2/myself` through the link proxy; code in `scp-jira.js`. Runs on its own when the page loads. To use a Jira other than the default link, set `jiraServer` (its name, address or link id) in the macro's settings block (`scp-settings`, PRD v0.9 File Structure); a name that matches no link gives its own message ("No Jira link called …"). The same block's `page` names the page holding the planner's files (blank = this page). The loader adds each file's attachment version to its address, so a replaced file is never served from the browser cache, and if a file does not load it names the file, the HTTP status, Content-Type and X-Content-Type-Options and says what to do; a typo in the settings block stops the planner with a message saying the block is not valid JSON.
+
+**Dependencies.** Confluence linked to Jira and the link authorised for planner users (Confluence admin, in place).
+
+**Out of scope.** Any write to Jira. Checking the project (US-02).
+
+### US-02 · Type the project key, fetch from Jira and choose issue types
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-02 | Scrum Master | P0 · Must | JIRA Mapping | M |
+
+**As a** Scrum Master, **I want** to type our project key, fetch everything the plan needs from Jira with one click and choose the issue types to plan, **so that** I never type project data by hand and sub-tasks or epics don't inflate the load.
+
+**Context.** FR-2 and FR-3 (PRD v0.11). The Project & team card holds only the project key (upper-cased as typed) and Fetch from Jira; the Board and Team (Squad) selectors are gone, because teams and boards are mapped in US-26 and US-27. Fetch also checks that I can read the project.
+
+**Acceptance criteria**
+
+- **AC-1 Fetch** — **Given** I am connected and type NWD, **when** I click Fetch from Jira, **then** the project name, issue types, releases (US-25), teams (US-26) and boards (US-27) load, and the field lists for US-03 are filled.
+- **AC-2 No selectors** — **Given** the fetch is done, **when** I look at Project & team, **then** there is no Board or Team dropdown.
+- **AC-3 Issue type toggles** — **Given** the issue types have loaded, **when** I view them, **then** each has a toggle, three to a row, aligned in columns.
+- **AC-4 At least one** — **Given** I switch every issue type off, **when** I click Save config, **then** save is blocked and the reason is shown next to the toggles.
+- **AC-5 Types filter** — **Given** I switch Bug off, **when** Sprint Tickets loads, **then** no Bug tickets appear in the sprint or the backlog.
+- **AC-6 Not found or no permission** — **Given** the key does not exist or I lack Browse Projects on it, **when** I click Fetch from Jira, **then** the message names the key and says it was not found or I lack Browse Projects on it, and nothing loads.
+- **AC-7 Key edited** — **Given** I fetched NWD, **when** I change the key without fetching again, **then** issue types, releases, teams and boards are marked stale and Save config is blocked until I fetch.
+- **AC-8 Page load** — **Given** a key is saved in the config, **when** the page loads, **then** the connection test and the fetch run without a click.
+
+**Design notes.** JIRA Mapping tab, card 2 of 5. To be added to the design canvas in the existing style.
+
+**Technical notes.** `project/{key}` for the check, name and issue types; `project/{key}/versions`; Agile boards; Team values from a search of the project's open tickets; `field` for the mapping lists (PRD Integration Points). Jira answers 404 both for a missing key and for one the user cannot browse, so AC-6 cannot say which. Code in `scp-tab-mapping.js` and `scp-jira.js`.
+
+**Dependencies.** US-01; Team field mapped (US-03) for Team values.
+
+**Out of scope.** Picking the project from a list. Several projects on one page.
+
+### US-03 · Map Jira fields
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-03 | Scrum Master | P0 · Must | JIRA Mapping | M |
+
+**As a** Scrum Master, **I want** to map Contributor, Backup Assignee, Story Points and Team to my Jira fields, **so that** the planner reads the right data whatever IDs our instance uses.
+
+**Context.** FR-4. All four are custom fields on Data Center; IDs are never hard-coded.
+
+**Acceptance criteria**
+
+- **AC-1 Field list** — **Given** I open a mapping picker, **when** it loads, **then** it lists the instance's fields with type and a Standard / Custom tag.
+- **AC-2 Wrong type rejected** — **Given** I pick a text field for Contributor, **when** I confirm, **then** it is rejected with the expected type named.
+- **AC-3 Single or multi-user** — **Given** Contributor is a multi-user picker, **when** I map it, **then** it is accepted.
+
+**Design notes.** JIRA Mapping tab, card 3 of 5.
+
+**Dependencies.** US-02; Team field identified and filled on tickets (Jira admin, open).
+
+**Out of scope.** Mapping roles other than Dev and BA.
+
+### US-25 · Choose the release to plan
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-25 | Scrum Master | P0 · Must | JIRA Mapping | S |
+
+**As a** Scrum Master, **I want** to choose the one release we are planning for, **so that** the backlog shows only that release's tickets and anything from another release stands out.
+
+**Context.** FR-33. Only releases not yet released and dated today or later, or undated, are offered; overdue ones are left out, since their tickets will already have moved on.
+
+**Acceptance criteria**
+
+- **AC-1 Listed** — **Given** the project has a released version, an overdue one, a future-dated one and an undated one, **when** the fetch is done, **then** the Release dropdown lists only the future-dated and undated ones, soonest first.
+- **AC-2 One, required** — **Given** no release is chosen, **when** I click Save config, **then** save is blocked and the reason is shown.
+- **AC-3 Filters the backlog** — **Given** I choose 2027.02 and save, **when** Sprint Tickets loads, **then** the backlog holds 2027.02 tickets only (US-28).
+- **AC-4 None available** — **Given** the project has no unreleased release dated today or later and none undated, **when** the fetch is done, **then** the dropdown is empty with a message, and Sprint Tickets cannot open a plan.
+
+**Design notes.** In Project & team, below the issue type toggles.
+
+**Technical notes.** `GET /rest/api/2/project/{key}/versions`, kept when `released` is false and `releaseDate` is today or later or absent.
+
+**Dependencies.** US-02.
+
+**Out of scope.** Planning several releases at once.
+
+### US-26 · Map team members with their allocation
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-26 | Scrum Master | P0 · Must | JIRA Mapping | M |
+
+**As a** Scrum Master, **I want** to list each team's members with the share of their time given to that team, **so that** only a team's own people can be planned and nobody is planned above 100% across teams.
+
+**Context.** FR-34. Teams are the distinct values of the mapped Team field on the project's open tickets, not the field's full list, which holds every team in Jira. Members are found by Jira user search. The allocation becomes the person's starting availability in Resources (US-12).
+
+**Acceptance criteria**
+
+- **AC-1 Teams** — **Given** the project's open tickets carry the Team values Orion and Vega, **when** I open the Team dropdown, **then** it lists Orion and Vega only.
+- **AC-2 Search** — **Given** I type part of an employee code or a name in Team member, **when** matching users exist, **then** they are listed by display name and username, and I can pick one.
+- **AC-3 Allocation** — **Given** I picked a person, **when** I set the allocation, **then** I can choose 25%, 50%, 75% or 100% only.
+- **AC-4 Above 100% refused** — **Given** Marc is 50% in Orion, **when** I add him at 75% to Vega, **then** it is refused and the message names Orion 50%.
+- **AC-5 Split accepted** — **Given** Marc is 50% in Orion, **when** I add him at 50% to Vega, **then** it is accepted.
+- **AC-6 Remove** — **Given** a team lists its members with their allocation, **when** I remove one, **then** that person's allocation is freed for other teams.
+
+**Design notes.** JIRA Mapping tab, card 4 of 5: Team dropdown, Team member search box, Allocation dropdown, then the list of members per team.
+
+**Technical notes.** Team values: `GET /rest/api/2/search` on the project's open tickets with the Team field only, paged, distinct values kept. Users: `GET /rest/api/2/user/search?username=` (matches username and display name). Saved in `scp-config.json`.
+
+**Dependencies.** US-02, US-03.
+
+**Out of scope.** Allocations other than 25 / 50 / 75 / 100%. Reading team membership from an HR system.
+
+**Open questions.**
+
+- [ ] A team with no open ticket does not appear until one exists in Jira (PRD Dependencies). Is that acceptable for new teams?
+
+### US-27 · Map boards to teams
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-27 | Scrum Master | P0 · Must | JIRA Mapping | S |
+
+**As a** Scrum Master, **I want** to say which of the project's boards belong to each team, **so that** each team sees the future sprints and the backlog of its own boards only.
+
+**Context.** FR-35. A team can have several boards; a board belongs to one team.
+
+**Acceptance criteria**
+
+- **AC-1 Several boards** — **Given** I pick Orion, **when** I select two boards, **then** both are mapped to Orion.
+- **AC-2 Exclusive** — **Given** board NWD Scrum is mapped to Orion, **when** I pick Vega, **then** NWD Scrum is not offered.
+- **AC-3 No board, no plan** — **Given** Vega has no board, **when** I open Sprint Tickets, **then** Vega is not offered as a team.
+
+**Design notes.** JIRA Mapping tab, card 5 of 5.
+
+**Technical notes.** Boards from `GET /rest/agile/1.0/board?projectKeyOrId={key}`. Saved in `scp-config.json`.
+
+**Dependencies.** US-02, US-26.
+
+**Out of scope.** Boards of other projects.
+
 ## Epic B — Tab 1 Sprint Tickets
 
-Tab 1 turns the sprint's Jira tickets into man-days per role. Nothing here writes to Jira.
+Tab 1 turns the chosen team's future sprint into man-days per role, beside the team's backlog for the release (PRD v0.11). Moves and values set here live in the plan only; nothing here writes to Jira (write-back is the next MVP).
 
-Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) — sprint header (US-07), ticket table (US-08), flag panel (US-09), Contributor dropdown on NWD-418 (US-10), change list and Reload (US-11).
+Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) — sprint header (US-07), ticket table (US-08), flag panel (US-09), Contributor dropdown on NWD-418 (US-10), change list and Reload (US-11). The team picker, the backlog table (US-28), highlights (US-29), drag between tables (US-30) and editable cells (US-31) are not drawn yet; the screen is to be redrawn in the existing style.
 
 ![Tab 1 Sprint Tickets screen](screens/screen-1-sprint-tickets.png)
 
-### US-07 · Open a plan for a future sprint
+### US-07 · Pick a team and open a plan for a future sprint of its boards
 
 | ID | Persona | Priority | Epic | Size |
 | --- | --- | --- | --- | --- |
 | US-07 | Scrum Master | P0 · Must | Sprint Tickets | S |
 
-**As a** Scrum Master, **I want** to open a plan for the next future sprint and see its dates and goal, **so that** I plan against the right days.
+**As a** Scrum Master, **I want** to pick my team, then one future sprint of its boards, and see its dates and goal, **so that** I plan the right team against the right days.
 
-**Context.** FR-9 and FR-10. One open plan per page, one page per team.
+**Context.** FR-9 and FR-10 (PRD v0.11). The page holds the mapping of every team but one open plan at a time, for one team and one sprint.
 
 **Acceptance criteria**
 
-- **AC-1 Future only** — **Given** the board has active, future and closed sprints, **when** I open the sprint selector, **then** only future sprints are listed.
-- **AC-2 Header** — **Given** I open a plan for 3-21 Aug, **when** Tab 1 loads, **then** the header shows name, goal, dates and 15 working days.
-- **AC-3 One open plan** — **Given** a plan is already open, **when** I start another, **then** I am asked to close the current plan first.
+- **AC-1 Team first** — **Given** Orion and Vega are mapped and only Orion has a board, **when** I open Sprint Tickets, **then** I can pick Orion only, and the sprint selector stays empty until I do.
+- **AC-2 Future only** — **Given** Orion's boards have active, future and closed sprints, **when** I open the sprint selector, **then** only future sprints are listed; the active sprint never appears.
+- **AC-3 Shared sprint** — **Given** two of Orion's boards share Sprint 26, **when** I open the selector, **then** Sprint 26 appears once.
+- **AC-4 Header** — **Given** I open a plan for 3-21 Aug, **when** Tab 1 loads, **then** the header shows name, goal, dates and 15 working days.
+- **AC-5 One open plan** — **Given** a plan is already open, **when** I start another, **then** I am asked to close the current plan first.
 
-**Dependencies.** US-02, US-05.
+**Dependencies.** US-05, US-27.
 
-**Out of scope.** Planning two future sprints at once.
+**Out of scope.** Planning two future sprints, or two teams, at once.
 
-### US-08 · See tickets with MD per role
+### US-08 · See the sprint's tickets with MD per role
 
 | ID | Persona | Priority | Epic | Size |
 | --- | --- | --- | --- | --- |
@@ -212,17 +311,17 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **As a** Scrum Master, **I want** each ticket's Dev, BA, Story Points and its Total, Dev and BA man-days, **so that** I know the workload per role before I commit.
 
-**Context.** FR-11. Values rounded to 0.1 MD; Dev MD is the remainder so the two always add up.
+**Context.** FR-11 (PRD v0.11). The sprint table holds the sprint's tickets of the chosen issue types and team; the KPI cards above it sum this table only. Values rounded to 0.1 MD; Dev MD is the remainder so the two always add up.
 
 **Acceptance criteria**
 
-- **AC-1 Columns** — **Given** the sprint has tickets, **when** Tab 1 loads, **then** each row shows Ticket (link to Jira), Summary, Type, Contributor, Backup Assignee, SP, Total MD, Dev MD, BA MD.
+- **AC-1 Columns** — **Given** the sprint has tickets, **when** I click Reload from Jira, **then** the KPI cards fill and each row shows Ticket (link to Jira), Summary, Type, Release, Contributor, Backup Assignee, SP, Total MD, Dev MD, BA MD.
 - **AC-2 Totals** — **Given** a 10-ticket fixture, **when** it loads, **then** the totals row matches the hand-calculated values.
 - **AC-3 Link** — **Given** I click a ticket key, **when** the link opens, **then** it goes to that ticket on the Jira server Confluence is linked to.
 
 **Design notes.** Sprint Tickets screen on the design canvas; Dev values in blue, BA in orange.
 
-**Dependencies.** US-03, US-04.
+**Dependencies.** US-03, US-04, US-07.
 
 ### US-09 · See incomplete tickets flagged
 
@@ -284,10 +383,104 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 - **AC-2 Removed ticket** — **Given** a ticket left the sprint, **when** I reload, **then** its cards are deleted from the plan.
 - **AC-3 New dates** — **Given** the sprint end moved earlier, **when** I reload, **then** capacity recalculates and cards beyond the new end move to Unassigned.
 - **AC-4 Jira down** — **Given** Jira is unreachable, **when** the page loads, **then** the last data stays visible with a banner and Reload is disabled.
+- **AC-5 Backlog too** — **Given** a backlog ticket was added to the release in Jira, **when** I reload, **then** it appears in the backlog and the change list names it.
+- **AC-6 Plan value kept** — **Given** I set SP 5 in the plan on NWD-444 (US-31) and Jira still has none, **when** I reload, **then** SP 5 stays, marked "set in plan".
+- **AC-7 Jira wins** — **Given** I set SP 5 in the plan on NWD-444 and Jira now says 3, **when** I reload, **then** the cell shows 3 marked "replaced by Jira", the plan's 5 is dropped and the change list names it. The same holds for a person set in the plan and for a move (US-30) when Jira moves the ticket.
 
-**Technical notes.** Diff computed against the ticket fields stored in `scp-plan.json`.
+**Technical notes.** Diff computed against the ticket fields stored in `scp-plan.json`. A plan value or move is dropped only when Jira's own value changed since the last load (PRD FR-12, v0.11).
 
 **Dependencies.** US-08, US-20.
+
+### US-28 · See the team's backlog for the release
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-28 | Scrum Master | P0 · Must | Sprint Tickets | M |
+
+**As a** Scrum Master, **I want** the team's backlog for the chosen release below the sprint, with the same columns, **so that** I can see what else could go into the sprint.
+
+**Context.** FR-36. The backlog is the tickets on the team's mapped boards of the chosen issue types, team and release, not done and not in the planned sprint.
+
+**Acceptance criteria**
+
+- **AC-1 Content** — **Given** Orion's boards hold open 2027.02 Stories for Orion, **when** I reload, **then** those not in the planned sprint appear in the backlog with the sprint table's columns plus Sprint.
+- **AC-2 Other sprint** — **Given** NWD-450 sits in Sprint 27, **when** the backlog loads, **then** it is listed with "Sprint 27" in the Sprint column.
+- **AC-3 No release** — **Given** NWD-451 has no release, **when** the backlog loads, **then** it is not listed.
+- **AC-4 Done left out** — **Given** NWD-452 is Done, **when** the backlog loads, **then** it is not listed.
+- **AC-5 Not counted** — **Given** the backlog has tickets, **when** I read the KPI cards, **then** they count the sprint table only.
+
+**Design notes.** Below the sprint table, same column order so a dragged ticket keeps its row (US-30).
+
+**Technical notes.** `GET /rest/agile/1.0/board/{boardId}/issue` with the types, team, release and not-done filter, for each mapped board, the same ticket kept once.
+
+**Dependencies.** US-07, US-08, US-25, US-27.
+
+### US-29 · See tickets outside the release or the team highlighted
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-29 | Scrum Master | P0 · Must | Sprint Tickets | S |
+
+**As a** Scrum Master, **I want** sprint tickets from another release, with no release, or on someone outside the team highlighted, **so that** I catch scope or people that don't belong before I commit.
+
+**Context.** FR-37. Highlighted tickets stay in the sprint and still count toward load, so the verdict is never lighter than the real sprint.
+
+**Acceptance criteria**
+
+- **AC-1 Other release** — **Given** I plan 2027.02 and NWD-460 in the sprint is 2027.03, **when** I reload, **then** its row is highlighted "Release 2027.03, not 2027.02" and its MD still counts.
+- **AC-2 No release** — **Given** NWD-461 in the sprint has no release, **when** I reload, **then** it is highlighted "No release" and still counts.
+- **AC-3 Not in team** — **Given** NWD-462's Contributor is not an Orion member, **when** I reload, **then** it is highlighted "not in team".
+- **AC-4 Count** — **Given** highlights exist, **when** I view the flag summary, **then** they are counted next to the flags (US-09).
+
+**Dependencies.** US-08, US-25, US-26.
+
+### US-30 · Move tickets between sprint and backlog
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-30 | Scrum Master | P0 · Must | Sprint Tickets | L |
+
+**As a** Scrum Master, **I want** to drag a ticket from the sprint to the backlog and back, **so that** I shape the sprint scope and see the capacity effect at once.
+
+**Context.** FR-38. The move lives in the plan only; Jira is not changed until write-back in the next MVP.
+
+**Acceptance criteria**
+
+- **AC-1 Out of the sprint** — **Given** NWD-427 is in the sprint, **when** I drag it to the backlog, **then** it shows there marked "moved in plan", the KPI cards drop by its MD, and its cards leave Resources' load and the calendar.
+- **AC-2 Into the sprint** — **Given** NWD-450 is in the backlog, **when** I drag it to the sprint, **then** it shows there marked "moved in plan" and its MD counts.
+- **AC-3 Saved** — **Given** I moved two tickets, **when** I click Save plan and reload the page, **then** both moves are kept.
+- **AC-4 Jira untouched** — **Given** I moved a ticket, **when** I check Jira, **then** its sprint has not changed.
+- **AC-5 Keyboard** — **Given** a ticket row has focus, **when** I use the move key, **then** it moves to the other table without a mouse.
+
+**Design notes.** While dragging, the table it can be dropped on is outlined (PRD User Experience).
+
+**Technical notes.** Moves stored in `scp-plan.json`; Reload applies the Jira-wins rule (US-11 AC-7).
+
+**Dependencies.** US-28, US-20.
+
+**Out of scope.** Writing the sprint change to Jira (next MVP).
+
+### US-31 · Fill a missing Dev, BA or Story Points in the plan
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-31 | Scrum Master | P0 · Must | Sprint Tickets | M |
+
+**As a** Scrum Master, **I want** to fill an empty Contributor, Backup Assignee or Story Points in the sprint table, **so that** the capacity check runs now, before the ticket is fixed in Jira.
+
+**Context.** FR-39. The value lives in the plan only and is marked; Jira wins once Jira's own value changes (US-11 AC-7).
+
+**Acceptance criteria**
+
+- **AC-1 Story Points** — **Given** NWD-444 has no SP, **when** I pick 5 in its cell, **then** it shows 8 MD (default bands), marked "set in plan", and its "no Story Points" flag clears.
+- **AC-2 People from the team** — **Given** NWD-441 has no Backup Assignee, **when** I open its cell, **then** only Orion's members are offered.
+- **AC-3 Values offered** — **Given** I open an SP cell, **when** the list shows, **then** it offers the SP values that have a band.
+- **AC-4 Saved** — **Given** I set values, **when** I click Save plan and reload the page, **then** they are kept.
+- **AC-5 Filled cells stay** — **Given** a ticket already has a Contributor from Jira, **when** I look at the cell, **then** it is not editable here (the multi-person dropdown of US-10 still applies).
+
+**Dependencies.** US-08, US-09, US-26.
+
+**Out of scope.** Changing a value Jira already holds; writing values to Jira (next MVP).
 
 ## Epic C — Tab 2 Resources & Leave
 
@@ -305,14 +498,17 @@ Screen design: [Tab 2 · Resources & Leave](screens/screen-2-resources-leave.png
 
 **As a** Scrum Master, **I want** a resource list pre-filled from the tickets and team, where I set role, location and availability, **so that** capacity is based on the people who really work this sprint.
 
-**Context.** FR-15 and the availability part of FR-18. Availability covers support duty, part-time and other projects; ceremonies are deducted separately.
+**Context.** FR-15 and the availability part of FR-18 (PRD v0.11). The list comes from the sprint table after moves and values set in the plan, plus the chosen team's members. The table keeps its columns and logic. Availability covers support duty, part-time and other projects; ceremonies are deducted separately.
 
 **Acceptance criteria**
 
 - **AC-1 Pre-filled** — **Given** the sprint's tickets name five people, **when** Tab 2 opens, **then** each appears once with role and location from the last plan.
 - **AC-2 Not in team** — **Given** a ticket names someone outside the team, **when** Tab 2 opens, **then** that person shows a "not in team" tag to confirm or remove.
-- **AC-3 Location required** — **Given** a resource has no location, **when** I open Tab 3, **then** capacity is blocked until one is set.
-- **AC-4 Live net** — **Given** I set Marc to 80%, **when** the value changes, **then** his net MD updates on the row.
+- **AC-3 Members with no ticket** — **Given** Gabriela is an Orion member with no sprint ticket, **when** Tab 2 opens, **then** she is listed.
+- **AC-4 Allocation** — **Given** Marc is 50% in Orion, **when** Tab 2 opens, **then** his availability starts at 50% and cannot be set above 50%; someone who is not a member starts at 100%.
+- **AC-5 Follows moves** — **Given** I moved Lorenzo's only ticket to the backlog (US-30), **when** Tab 2 opens, **then** Lorenzo is listed only if he is an Orion member.
+- **AC-6 Location required** — **Given** a resource has no location, **when** I open Tab 3, **then** capacity is blocked until one is set.
+- **AC-7 Live net** — **Given** I set Marc to 80%, **when** the value changes, **then** his net MD updates on the row.
 
 **Design notes.** Resources & Leave screen on the design canvas.
 
@@ -560,7 +756,7 @@ Screen design: Save plan and Publish to team in the header of [every tab](screen
 
 **As a** Scrum Master, **I want** to publish a read-only page for the sprint, **so that** the whole team sees the commitment without seeing anyone's leave.
 
-**Context.** FR-29 and File Structure: the sprint page holds its snapshot; the viewer files sit on the parent page "Sprint plans - \<Squad>". Cross-page loading tested on 19 Nov 2026.
+**Context.** FR-29 and File Structure: the sprint page holds its snapshot; the viewer files sit on the parent page "Sprint plans - \<Squad>". Since PRD v0.11 the squad is the plan's team, so each team has its own parent page. Cross-page loading tested on 19 Nov 2026.
 
 **Acceptance criteria**
 
@@ -568,8 +764,9 @@ Screen design: Save plan and Publish to team in the header of [every tab](screen
 - **AC-2 Republish** — **Given** the page exists, **when** I publish again, **then** the same page is updated and no duplicate appears.
 - **AC-3 No leave** — **Given** the page is published, **when** I open `scp-snapshot.json`, **then** it holds no leave dates, availability % or per-person holidays.
 - **AC-4 Name clash** — **Given** a page with that title exists but was not created by this plan, **when** I publish, **then** Publish stops and names the page; nothing is overwritten.
+- **AC-5 One parent per team** — **Given** I publish a plan for Orion and later one for Vega, **when** both are published, **then** they sit under "Sprint plans - Orion" and "Sprint plans - Vega".
 
-**Technical notes.** `POST /rest/api/content` as the publishing user; parent found by stored page ID (kept in `scp-config.json`), the sprint page by the ID kept in `scp-plan.json`. Every Publish writes `scp-view.css` and `scp-view.js` to the parent page (PRD v0.8). Publish is disabled while the plan has unsaved changes, or while the user may not add attachments on the planning page (US-20 AC-6).
+**Technical notes.** `POST /rest/api/content` as the publishing user; parent found by the stored page ID of the plan's team (kept per team in `scp-config.json`), the sprint page by the ID kept in `scp-plan.json`. Every Publish writes `scp-view.css` and `scp-view.js` to the parent page (PRD v0.8). Publish is disabled while the plan has unsaved changes, or while the user may not add attachments on the planning page (US-20 AC-6).
 
 **Dependencies.** US-20, US-22.
 
@@ -635,10 +832,10 @@ The top tier (ICE 504-648) is the configuration and calculation core; the bottom
 
 | Bucket | Stories | Why |
 | --- | --- | --- |
-| Must | US-01-09, US-11, US-12, US-13, US-15, US-16, US-18, US-20, US-22 | Without any of these the verdict is wrong, can't be produced, or leave data is exposed |
+| Must | US-01-09, US-11, US-12, US-13, US-15, US-16, US-18, US-20, US-22, US-25-31 | Without any of these the verdict is wrong, can't be produced, or leave data is exposed; US-25 to US-31 are the v0.11 rewrite scope |
 | Should | US-14, US-17, US-21, US-23 | Make the pilot usable week to week; workarounds exist for a short time |
 | Could | US-10, US-19, US-24 | Useful, but no pilot goal depends on them |
-| Won't (v1) | Jira write-back, multi-sprint plans, HR leave import, roles beyond Dev/BA | PRD Out of Scope |
+| Won't (v1) | Jira write-back (next MVP), multi-sprint plans, HR leave import, roles beyond Dev/BA | PRD Out of Scope |
 
 ### Weighted Scoring (1-5 per criterion)
 
@@ -700,15 +897,31 @@ US-13 scores Privacy 2 because it is the story that handles personal leave data.
 - **If Privacy is weighted 40%**, US-22 becomes the clear first item and US-13 falls to the bottom third. The cut line doesn't move, because both stay Must.
 - **If Jira confirms multi-user fields are common** (US-10 Impact 7, Confidence 8), US-10 scores 336 and becomes a Should. If they are single-user pickers, it becomes Won't.
 
+### v0.7 additions (7 Dec 2026)
+
+US-25 to US-31 come from the rewrite agreed with Shripathi on 7 Dec 2026 and enter as Must: the rewrite changes how a plan is scoped (team, release, backlog), so the Release 1 verdict depends on them. First-pass ICE, on the same scale as above:
+
+| Story | Impact | Confidence | Ease | ICE |
+| --- | --- | --- | --- | --- |
+| US-25 Release | 8 | 9 | 8 | 576 |
+| US-27 Board mapping | 8 | 9 | 8 | 576 |
+| US-29 Highlights | 7 | 8 | 8 | 448 |
+| US-26 Team members | 9 | 8 | 6 | 432 |
+| US-28 Backlog | 8 | 8 | 6 | 384 |
+| US-31 Fill in the plan | 8 | 7 | 6 | 336 |
+| US-30 Sprint-backlog drag | 8 | 7 | 4 | 224 |
+
+US-30 scores low on Ease for the same reason as US-17 (drag and drop with keyboard access). Unlike US-17 it stays Must: the Scrum Masters asked for it as the way to shape scope, and Jira write-back is not there to replace it.
+
 ### Recommended release cut
 
 | Release | Stories | Goal |
 | --- | --- | --- |
-| Release 1, pilot sprint 1 | US-01-09, US-11, US-12, US-13, US-15, US-16, US-18, US-20, US-22 | A correct verdict the SM can act on through Jira and Reload |
+| Release 1, pilot sprint 1 | US-01-09, US-11, US-12, US-13, US-15, US-16, US-18, US-20, US-22, US-25-31 | A correct verdict for the chosen team, sprint and release, with scope shaped in the tool |
 | Release 2, pilot sprint 2-3 | US-14, US-17, US-21, US-23 | Rebalance in the tool, share with the team, keep the record |
 | Later | US-19, US-24, US-10 (only if multi-user fields are used) | PO and team convenience |
 
-**Next step:** at the next vendor refinement, size all 24 stories in story points, replace the Ease scores with those sizes and rerun ICE. Confirm with the Jira admin whether Contributor and Backup Assignee are multi-user pickers.
+**Next step:** at the next vendor refinement, size all 31 stories in story points, replace the Ease scores with those sizes and rerun ICE. Confirm with the Jira admin whether Contributor and Backup Assignee are multi-user pickers.
 
 ### Limitations
 
