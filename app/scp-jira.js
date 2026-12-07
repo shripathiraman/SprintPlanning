@@ -302,10 +302,21 @@
     var f = config.fields;
     var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
     if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
-    var wanted = ['summary', 'issuetype'];
-    ['dev', 'ba', 'sp', 'team'].forEach(function (k) { if (f[k]) { wanted.push(f[k].id); } });
     var base = '/rest/agile/1.0/sprint/' + encodeURIComponent(sprintId) + '/issue?jql=' + encodeURIComponent(jql) +
-      '&fields=' + encodeURIComponent(wanted.join(','));
+      '&fields=' + encodeURIComponent(wantedFields(config).join(','));
+    return allIssues(base);
+  };
+
+  /** Fields the planner reads from a ticket (Data Requirements). */
+  function wantedFields(config) {
+    var f = config.fields;
+    var wanted = ['summary', 'issuetype', 'fixVersions', 'sprint'];
+    ['dev', 'ba', 'sp', 'team'].forEach(function (k) { if (f[k]) { wanted.push(f[k].id); } });
+    return wanted;
+  }
+
+  /** Every issue of an Agile issue list ({ issues, total }), 100 at a time. */
+  function allIssues(base) {
     var all = [];
     function next(startAt, guard) {
       return jira.get(base + '&startAt=' + startAt + '&maxResults=100').then(function (r) {
@@ -316,6 +327,22 @@
       });
     }
     return next(0, 0);
+  }
+
+  /**
+   * Backlog of one board (FR-36): tickets of the chosen issue types, team and
+   * release that are not done. Tickets in a sprint are included; the caller
+   * leaves out those of the planned sprint and shows the others' sprint.
+   */
+  jira.boardIssues = function (boardId, config, team) {
+    var f = config.fields;
+    var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
+    if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
+    if (config.jira.release) { jql += ' AND fixVersion = ' + String(Number(config.jira.release.id) || q(config.jira.release.id)); }
+    jql += ' AND statusCategory != Done';
+    var base = '/rest/agile/1.0/board/' + encodeURIComponent(boardId) + '/issue?jql=' + encodeURIComponent(jql) +
+      '&fields=' + encodeURIComponent(wantedFields(config).join(','));
+    return allIssues(base);
   };
 
   /** People of a user-picker value (single or multi) as [{ id, name }]. */
@@ -328,19 +355,23 @@
 
   /**
    * Raw Jira issue -> the ticket fields the plan stores (key, summary, type,
-   * SP, Dev and BA people). Nothing else of the ticket is kept (Data Requirements).
+   * SP, Dev and BA people, releases, sprint). Nothing else of the ticket is kept (Data Requirements).
    */
   jira.toTicket = function (issue, config) {
     var f = issue.fields || {};
     var m = config.fields;
     var sp = m.sp ? f[m.sp.id] : null;
+    var sprint = Array.isArray(f.sprint) ? f.sprint[f.sprint.length - 1] : f.sprint;
     return {
       key: issue.key,
       summary: f.summary || '',
       type: f.issuetype ? f.issuetype.name : '',
       sp: (sp === null || sp === undefined || sp === '') ? null : Number(sp),
       dev: m.dev ? people(f[m.dev.id]) : [],
-      ba: m.ba ? people(f[m.ba.id]) : []
+      ba: m.ba ? people(f[m.ba.id]) : [],
+      // Releases (fix versions) of the ticket (FR-37) and the sprint it sits in (FR-36).
+      release: (f.fixVersions || []).map(function (v) { return { id: String(v.id), name: v.name }; }),
+      sprint: sprint && sprint.id ? { id: sprint.id, name: sprint.name || '', state: sprint.state || '' } : null
     };
   };
 

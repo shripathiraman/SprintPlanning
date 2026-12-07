@@ -246,21 +246,27 @@
   };
 
   /**
-   * Sprints of the planned team's boards, each sprint once (FR-9). Sprint
-   * Tickets offers their future ones.
+   * Sprints of a team's boards (default: the team being planned), each sprint
+   * once with the boards it is on (FR-9). Sprint Tickets offers the future ones.
    */
-  tab.loadSprints = function () {
-    var t = SCP.app.team(SCP.app.planTeam());
+  tab.loadSprints = function (teamName) {
+    var name = teamName || SCP.app.planTeam();
+    var t = SCP.app.team(name);
     var boards = t ? t.boards : [];
+    J().sprintsTeam = name;
     if (!boards.length) { J().sprints = []; SCP.app.render(); return Promise.resolve([]); }
     J().loading.sprints = true;
     return Promise.all(boards.map(function (b) { return SCP.jira.sprints(b.id); })).then(function (lists) {
-      var seen = {};
-      J().sprints = [].concat.apply([], lists).filter(function (s) {
-        if (seen[s.id]) { return false; }
-        seen[s.id] = true;
-        return true;
+      if (J().sprintsTeam !== name) { return J().sprints; }   // another team was picked meanwhile
+      var byId = {};
+      var out = [];
+      lists.forEach(function (list, i) {
+        list.forEach(function (s) {
+          if (!byId[s.id]) { byId[s.id] = Object.assign({}, s, { boards: [] }); out.push(byId[s.id]); }
+          byId[s.id].boards.push(boards[i].name);
+        });
       });
+      J().sprints = out;
       J().loading.sprints = false;
       SCP.app.render();
       return J().sprints;

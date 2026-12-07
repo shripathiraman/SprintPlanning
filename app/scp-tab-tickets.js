@@ -1,10 +1,13 @@
 /*
- * scp-tab-tickets.js — Sprint Capacity Planner · Tab 1 Sprint Tickets (US-07 to US-11)
+ * scp-tab-tickets.js — Sprint Capacity Planner · Tab 1 Sprint Tickets (US-07 to US-11, US-28, US-29)
  *
- * Future-sprint selector and New Sprint Planning (FR-9), sprint header
- * (FR-10), ticket table with MD per role (FR-11), Reload from Jira with the
- * change list (FR-12), flags for incomplete tickets (FR-13) and the person
- * dropdown on multi-person tickets (FR-32). Nothing here writes to Jira.
+ * Team picker, then the future sprints of that team's boards and New Sprint
+ * Planning (FR-9), sprint header (FR-10), sprint table with Release and MD
+ * per role (FR-11), the team's backlog for the release (FR-36), highlights for
+ * another release, no release or someone outside the team (FR-37), Reload
+ * from Jira with the change list (FR-12), flags for incomplete tickets
+ * (FR-13) and the person dropdown on multi-person tickets (FR-32).
+ * Nothing here writes to Jira.
  */
 (function (SCP) {
   'use strict';
@@ -16,7 +19,8 @@
 
   var view = {
     busy: false,          // a Jira call is running
-    selected: null        // sprint id picked in the selector before a plan is opened
+    selected: null,       // sprint id picked in the selector before a plan is opened
+    team: null            // team picked in the Team selector; null = the planned team
   };
 
   function S() { return SCP.state; }
@@ -43,13 +47,62 @@
     return S().jira.sprints.filter(function (s) { return s.state === 'future'; });
   };
 
+  /** Teams that can be planned: mapped to at least one board (FR-9, FR-35). */
+  tab.teams = function () {
+    return cfg().teams.filter(function (t) { return t.boards.length; }).map(function (t) { return t.name; });
+  };
+
+  /** The team shown in the Team selector. */
+  tab.pickedTeam = function () {
+    var list = tab.teams();
+    if (view.team && list.indexOf(view.team) !== -1) { return view.team; }
+    return SCP.app.planTeam();
+  };
+
+  /** The release chosen in JIRA Mapping (FR-33), or null. */
+  function release() {
+    return cfg().jira.release;
+  }
+
+  /**
+   * Why a ticket is highlighted (FR-37): another release, no release, or a
+   * Contributor / Backup Assignee who is not a member of the team. Team
+   * members are only checked once the team has members in JIRA Mapping.
+   */
+  tab.highlights = function (t, m, teamName) {
+    var out = [];
+    var r = release();
+    var rel = t.release || [];
+    if (r && !rel.length) {
+      out.push({ kind: 'norelease', text: 'No release' });
+    } else if (r && !rel.some(function (x) { return x.id === r.id; })) {
+      out.push({ kind: 'release', text: 'Release ' + rel.map(function (x) { return x.name; }).join(', ') + ', not ' + r.name });
+    }
+    var team = SCP.app.team(teamName);
+    if (team && team.members.length) {
+      var ids = team.members.map(function (x) { return x.id; });
+      var out2 = [];
+      [['devPerson', 'Contributor'], ['baPerson', 'Backup Assignee']].forEach(function (k) {
+        var id = m[k[0]];
+        if (id && ids.indexOf(id) === -1) {
+          var all = t.dev.concat(t.ba);
+          var who = all.filter(function (x) { return x.id === id; })[0];
+          out2.push((who ? who.name : id) + ' (' + k[1] + ')');
+        }
+      });
+      if (out2.length) { out.push({ kind: 'team', text: 'not in team: ' + out2.join(', ') }); }
+    }
+    return out;
+  };
+
   /** What must be set in JIRA Mapping before tickets can load. */
   function missingConfig() {
     var c = cfg();
     var miss = [];
     if (!c.jira.projectKey) { miss.push('a project'); }
-    if (!SCP.app.planTeam()) { miss.push('a team mapped to a board'); }
+    if (!tab.pickedTeam()) { miss.push('a team mapped to a board'); }
     if (!c.jira.issueTypes.length) { miss.push('at least one issue type to plan'); }
+    if (!c.jira.release) { miss.push('the release to plan'); }
     if (!c.fields.dev || !c.fields.ba || !c.fields.sp || !c.fields.team) { miss.push('the four field mappings'); }
     return miss;
   }
@@ -89,8 +142,9 @@
       view.busy = true;
       SCP.app.render();
       var prev = p;
-      var team = SCP.app.planTeam();
-      return SCP.jira.sprintIssues(s.id, cfg(), team).then(function (issues) {
+      var team = tab.pickedTeam();
+      return Promise.all([SCP.jira.sprintIssues(s.id, cfg(), team), tab.loadBacklog(s.id, team)]).then(function (r) {
+        var issues = r[0];
         S().plan = {
           schemaVersion: 1,
           status: 'open',
@@ -100,6 +154,7 @@
           changesSince: null,
           changes: null,
           tickets: issues.map(function (i) { return SCP.jira.toTicket(i, cfg()); }),
+          backlog: r[1],
           resources: [],
           leave: {},
           oneOffs: [],
@@ -109,6 +164,7 @@
         if (SCP.tabs.resources) { SCP.tabs.resources.sync(S().plan, prev); }
         view.busy = false;
         view.selected = null;
+        view.team = null;
         SCP.app.markDirty();
         SCP.app.render();
         SCP.app.notice('info', 'Plan opened for ' + ui.esc(s.name) + '. Click Save plan to keep it on this page.');
@@ -120,6 +176,28 @@
         return false;
       });
     }
+  };
+
+  /**
+   * Backlog of the team's boards for the release (FR-36): every board's
+   * tickets, each once, without those of the planned sprint.
+   */
+  tab.loadBacklog = function (sprintId, teamName) {
+    var t = SCP.app.team(teamName);
+    var boards = t ? t.boards : [];
+    if (!boards.length || !release()) { return Promise.resolve([]); }
+    return Promise.all(boards.map(function (b) { return SCP.jira.boardIssues(b.id, cfg(), teamName); })).then(function (lists) {
+      var seen = {};
+      var out = [];
+      [].concat.apply([], lists).forEach(function (i) {
+        if (seen[i.key]) { return; }
+        seen[i.key] = true;
+        var tk = SCP.jira.toTicket(i, cfg());
+        if (tk.sprint && String(tk.sprint.id) === String(sprintId)) { return; }
+        out.push(tk);
+      });
+      return out.sort(function (a, b) { return a.key.localeCompare(b.key, undefined, { numeric: true }); });
+    });
   };
 
   /* ------------------------------------------------------------------ */
@@ -136,7 +214,7 @@
   }
 
   /** What changed between the stored load and the fresh one (FR-12). */
-  tab.diff = function (oldPlan, sprint, fresh) {
+  tab.diff = function (oldPlan, sprint, fresh, freshBacklog) {
     var out = [];
     var old = {};
     var now = {};
@@ -166,8 +244,30 @@
     oldPlan.tickets.forEach(function (t) {
       if (!now[t.key]) { out.push({ kind: 'removed', key: t.key, text: '− ' + t.key + ' removed' }); }
     });
+    if (oldPlan.backlog && freshBacklog) {
+      var oldB = {};
+      var nowB = {};
+      oldPlan.backlog.forEach(function (t) { oldB[t.key] = true; });
+      freshBacklog.forEach(function (t) {
+        nowB[t.key] = true;
+        if (!oldB[t.key] && !now[t.key]) { out.push({ kind: 'backlog-added', key: t.key, text: '+ ' + t.key + ' in the backlog' }); }
+      });
+      oldPlan.backlog.forEach(function (t) {
+        if (!nowB[t.key] && !now[t.key]) { out.push({ kind: 'backlog-removed', key: t.key, text: '− ' + t.key + ' left the backlog' }); }
+      });
+    }
+    fresh.forEach(function (t) {
+      var o = old[t.key];
+      if (o && o.release && relNames(o.release) !== relNames(t.release)) {
+        out.push({ kind: 'release', key: t.key, text: t.key + ' release ' + relNames(o.release) + ' → ' + relNames(t.release) });
+      }
+    });
     return out;
   };
+
+  function relNames(list) {
+    return list && list.length ? list.map(function (x) { return x.name; }).join(', ') : 'none';
+  }
 
   /** Reload from Jira (FR-12): refetch the sprint and its tickets, list what changed. */
   tab.reload = function () {
@@ -175,10 +275,11 @@
     if (!p || !SCP.app.connected() || view.busy) { return Promise.resolve(false); }
     view.busy = true;
     SCP.app.render();
-    return Promise.all([SCP.jira.sprint(p.sprint.id), SCP.jira.sprintIssues(p.sprint.id, cfg(), SCP.app.planTeam())]).then(function (r) {
+    var team = SCP.app.planTeam();
+    return Promise.all([SCP.jira.sprint(p.sprint.id), SCP.jira.sprintIssues(p.sprint.id, cfg(), team), tab.loadBacklog(p.sprint.id, team)]).then(function (r) {
       var sprint = toSprint(r[0]);
       var fresh = r[1].map(function (i) { return SCP.jira.toTicket(i, cfg()); });
-      var changes = tab.diff(p, sprint, fresh);
+      var changes = tab.diff(p, sprint, fresh, r[2]);
       var oldSprint = p.sprint;
       // Keep the SM's dropdown choices while the person is still listed (FR-32).
       var old = {};
@@ -197,6 +298,8 @@
       p.loadedAt = new Date().toISOString();
       p.changes = changes;
       p.tickets = fresh;
+      p.backlog = r[2];
+      if (!p.squad) { p.squad = team; }
       p.sprint = sprint;
       // People new on the tickets join Tab 2, tagged when outside the team (US-12 AC-2).
       if (SCP.tabs.resources) { SCP.tabs.resources.sync(p, null); }
@@ -226,17 +329,34 @@
     return t.key + ' ' + m.flags.map(function (f) { return dict[f]; }).join(', ') + (m.total === 0 ? ' (0 MD)' : '');
   }
 
+  /** The open plan's sprint is listed while its own team is picked. */
+  function showsPlan() {
+    var p = plan();
+    return !!p && tab.pickedTeam() === SCP.app.planTeam();
+  }
+
   function sprintOptions() {
     var p = plan();
-    var list = tab.futureSprints().slice();
-    if (p && !list.some(function (s) { return String(s.id) === String(p.sprint.id); })) {
+    var list = S().jira.sprintsTeam === tab.pickedTeam() ? tab.futureSprints().slice() : [];
+    if (showsPlan() && !list.some(function (s) { return String(s.id) === String(p.sprint.id); })) {
       list.unshift({ id: p.sprint.id, name: p.sprint.name, startDate: p.sprint.start, endDate: p.sprint.end });
     }
-    var sel = p ? p.sprint.id : view.selected;
-    var html = p ? '' : '<option value="">Choose a future sprint</option>';
+    var sel = showsPlan() ? p.sprint.id : view.selected;
+    var none = S().jira.loading.sprints ? 'Loading sprints\u2026' : (list.length ? 'Choose a future sprint' : 'No future sprint on this team\u2019s boards');
+    var html = showsPlan() ? '' : '<option value="">' + none + '</option>';
     return html + list.map(function (s) {
       var range = s.startDate && s.endDate ? ' · ' + calc.fmtShortRange(calc.jiraDate(s.startDate), calc.jiraDate(s.endDate)) : '';
-      return '<option value="' + ui.esc(s.id) + '"' + (String(s.id) === String(sel) ? ' selected' : '') + '>' + ui.esc(s.name + range) + '</option>';
+      var boards = s.boards && s.boards.length ? ' · ' + s.boards.join(', ') : '';
+      return '<option value="' + ui.esc(s.id) + '"' + (String(s.id) === String(sel) ? ' selected' : '') + '>' + ui.esc(s.name + range + boards) + '</option>';
+    }).join('');
+  }
+
+  function teamOptions() {
+    var list = tab.teams();
+    var picked = tab.pickedTeam();
+    if (!list.length) { return '<option value="">Map a team to a board in JIRA Mapping</option>'; }
+    return list.map(function (n) {
+      return '<option' + (n === picked ? ' selected' : '') + '>' + ui.esc(n) + '</option>';
     }).join('');
   }
 
@@ -245,15 +365,24 @@
     var online = SCP.app.connected();
     var reloadTitle = !online ? 'Jira is not available' : (!p ? 'Open a plan first' : 'Refetch the sprint and list what changed');
     var lead =
+      '<label class="scp-inline scp-muted">Team ' +
+      '<select data-act="team" data-focus="team" data-test="team"' + (online && !view.busy && tab.teams().length ? '' : ' disabled') + '>' + teamOptions() + '</select></label>' +
       '<label class="scp-inline scp-muted">Future sprint ' +
       '<select class="scp-sprint-select" data-act="sprint" data-focus="sprint"' + (online && !view.busy ? '' : ' disabled') + '>' + sprintOptions() + '</select></label>' +
-      (p ? '' : '<button type="button" class="scp-btn scp-btn--primary" data-act="new-plan"' + (view.selected && online && !view.busy ? '' : ' disabled') + '>New Sprint Planning</button>') +
+      (showsPlan() ? '' : '<button type="button" class="scp-btn scp-btn--primary" data-act="new-plan"' + (view.selected && online && !view.busy ? '' : ' disabled') + '>New Sprint Planning</button>') +
       '<button type="button" class="scp-btn" data-act="reload" data-test="reload" title="' + reloadTitle + '"' +
       (p && online && !view.busy ? '' : ' disabled') + '>↻ ' + (view.busy ? 'Loading…' : 'Reload from Jira') + '</button>';
-    SCP.app.planHead(head, { lead: lead });
+    var r = release();
+    SCP.app.planHead(head, { lead: lead, sub: r ? 'Release ' + ui.esc(r.name) + ' (set in JIRA Mapping)' : '' });
+    head.querySelector('[data-act="team"]').addEventListener('change', function (e) {
+      view.team = e.target.value || null;
+      view.selected = null;
+      SCP.tabs.mapping.loadSprints(tab.pickedTeam());
+      SCP.app.render();
+    });
     head.querySelector('[data-act="sprint"]').addEventListener('change', function (e) {
       var v = e.target.value;
-      if (plan()) { tab.openPlan(v); } else { view.selected = v || null; SCP.app.render(); }
+      if (showsPlan()) { tab.openPlan(v); } else { view.selected = v || null; SCP.app.render(); }
     });
     var np = head.querySelector('[data-act="new-plan"]');
     if (np) { np.addEventListener('click', function () { tab.openPlan(view.selected); }); }
@@ -289,6 +418,15 @@
     return '<div class="scp-panel scp-panel--warn" data-test="flags"><b>' + flagged.length + ' ticket' + (flagged.length === 1 ? '' : 's') +
       ' flagged — fix in Jira, then reload</b><div>' +
       flagged.map(function (r) { return ui.esc(flagText(r.t, r.m)); }).join(' · ') + '</div></div>';
+  }
+
+  /** Tickets from another release, with no release or on someone outside the team: kept and counted (FR-37). */
+  function renderHighlights(rows) {
+    var lit = rows.filter(function (r) { return r.h.length; });
+    if (!lit.length) { return ''; }
+    return '<div class="scp-panel scp-panel--hl" data-test="highlights"><b>' + lit.length + ' ticket' + (lit.length === 1 ? '' : 's') +
+      ' highlighted \u00b7 still counted</b><div>' +
+      lit.map(function (r) { return ui.esc(r.t.key + ' ' + r.h.map(function (h) { return h.text; }).join(', ')); }).join(' \u00b7 ') + '</div></div>';
   }
 
   /** Info note on multi-person tickets (FR-32): counted, not flagged. */
@@ -344,46 +482,110 @@
     return ui.esc(t.sp);
   }
 
+  function relCell(t) {
+    var rel = t.release || [];
+    return rel.length ? ui.esc(rel.map(function (x) { return x.name; }).join(', ')) : '<span class="scp-muted">No release</span>';
+  }
+
+  function tagsOf(h) {
+    if (!h.length) { return ''; }
+    return '<div class="scp-tags">' + h.map(function (x) {
+      return '<span class="scp-hltag" data-test="hl-' + x.kind + '">' + ui.esc(x.text) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  function keyCell(t) {
+    return '<td><a href="' + ui.esc(ui.safeUrl(SCP.jira.browseUrl(t.key))) + '" target="_blank" rel="noopener">' + ui.esc(t.key) + '</a></td>';
+  }
+
   function renderTable(rows, totals) {
     var body = rows.map(function (r) {
       var t = r.t;
       var m = r.m;
-      return '<tr class="' + (m.flags.length ? 'is-flagged' : '') + '" data-key="' + ui.esc(t.key) + '">' +
-        '<td><a href="' + ui.esc(ui.safeUrl(SCP.jira.browseUrl(t.key))) + '" target="_blank" rel="noopener">' + ui.esc(t.key) + '</a></td>' +
-        '<td>' + ui.esc(t.summary) + '</td><td>' + ui.esc(t.type) + '</td>' +
+      var cls = m.flags.length ? 'is-flagged' : (r.h.length ? 'is-highlit' : '');
+      return '<tr class="' + cls + '" data-key="' + ui.esc(t.key) + '">' + keyCell(t) +
+        '<td>' + ui.esc(t.summary) + tagsOf(r.h) + '</td><td>' + ui.esc(t.type) + '</td>' +
+        '<td data-col="release">' + relCell(t) + '</td>' +
         '<td data-col="dev">' + personCell(t, m, 'dev') + '</td><td data-col="ba">' + personCell(t, m, 'ba') + '</td>' +
         '<td class="num" data-col="sp">' + spCell(t, m) + '</td>' +
         '<td class="num" data-col="total"><b>' + calc.fmt1(m.total) + '</b></td>' +
         '<td class="num scp-dev" data-col="devmd">' + calc.fmt1(m.dev) + '</td>' +
         '<td class="num scp-ba" data-col="bamd">' + calc.fmt1(m.ba) + '</td></tr>';
     }).join('');
-    return '<div class="scp-card scp-card--flush"><table class="scp-table scp-tickets" data-test="tickets"><thead><tr>' +
-      '<th>Ticket</th><th>Summary</th><th>Type</th><th>Contributor (Dev)</th><th>Backup Assignee (BA)</th>' +
+    var lit = rows.filter(function (r) { return r.h.length; }).length;
+    return '<h2 class="scp-section-title" id="scp-sprint-h">In ' + ui.esc(plan().sprint.name) + '</h2>' +
+      '<div class="scp-card scp-card--flush scp-scroll"><table class="scp-table scp-tickets" data-test="tickets" aria-labelledby="scp-sprint-h"><thead><tr>' +
+      '<th>Ticket</th><th>Summary</th><th>Type</th><th>Release</th><th>Contributor (Dev)</th><th>Backup Assignee (BA)</th>' +
       '<th class="num">SP</th><th class="num">Total MD</th><th class="num">Dev MD</th><th class="num">BA MD</th></tr></thead>' +
-      '<tbody>' + (body || '<tr><td colspan="9" class="scp-muted">No tickets of the chosen types and team in this sprint.</td></tr>') + '</tbody>' +
-      '<tfoot><tr data-test="totals"><th>Total</th><td colspan="4" class="scp-muted">' + totals.tickets + ' tickets · ' + totals.flagged + ' flagged</td>' +
+      '<tbody>' + (body || '<tr><td colspan="10" class="scp-muted">No tickets of the chosen types and team in this sprint.</td></tr>') + '</tbody>' +
+      '<tfoot><tr data-test="totals"><th>Total</th><td colspan="5" class="scp-muted">' + totals.tickets + ' tickets · ' + totals.flagged + ' flagged' +
+      (lit ? ' · ' + lit + ' highlighted' : '') + '</td>' +
       '<td class="num"><b>' + totals.sp + '</b></td><td class="num"><b>' + calc.fmt1(totals.total) + '</b></td>' +
       '<td class="num scp-dev"><b>' + calc.fmt1(totals.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(totals.ba) + '</b></td></tr></tfoot>' +
       '</table></div>';
   }
 
+  /** Backlog table (FR-36): same columns plus Sprint; not counted in the sprint. */
+  function renderBacklog(p) {
+    var r = release();
+    var team = SCP.app.planTeam();
+    var t = SCP.app.team(team);
+    var boards = t ? t.boards.map(function (b) { return b.name; }) : [];
+    var list = p.backlog;
+    var head = '<h2 class="scp-section-title" id="scp-backlog-h">Backlog \u00b7 ' + ui.esc(team) + (r ? ' \u00b7 release ' + ui.esc(r.name) : '') + '</h2>' +
+      '<div class="scp-hint scp-muted">Open ' + ui.esc(cfg().jira.issueTypes.join(' and ')) + ' tickets on ' + ui.esc(boards.join(' and ') || 'the team\u2019s boards') +
+      ', not in ' + ui.esc(p.sprint.name) + '. Tickets with no release are not listed.</div>';
+    if (!list) {
+      return head + '<div class="scp-card scp-muted" data-test="backlog-none">Click Reload from Jira to load the backlog.</div>';
+    }
+    var tot = { sp: 0, md: 0, dev: 0, ba: 0 };
+    var body = list.map(function (tk) {
+      var m = calc.ticketMd(tk, cfg());
+      tot.sp += tk.sp || 0; tot.md += m.total; tot.dev += m.dev; tot.ba += m.ba;
+      var sp = tk.sprint ? '<b class="scp-elsewhere">' + ui.esc(tk.sprint.name) + '</b>' : '<span class="scp-muted">\u2014</span>';
+      return '<tr data-key="' + ui.esc(tk.key) + '">' + keyCell(tk) +
+        '<td>' + ui.esc(tk.summary) + '</td><td>' + ui.esc(tk.type) + '</td><td data-col="release">' + relCell(tk) + '</td>' +
+        '<td data-col="sprint">' + sp + '</td>' +
+        '<td data-col="dev">' + ui.esc(names(tk.dev)) + '</td><td data-col="ba">' + ui.esc(names(tk.ba)) + '</td>' +
+        '<td class="num" data-col="sp">' + (tk.sp === null ? '<span class="scp-muted">\u2014</span>' : ui.esc(tk.sp)) + '</td>' +
+        '<td class="num" data-col="total"><b>' + calc.fmt1(m.total) + '</b></td>' +
+        '<td class="num scp-dev">' + calc.fmt1(m.dev) + '</td><td class="num scp-ba">' + calc.fmt1(m.ba) + '</td></tr>';
+    }).join('');
+    return head + '<div class="scp-card scp-card--flush scp-scroll"><table class="scp-table scp-tickets" data-test="backlog" aria-labelledby="scp-backlog-h"><thead><tr>' +
+      '<th>Ticket</th><th>Summary</th><th>Type</th><th>Release</th><th>Sprint</th><th>Contributor (Dev)</th><th>Backup Assignee (BA)</th>' +
+      '<th class="num">SP</th><th class="num">Total MD</th><th class="num">Dev MD</th><th class="num">BA MD</th></tr></thead>' +
+      '<tbody>' + (body || '<tr><td colspan="11" class="scp-muted">No open tickets of this team and release outside the sprint.</td></tr>') + '</tbody>' +
+      '<tfoot><tr data-test="backlog-totals"><th>Total</th><td colspan="6" class="scp-muted">' + list.length + ' ticket' + (list.length === 1 ? '' : 's') +
+      ' \u00b7 not counted in the sprint</td><td class="num"><b>' + tot.sp + '</b></td><td class="num"><b>' + calc.fmt1(tot.md) + '</b></td>' +
+      '<td class="num scp-dev"><b>' + calc.fmt1(tot.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(tot.ba) + '</b></td></tr></tfoot></table></div>';
+  }
+
   tab.render = function (head, body) {
+    var picked = tab.pickedTeam();
+    if (SCP.app.connected() && picked && S().jira.sprintsTeam !== picked && !S().jira.loading.sprints) {
+      SCP.tabs.mapping.loadSprints(picked);
+    }
     renderHead(head);
     var p = plan();
     if (!p) {
       var miss = missingConfig();
       body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2><p class="scp-muted">' +
-        (miss.length ? 'Set ' + ui.esc(miss.join(', ')) + ' in Config, then ' : '') +
-        'pick a future sprint above and click New Sprint Planning.</p></div>';
+        (miss.length ? 'Set ' + ui.esc(miss.join(', ')) + ' in JIRA Mapping, then ' : '') +
+        'pick a team and a future sprint above and click New Sprint Planning.</p></div>';
       return;
     }
-    var rows = p.tickets.map(function (t) { return { t: t, m: calc.ticketMd(t, cfg()) }; });
+    var team = SCP.app.planTeam();
+    var rows = p.tickets.map(function (t) {
+      var m = calc.ticketMd(t, cfg());
+      return { t: t, m: m, h: tab.highlights(t, m, team) };
+    });
     var totals = calc.ticketTotals(p.tickets, cfg());
     var changes = renderChanges(p);
     var flags = renderFlags(rows);
+    var lit = renderHighlights(rows);
     body.innerHTML = renderFacts(p, totals) +
-      (changes || flags ? '<div class="scp-panels">' + changes + flags + '</div>' : '') +
-      renderMulti(rows) + renderTable(rows, totals);
+      (changes || flags || lit ? '<div class="scp-panels">' + changes + flags + lit + '</div>' : '') +
+      renderMulti(rows) + renderTable(rows, totals) + renderBacklog(p);
     body.addEventListener('change', function (e) {
       var el = e.target;
       if (el.getAttribute('data-act') !== 'pick') { return; }

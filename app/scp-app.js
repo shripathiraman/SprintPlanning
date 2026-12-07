@@ -427,13 +427,16 @@
       '<h1 class="scp-title" data-test="plan-title">' + ui.esc(title) + '</h1>' +
       // The sub line is always there (empty if need be), so Save plan and Publish never move (US-20 AC-2).
       '<div class="scp-sub">' + (opts.sub || '&nbsp;') + '</div></div>' +
-      '<div class="scp-head__actions">' + (opts.lead || '') +
+      // The tab's own controls sit on a row above Save plan and Publish, so those two never move (US-20 AC-2).
+      '<div class="scp-head__actions scp-head__actions--plan">' + (opts.lead ? '<div class="scp-head__lead">' + opts.lead + '</div>' : '') +
+      '<div class="scp-head__save">' +
       (state.planDirty ? '<span class="scp-unsaved" data-test="unsaved">Unsaved changes</span>' : '') +
       '<button type="button" class="scp-btn" data-act="save-plan"' + (plan && !state.saving && !app.readOnly() && !app.noWrite() ? '' : ' disabled') +
       (app.noWrite() ? ' title="' + ui.esc(app.NO_WRITE) + '"' : '') + '>' +
       (state.saving ? 'Saving\u2026' : 'Save plan') + '</button>' +
       publishButton() +
-      '</div>';
+      '</div></div>';
+    head.classList.add('scp-head--plan');
     var save = head.querySelector('[data-act="save-plan"]');
     save.addEventListener('click', function () { app.savePlan(false); });
     head.querySelector('[data-act="publish"]').addEventListener('click', function () { SCP.publish.run(); });

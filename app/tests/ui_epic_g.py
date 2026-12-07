@@ -313,9 +313,15 @@ def _(app):
     check("/rest/api/2/project/NWD/versions" in app.page.evaluate("() => window.SCP_MOCK.calls"), "read from Jira")
 
 
+def no_release():
+    cfg = saved_config()
+    del cfg["jira"]["release"]
+    return cfg
+
+
 @test("US-25 AC-2 One release, required: Save config blocked while none is chosen; the choice is saved")
 def _(app):
-    app.open("ok", attachments=att("scp-config.json", saved_config()))
+    app.open("ok", attachments=att("scp-config.json", no_release()))
     fetched(app)
     check("Required: choose the release to plan" in app.text("[data-test=release-msg]"), "hint")
     app.page.click("[data-act=save-config]")
@@ -469,7 +475,7 @@ def _(app):
 
 @test("v0.10 config opens with its Team value as the only team, mapped to its board; Save config asks for a release")
 def _(app):
-    app.open("ok", attachments=att("scp-config.json", saved_config()))
+    app.open("ok", attachments=att("scp-config.json", no_release()))
     fetched(app)
     check(app.state("S.config.teams") == [{"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board"}], "members": []}],
           app.state("S.config.teams"))

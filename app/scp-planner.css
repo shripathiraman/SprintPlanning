@@ -503,3 +503,18 @@
   #scp-root .scp-memberform__add, #scp-modal .scp-memberform__add { margin-top: 0; }
   #scp-root .scp-boardrow, #scp-modal .scp-boardrow { grid-template-columns: 1fr; }
 }
+
+/* ---------------- v0.11 · Sprint Tickets: release, highlights, backlog (US-28, US-29) ---------------- */
+#scp-root .scp-panel--hl, #scp-modal .scp-panel--hl { background: #f3f0ff; border: 1px solid #d5ccf5; color: #3e2f73; }
+#scp-root .scp-tickets tr.is-highlit td, #scp-modal .scp-tickets tr.is-highlit td { background: #f8f6ff; }
+#scp-root .scp-tags, #scp-modal .scp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#scp-root .scp-hltag, #scp-modal .scp-hltag { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #ede7fd; color: #3e2f73; }
+#scp-root .scp-section-title, #scp-modal .scp-section-title { margin: 24px 0 8px; font-size: 16px; font-weight: 700; }
+#scp-root .scp-elsewhere, #scp-modal .scp-elsewhere { color: #7a4a00; font-weight: 600; }
+/* Plan header: the tab's own controls on one row, Save plan and Publish on the row below,
+   bottom-right on every tab, so those two never move (US-20 AC-2). */
+#scp-root .scp-head__actions--plan, #scp-modal .scp-head__actions--plan { flex-direction: column; align-items: flex-end; gap: 10px; }
+#scp-root .scp-head__lead, #scp-modal .scp-head__lead, #scp-root .scp-head__save, #scp-modal .scp-head__save { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+#scp-root .scp-head__lead .scp-inline, #scp-modal .scp-head__lead .scp-inline { flex-wrap: nowrap; white-space: nowrap; }
+#scp-root .scp-head__lead .scp-sprint-select, #scp-modal .scp-head__lead .scp-sprint-select { max-width: 340px; }
+#scp-root .scp-head--plan, #scp-modal .scp-head--plan { min-height: 96px; }

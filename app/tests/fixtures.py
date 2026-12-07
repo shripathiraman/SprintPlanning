@@ -12,11 +12,12 @@ BANDS = [
 
 
 def saved_config(**over):
-    """A saved scp-config.json for Squad Orion, as the Config screen shows it."""
+    """A saved scp-config.json for Squad Orion in the v0.10 shape (one board, one Team value), plus the release of v0.11."""
     cfg = {
         "schemaVersion": 1,
         "jira": {"projectKey": "NWD", "projectName": "Northwind Orders", "boardId": 41, "boardName": "NWD Scrum board",
-                 "team": "Squad Orion", "issueTypes": ["Story", "Bug"]},
+                 "team": "Squad Orion", "issueTypes": ["Story", "Bug"],
+                 "release": {"id": "10012", "name": "2027.02", "date": ""}},
         "fields": {
             "dev": {"id": "customfield_10412", "name": "Contributor", "type": "Multi-user picker", "custom": True},
             "ba": {"id": "customfield_10413", "name": "Backup Assignee", "type": "User picker", "custom": True},

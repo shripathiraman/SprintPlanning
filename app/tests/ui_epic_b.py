@@ -51,7 +51,7 @@ def with_issue(app, key, **changes):
 def _(app):
     start(app)
     opts = app.page.eval_on_selector("[data-act=sprint]", "s => [...s.options].map(o => o.text)")
-    check(opts == ["Choose a future sprint", "Sprint 26 · 4–22 Jan", "Sprint 27 · 25 Jan–12 Feb"], opts)
+    check(opts == ["Choose a future sprint", "Sprint 26 · 4–22 Jan · NWD Scrum board", "Sprint 27 · 25 Jan–12 Feb · NWD Scrum board"], opts)
 
 
 @test("US-07 AC-2 Header shows name, goal, dates and 15 working days")
@@ -118,16 +118,16 @@ def _(app):
 
 # ---------------------------------------------------------------- US-08
 
-@test("US-08 AC-1 Each row shows Ticket, Summary, Type, Contributor, Backup Assignee, SP, Total, Dev and BA MD")
+@test("US-08 AC-1 Each row shows Ticket, Summary, Type, Release, Contributor, Backup Assignee, SP, Total, Dev and BA MD")
 def _(app):
     start(app)
     open_plan(app)
     heads = app.page.eval_on_selector_all("[data-test=tickets] thead th", "e => e.map(x => x.innerText)")
-    check(heads == ["Ticket", "Summary", "Type", "Contributor (Dev)", "Backup Assignee (BA)", "SP", "Total MD", "Dev MD", "BA MD"], heads)
+    check(heads == ["Ticket", "Summary", "Type", "Release", "Contributor (Dev)", "Backup Assignee (BA)", "SP", "Total MD", "Dev MD", "BA MD"], heads)
     r = row(app, "NWD-412").split("\t")
-    check([x.strip() for x in r] == ["NWD-412", "Order confirmation email — new fee line", "Story", "Lorenzo", "Gabriela", "5", "8.0", "4.8", "3.2"], r)
+    check([x.strip() for x in r] == ["NWD-412", "Order confirmation email — new fee line", "Story", "2027.02", "Lorenzo", "Gabriela", "5", "8.0", "4.8", "3.2"], r)
     r = [x.strip() for x in row(app, "NWD-421").split("\t")]
-    check(r[3:] == ["Marc", "Gabriela", "8", "12.0", "7.2", "4.8"], r)
+    check(r[3:] == ["2027.02", "Marc", "Gabriela", "8", "12.0", "7.2", "4.8"], r)
 
 
 @test("US-08 AC-2 The 10-ticket fixture's totals match the hand-calculated values")
@@ -136,7 +136,7 @@ def _(app):
     open_plan(app)
     tot = [x.strip() for x in app.text("[data-test=totals]").split("\t")]
     # Hand-calculated from the PRD bands at 40/60: SP 31, MD 48.0, Dev 28.8, BA 19.2
-    check(tot == ["Total", "10 tickets · 2 flagged", "31", "48.0", "28.8", "19.2"], tot)
+    check(tot == ["Total", "10 tickets · 2 flagged · 1 highlighted", "31", "48.0", "28.8", "19.2"], tot)
     check(app.text("[data-test=ticket-facts]") == "10 · 31 · 48.0", app.text("[data-test=ticket-facts]"))
 
 
@@ -347,6 +347,141 @@ def _(app):
     start(app)
     check(app.page.is_disabled("[data-act=reload]"), "no plan, no reload")
     check(app.page.is_visible("[data-test=no-plan]"), "empty state")
+
+
+# ---------------------------------------------------------------- v0.11 · R2 (US-07, US-08, US-11, US-28, US-29)
+
+def member(pid, name, alloc=100):
+    return {"id": pid, "name": name, "alloc": alloc}
+
+
+def v2_config(orion_boards=((41, "NWD Scrum board"),), orion_members=None, release=True):
+    """Config in the v0.11 shape: Squad Orion and Squad Vega mapped to boards, Squad Lyra to none."""
+    cfg = saved_config()
+    for k in ("boardId", "boardName", "team"):
+        cfg["jira"].pop(k, None)
+    if not release:
+        cfg["jira"].pop("release", None)
+    cfg["schemaVersion"] = 2
+    cfg["teams"] = [
+        {"name": "Squad Orion", "boards": [{"id": i, "name": n} for i, n in orion_boards], "members": orion_members or []},
+        {"name": "Squad Vega", "boards": [{"id": 44, "name": "NWD Payments board"}], "members": [member("anna", "Anna Schmit")]},
+        {"name": "Squad Lyra", "boards": [], "members": []},
+    ]
+    return cfg
+
+
+def options(app, sel):
+    return app.page.eval_on_selector(sel, "s => [...s.options].map(o => o.text)")
+
+
+def backlog_keys(app):
+    return app.page.eval_on_selector_all("[data-test=backlog] tbody tr[data-key]", "rs => rs.map(r => r.dataset.key)")
+
+
+@test("US-07 AC-1 Team first: only teams with a board; the sprint list follows the team picked")
+def _(app):
+    start(app, v2_config(orion_boards=((41, "NWD Scrum board"), (43, "NWD Support board"))))
+    check(options(app, "[data-act=team]") == ["Squad Orion", "Squad Vega"], options(app, "[data-act=team]"))
+    sprints = options(app, "[data-act=sprint]")
+    check(sprints == ["Choose a future sprint", "Sprint 26 · 4–22 Jan · NWD Scrum board, NWD Support board",
+                      "Sprint 27 · 25 Jan–12 Feb · NWD Scrum board", "Support 9 · 4–15 Jan · NWD Support board"], sprints)
+    app.page.select_option("[data-act=team]", "Squad Vega")
+    app.page.wait_for_function("() => document.querySelector('[data-act=sprint]').options.length === 2")
+    check(options(app, "[data-act=sprint]") == ["Choose a future sprint", "Vega 13 · 4–15 Jan · NWD Payments board"],
+          options(app, "[data-act=sprint]"))
+
+
+@test("US-07 AC-2 A plan opened for Squad Vega belongs to Vega: title, plan and its backlog")
+def _(app):
+    start(app, v2_config())
+    app.page.select_option("[data-act=team]", "Squad Vega")
+    app.page.wait_for_function("() => document.querySelector('[data-act=sprint]').options.length === 2")
+    open_plan(app, sprint="4402")
+    check(app.text("[data-test=plan-title]") == "Vega 13 · Squad Vega", app.text("[data-test=plan-title]"))
+    check(app.state("S.plan.squad") == "Squad Vega", "plan records its team")
+    check(backlog_keys(app) == ["NWD-480"], backlog_keys(app))
+
+
+@test("US-07 No release chosen: no plan can be opened until JIRA Mapping has one")
+def _(app):
+    start(app, v2_config(release=False))
+    check("the release to plan" in app.text("[data-test=no-plan]"), app.text("[data-test=no-plan]"))
+
+
+@test("US-28 AC-1/2/3/4/5 Backlog: the team's open tickets of the release outside the sprint, another sprint named")
+def _(app):
+    start(app)
+    open_plan(app)
+    check(backlog_keys(app) == ["NWD-436", "NWD-446", "NWD-455", "NWD-470"], backlog_keys(app))
+    heads = app.page.eval_on_selector_all("[data-test=backlog] thead th", "e => e.map(x => x.innerText)")
+    check(heads == ["Ticket", "Summary", "Type", "Release", "Sprint", "Contributor (Dev)", "Backup Assignee (BA)", "SP", "Total MD", "Dev MD", "BA MD"], heads)
+    r = [x.strip() for x in app.page.inner_text("[data-test=backlog] tr[data-key='NWD-470']").split("\t")]
+    check(r == ["NWD-470", "Customer export v2", "Story", "2027.02", "Sprint 27", "Lorenzo", "Gabriela", "3", "5.0", "3.0", "2.0"], r)
+    check("4 tickets · not counted in the sprint" in app.text("[data-test=backlog-totals]"), app.text("[data-test=backlog-totals]"))
+    check(app.text("[data-test=ticket-facts]") == "10 · 31 · 48.0", "KPI cards count the sprint only")
+    jql = app.page.evaluate("() => window.SCP_MOCK.lastBoardJql")
+    check("fixVersion = 10012" in jql and "statusCategory != Done" in jql and 'cf[11200] = "Squad Orion"' in jql, jql)
+    t = app.text("[data-test=backlog]")
+    for k in ("NWD-451", "NWD-456", "NWD-457", "NWD-458", "NWD-462", "NWD-412"):
+        check(k not in t, k + " must not be in the backlog")
+
+
+@test("US-28 Two boards: each ticket once; the planned sprint's tickets stay out")
+def _(app):
+    start(app, v2_config(orion_boards=((41, "NWD Scrum board"), (43, "NWD Support board"))))
+    open_plan(app)
+    keys = backlog_keys(app)
+    check(keys == ["NWD-436", "NWD-446", "NWD-455", "NWD-459", "NWD-470"], keys)
+    check("Support 9" in app.page.inner_text("[data-test=backlog] tr[data-key='NWD-459']"), "sprint named")
+
+
+@test("US-29 AC-1/2/4 Another release and no release: highlighted with the reason, still counted")
+def _(app):
+    start(app)
+    with_issue(app, "NWD-435", release=None)
+    open_plan(app)
+    check("Release 2027.03, not 2027.02" in cell(app, "NWD-438", "release").replace("\n", " ") or
+          "Release 2027.03, not 2027.02" in row(app, "NWD-438"), row(app, "NWD-438"))
+    check("No release" in row(app, "NWD-435"), row(app, "NWD-435"))
+    hl = app.text("[data-test=highlights]")
+    check("2 tickets highlighted · still counted" in hl and "NWD-438 Release 2027.03, not 2027.02" in hl and "NWD-435 No release" in hl, hl)
+    check(app.text("[data-test=ticket-facts]") == "10 · 31 · 48.0", "still counted")
+
+
+@test("US-29 AC-3 A Contributor or Backup Assignee outside the team is highlighted 'not in team'")
+def _(app):
+    members = [member("lorenzo", "Lorenzo"), member("marc", "Marc"), member("priya", "Priya"), member("gabriela", "Gabriela")]
+    start(app, v2_config(orion_members=members))
+    open_plan(app)
+    r = row(app, "NWD-427")
+    check("not in team: Karthik (Backup Assignee)" in r, r)
+    check("not in team" not in row(app, "NWD-412"), row(app, "NWD-412"))
+    check("highlighted" in app.text("[data-test=highlights]"), "counted in the panel")
+
+
+@test("US-11 AC-5 Reload lists a ticket new in the backlog")
+def _(app):
+    start(app)
+    open_plan(app)
+    b = app.fixture("backlog")
+    b["41"].append({"key": "NWD-490", "summary": "Fee refunds", "type": "Story", "team": "Squad Orion", "sp": 2, "dev": ["priya"], "ba": ["karthik"]})
+    app.set_fixture("backlog", b)
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=changes]")
+    check("+ NWD-490 in the backlog" in app.text("[data-test=changes]"), app.text("[data-test=changes]"))
+    check("NWD-490" in backlog_keys(app), backlog_keys(app))
+
+
+@test("US-28 A plan saved before v0.11 has no backlog yet: Reload loads it")
+def _(app):
+    start(app)
+    open_plan(app)
+    app.page.evaluate("() => { delete SCP.state.plan.backlog; SCP.app.render(); }")
+    check("Click Reload from Jira to load the backlog" in app.text("[data-test=backlog-none]"), "hint")
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=backlog]")
+    check(len(backlog_keys(app)) == 4, backlog_keys(app))
 
 
 if __name__ == "__main__":
