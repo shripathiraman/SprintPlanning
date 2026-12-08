@@ -511,6 +511,55 @@
     return Math.ceil(x * 2 - EPS) / 2;
   };
 
+  /* ------------------------------------------------------------------ */
+  /* The plan's own changes to Jira's tickets (FR-38, FR-39)             */
+  /* ------------------------------------------------------------------ */
+
+  function moveOf(plan, key) {
+    var m = (plan.moves || {})[key];
+    return m ? m.dir : null;
+  }
+
+  /**
+   * A ticket as the plan sees it: Contributor, Backup Assignee and Story
+   * Points set in the plan where Jira has none (inPlan), whether it was moved
+   * in the plan (moved) and which plan values Jira replaced on the last
+   * Reload (replaced). The Jira ticket itself is never changed.
+   */
+  function asPlanned(plan, t) {
+    var v = (plan.values || {})[t.key];
+    var mv = (plan.moves || {})[t.key];
+    var rep = (plan.replaced || {})[t.key];
+    if (!v && !mv && !rep) { return t; }
+    var c = Object.assign({}, t, { inPlan: {}, moved: !!mv, replaced: rep || null });
+    if (v) {
+      if (v.dev) { c.dev = [v.dev]; c.inPlan.dev = true; }
+      if (v.ba) { c.ba = [v.ba]; c.inPlan.ba = true; }
+      if (typeof v.sp === 'number') { c.sp = v.sp; c.inPlan.sp = true; }
+    }
+    return c;
+  }
+
+  /**
+   * The tickets the plan counts (FR-38): Jira's sprint tickets not moved to the
+   * backlog, plus backlog tickets moved into the sprint, with the values set
+   * in the plan (FR-39). plan.without leaves one ticket out (US-19 AC-2).
+   */
+  calc.planTickets = function (plan) {
+    return (plan.tickets || []).filter(function (t) { return moveOf(plan, t.key) !== 'out'; })
+      .concat((plan.backlog || []).filter(function (t) { return moveOf(plan, t.key) === 'in'; }))
+      .filter(function (t) { return t.key !== plan.without; })
+      .map(function (t) { return asPlanned(plan, t); });
+  };
+
+  /** The backlog as the plan sees it: Jira's backlog not moved in, plus sprint tickets moved out (FR-36, FR-38). */
+  calc.planBacklog = function (plan) {
+    if (!plan.backlog) { return null; }
+    return plan.backlog.filter(function (t) { return moveOf(plan, t.key) !== 'in'; })
+      .concat((plan.tickets || []).filter(function (t) { return moveOf(plan, t.key) === 'out'; }))
+      .map(function (t) { return asPlanned(plan, t); });
+  };
+
   /**
    * Every card of the plan. A ticket with MD gives a Dev card on its Contributor
    * and a BA card on its Backup Assignee (FR-21); a ticket with 0 MD (no SP or SP
@@ -524,7 +573,7 @@
     var moves = {};
     (Array.isArray(plan.cards) ? plan.cards : []).forEach(function (c) { moves[c.key + '|' + c.role] = c; });
     var out = [];
-    (plan.tickets || []).forEach(function (t, order) {
+    calc.planTickets(plan).forEach(function (t, order) {
       var m = calc.ticketMd(t, config);
       if (!m.total) {
         out.push({ id: t.key + '|none', key: t.key, role: 'none', md: 0, person: null, start: null, moved: false,
@@ -682,7 +731,7 @@
     var cal = {
       W: W, dates: dates, rows: rows, unassigned: un, roles: roles, capacity: cap,
       planned: cards.reduce(function (s, k) { return s + k.md; }, 0),
-      flagged: (plan.tickets || []).map(function (t) { return { key: t.key, flags: calc.ticketMd(t, config).flags }; })
+      flagged: calc.planTickets(plan).map(function (t) { return { key: t.key, flags: calc.ticketMd(t, config).flags }; })
         .filter(function (x) { return x.flags.length; })
     };
     cal.verdict = calc.verdict(cal);
@@ -733,7 +782,7 @@
   /** The calendar as it would be without one ticket (US-19 AC-2). */
   calc.planWithout = function (plan, config, key) {
     var p = Object.assign({}, plan, {
-      tickets: (plan.tickets || []).filter(function (t) { return t.key !== key; }),
+      without: key,
       cards: (Array.isArray(plan.cards) ? plan.cards : []).filter(function (c) { return c.key !== key; })
     });
     return calc.planCalendar(p, config);

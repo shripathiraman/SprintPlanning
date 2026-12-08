@@ -58,7 +58,8 @@
     var cal = calc.planCalendar(plan, config);
     var v = SCP.tabs.calendar.verdictText(cal);
     function round(n) { return calc.round1(n); }
-    var sp = (plan.tickets || []).reduce(function (s, t) { return s + (ui.isNum(t.sp) ? t.sp : 0); }, 0);
+    var counted = SCP.calc.planTickets(plan);
+    var sp = counted.reduce(function (s, t) { return s + (ui.isNum(t.sp) ? t.sp : 0); }, 0);
     return {
       schemaVersion: 1,
       squad: publish.squad(),
@@ -68,7 +69,7 @@
       thresholds: { under: config.thresholds.under, over: config.thresholds.over },
       verdict: { status: cal.verdict.status, title: v.title, detail: v.detail },
       totals: {
-        planned: round(cal.planned), net: round(cal.capacity.totals.net), tickets: (plan.tickets || []).length, sp: sp,
+        planned: round(cal.planned), net: round(cal.capacity.totals.net), tickets: counted.length, sp: sp,
         dev: { load: round(cal.roles.dev.load), net: round(cal.roles.dev.net) },
         ba: { load: round(cal.roles.ba.load), net: round(cal.roles.ba.net) }
       },

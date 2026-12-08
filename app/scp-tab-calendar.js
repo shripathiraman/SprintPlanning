@@ -274,7 +274,7 @@
   function renderSelected(cal) {
     var body;
     var key = view.selected;
-    var t = key ? (plan().tickets || []).filter(function (x) { return x.key === key; })[0] : null;
+    var t = key ? calc.planTickets(plan()).filter(function (x) { return x.key === key; })[0] : null;
     if (!t) {
       body = '<div class="scp-muted">Click a card to see its ticket and its twin.</div>';
     } else {
@@ -443,7 +443,7 @@
     var p = plan();
     if (!p || !Array.isArray(p.cards)) { return null; }
     var mv = p.cards.filter(function (c) { return c.key === key && c.role === role; })[0];
-    var t = (p.tickets || []).filter(function (x) { return x.key === key; })[0];
+    var t = calc.planTickets(p).filter(function (x) { return x.key === key; })[0];
     if (!mv || !t) { return null; }
     var m = calc.ticketMd(t, cfg());
     var pick = role === 'dev' ? m.devPerson : m.baPerson;
@@ -539,8 +539,9 @@
     head.querySelector('[data-act="cal-reload"]').addEventListener('click', function () {
       if (SCP.tabs.tickets && SCP.tabs.tickets.reload) { SCP.tabs.tickets.reload(); }
     });
-    if (view.selected && !(p.tickets || []).some(function (t) { return t.key === view.selected; })) { view.selected = null; }
-    if (view.without && !(p.tickets || []).some(function (t) { return t.key === view.without; })) { view.without = null; }
+    var counted = calc.planTickets(p);
+    if (view.selected && !counted.some(function (t) { return t.key === view.selected; })) { view.selected = null; }
+    if (view.without && !counted.some(function (t) { return t.key === view.without; })) { view.without = null; }
     body.innerHTML = renderBanner(cal) + renderProgress(cal) + renderRows(cal) +
       '<div class="scp-calpanels">' + renderSelected(cal) + renderOverload(cal) + '</div>';
     bind(body);

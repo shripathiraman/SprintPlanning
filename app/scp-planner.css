@@ -518,3 +518,17 @@
 #scp-root .scp-head__lead .scp-inline, #scp-modal .scp-head__lead .scp-inline { flex-wrap: nowrap; white-space: nowrap; }
 #scp-root .scp-head__lead .scp-sprint-select, #scp-modal .scp-head__lead .scp-sprint-select { max-width: 340px; }
 #scp-root .scp-head--plan, #scp-modal .scp-head--plan { min-height: 96px; }
+/* v0.11 R3 · shaping the plan: moves and values set in the plan (FR-38, FR-39) */
+#scp-root .scp-plantag, #scp-modal .scp-plantag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--scp-ok-bg); color: var(--scp-ok); margin-right: 4px; }
+#scp-root .scp-plantag--jira, #scp-modal .scp-plantag--jira { background: var(--scp-warn-bg); color: var(--scp-warn); }
+#scp-root .scp-keycell, #scp-modal .scp-keycell { white-space: nowrap; }
+#scp-root .scp-movebtn, #scp-modal .scp-movebtn { margin-left: 6px; width: 22px; height: 22px; padding: 0; border: 1px solid var(--scp-line); border-radius: 6px; background: var(--scp-card); color: var(--scp-muted); font-size: 13px; line-height: 20px; cursor: pointer; }
+#scp-root .scp-movebtn:hover, #scp-modal .scp-movebtn:hover, #scp-root .scp-movebtn:focus, #scp-modal .scp-movebtn:focus { color: var(--scp-primary); border-color: var(--scp-primary); }
+#scp-root tr[draggable="true"], #scp-modal tr[draggable="true"] { cursor: grab; }
+#scp-root tr[draggable="true"]:focus, #scp-modal tr[draggable="true"]:focus { outline: 2px solid var(--scp-primary); outline-offset: -2px; }
+#scp-root [data-drop].is-droptarget, #scp-modal [data-drop].is-droptarget { outline: 2px dashed var(--scp-primary); outline-offset: 2px; }
+#scp-root.scp select.scp-person--missing, #scp-modal.scp select.scp-person--missing { border-color: var(--scp-bad); color: var(--scp-bad); background: var(--scp-bad-bg); }
+#scp-root .scp-person--sp, #scp-modal .scp-person--sp { min-width: 64px; }
+#scp-root .scp-small, #scp-modal .scp-small { font-size: 12px; }
+#scp-root .scp-movebtn--down::before, #scp-modal .scp-movebtn--down::before { content: "\2193"; }
+#scp-root .scp-movebtn--up::before, #scp-modal .scp-movebtn--up::before { content: "\2191"; }

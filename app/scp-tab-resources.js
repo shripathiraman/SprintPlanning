@@ -1,8 +1,10 @@
 /*
  * scp-tab-resources.js — Sprint Capacity Planner · Tab 2 Resources & Leave (US-12 to US-14)
  *
- * Resource list pre-filled from the sprint's Dev and BA people plus the team
+ * Resource list pre-filled from the sprint's Dev and BA people, after moves
+ * and values set in the plan, plus the team's members mapped in JIRA Mapping
  * (FR-15), with role, location, availability % and note per person (FR-18);
+ * a member's availability starts at their allocation and cannot go above it;
  * a day-by-person leave grid (FR-30); the office holidays that fall in the
  * sprint and one-off holidays for chosen locations (FR-17, FR-31).
  *
@@ -39,7 +41,7 @@
   /** Every person named as Dev or BA on the plan's tickets: id -> { name, dev, ba }. */
   function ticketPeople(p) {
     var out = {};
-    (p.tickets || []).forEach(function (t) {
+    calc.planTickets(p).forEach(function (t) {
       [['dev', t.dev], ['ba', t.ba]].forEach(function (k) {
         (k[1] || []).forEach(function (person) {
           var e = out[person.id] || (out[person.id] = { name: person.name, dev: false, ba: false });
@@ -49,6 +51,21 @@
     });
     return out;
   }
+
+  /** Members of the plan's team mapped in JIRA Mapping (FR-34): id -> { name, alloc }. */
+  function members(p) {
+    var t = SCP.app.team(p.squad || SCP.app.planTeam());
+    var out = {};
+    (t ? t.members : []).forEach(function (m) { out[m.id] = m; });
+    return out;
+  }
+
+  /** Highest availability a person may have: their allocation to the team (FR-18), else 100. */
+  tab.maxAvailability = function (id) {
+    var p = plan();
+    var m = p ? members(p)[id] : null;
+    return m ? m.alloc : 100;
+  };
 
   function sourceLabel(onTickets, inTeam) {
     if (onTickets && inTeam) { return 'Tickets + team'; }
@@ -75,10 +92,28 @@
     }
     var prevRes = (prev && prev.resources) || [];
     var onTickets = ticketPeople(p);
+    var mapped = members(p);
+    var useMapped = Object.keys(mapped).length > 0;
+    function isMember(id) { return useMapped ? !!mapped[id] : p.team.indexOf(id) !== -1; }
+    function startAvail(id) { return mapped[id] ? mapped[id].alloc : 100; }
+
+    // Members mapped in JIRA Mapping join even with no ticket (FR-15, FR-34).
+    Object.keys(mapped).forEach(function (id) {
+      if (find(p.resources, id) || p.removed.indexOf(id) !== -1) { return; }
+      var last = find(prevRes, id);
+      var t = onTickets[id];
+      p.resources.push({
+        id: id, name: mapped[id].name,
+        role: last ? last.role : (t ? (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')) : 'Dev'),
+        location: last ? last.location : null,
+        availability: startAvail(id), note: '', source: sourceLabel(!!t, true), notInTeam: false
+      });
+      changed = true;
+    });
 
     // Team members carry over even when no ticket names them this sprint.
     prevRes.forEach(function (r) {
-      if (r.notInTeam || find(p.resources, r.id) || p.removed.indexOf(r.id) !== -1) { return; }
+      if (useMapped || r.notInTeam || find(p.resources, r.id) || p.removed.indexOf(r.id) !== -1) { return; }
       p.resources.push({ id: r.id, name: r.name, role: r.role, location: r.location, availability: 100, note: '',
         source: sourceLabel(!!onTickets[r.id], true), notInTeam: false });
       changed = true;
@@ -87,7 +122,7 @@
     Object.keys(onTickets).forEach(function (id) {
       var t = onTickets[id];
       var existing = find(p.resources, id);
-      var inTeam = p.team.indexOf(id) !== -1;
+      var inTeam = isMember(id);
       if (existing) {
         var src = sourceLabel(true, inTeam || existing.source === 'Added');
         if (existing.source !== src && existing.source !== 'Added') { existing.source = src; changed = true; }
@@ -100,10 +135,10 @@
         name: t.name,
         role: last ? last.role : (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')),
         location: last ? last.location : null,
-        availability: 100,
+        availability: startAvail(id),
         note: '',
         source: sourceLabel(true, inTeam),
-        notInTeam: p.team.length > 0 && !inTeam
+        notInTeam: (useMapped || p.team.length > 0) && !inTeam
       });
       changed = true;
     });
@@ -151,8 +186,10 @@
         ROLES.map(function (x) { return '<option' + (x === r.role ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
         '<td><select data-act="location" data-id="' + id + '" data-focus="loc-' + id + '" class="' + (r.location ? '' : 'is-invalid') + '" aria-label="Location of ' + ui.esc(r.name) + '">' +
         locOptions + '</select></td>' +
-        '<td><span class="scp-inline"><input class="scp-input scp-input--num" type="number" min="0" max="100" step="5" data-act="availability" data-id="' + id + '" data-focus="avail-' + id + '" value="' +
-        ui.esc(r.availability) + '" aria-label="Availability of ' + ui.esc(r.name) + '"> %</span></td>' +
+        '<td><span class="scp-inline"><input class="scp-input scp-input--num" type="number" min="0" max="' + tab.maxAvailability(r.id) + '" step="5" data-act="availability" data-id="' + id + '" data-focus="avail-' + id + '" value="' +
+        ui.esc(r.availability) + '" aria-label="Availability of ' + ui.esc(r.name) + '"> %' +
+        (tab.maxAvailability(r.id) < 100 ? ' <span class="scp-muted" data-test="alloc-max">max ' + tab.maxAvailability(r.id) + '% (allocation)</span>' : '') +
+        '</span></td>' +
         '<td><input class="scp-input scp-input--note" data-act="note" data-id="' + id + '" data-focus="note-' + id + '" value="' + ui.esc(r.note || '') +
         '" placeholder="e.g. support rota" aria-label="Availability note for ' + ui.esc(r.name) + '"></td>' +
         '<td class="num"><b data-net="' + id + '"' + (noCer ? ' title="Set Team ceremony % in Config"' : '') + '>' + netText(r) + '</b></td>' +
@@ -376,7 +413,8 @@
     if (!r) { return; }
     if (act === 'availability') {
       var v = ui.num(el.value);
-      r.availability = v === null ? 0 : Math.max(0, Math.min(100, v));
+      // A member's availability stays within their allocation to the team (FR-18).
+      r.availability = v === null ? 0 : Math.max(0, Math.min(tab.maxAvailability(r.id), v));
       var cell = S().root.querySelector('[data-net="' + r.id + '"]');
       if (cell) { cell.textContent = netText(r); }
       SCP.app.markDirty();

@@ -32,8 +32,20 @@ def row(app, key):
     return app.page.inner_text("[data-test=tickets] tr[data-key='%s']" % key)
 
 
-def cell(app, key, col):
-    return app.page.inner_text("[data-test=tickets] tr[data-key='%s'] [data-col=%s]" % (key, col)).strip()
+CELL_TEXT = """e => {
+  const c = e.cloneNode(true);
+  c.querySelectorAll('select').forEach(s => {
+    const o = s.querySelector('option[selected]') || s.querySelector('option');
+    s.replaceWith(o ? o.textContent : '');
+  });
+  c.querySelectorAll('.scp-plantag').forEach(t => t.replaceWith(' ' + t.textContent));
+  return c.textContent.replace(/\\s+/g, ' ').trim();
+}"""
+
+
+def cell(app, key, col, table="tickets"):
+    """A cell's text as shown; a picker shows its chosen option (US-31)."""
+    return app.page.eval_on_selector("[data-test=%s] tr[data-key='%s'] [data-col=%s]" % (table, key, col), CELL_TEXT)
 
 
 def with_issue(app, key, **changes):
@@ -482,6 +494,277 @@ def _(app):
     app.page.click("[data-act=reload]")
     app.page.wait_for_selector("[data-test=backlog]")
     check(len(backlog_keys(app)) == 4, backlog_keys(app))
+
+
+# ---------------------------------------------------------------- R3 · shaping the plan (US-30, US-31, US-11 AC-6/7)
+
+ORION = [member("lorenzo", "Lorenzo"), member("marc", "Marc"), member("priya", "Priya"),
+         member("gabriela", "Gabriela"), member("karthik", "Karthik")]
+
+
+def sprint_keys(app):
+    return app.page.eval_on_selector_all("[data-test=tickets] tbody tr[data-key]", "rs => rs.map(r => r.dataset.key)")
+
+
+def move(app, key):
+    app.page.click("tr[data-key='%s'] [data-act=move]" % key)
+    app.settle()
+
+
+def fill(app, key, field, value):
+    app.page.select_option("[data-act=fill][data-key='%s'][data-field=%s]" % (key, field), value)
+    app.settle(250)
+
+
+def drag(app, source, target):
+    """HTML5 drag and drop as the browser fires it. The test Chrome does not start a
+    native drag from mouse moves, so the drag events are dispatched in order."""
+    app.page.evaluate("""([s, t]) => {
+        const src = document.querySelector(s), dt = new DataTransfer();
+        src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        const tg = document.querySelector(t);
+        const over = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt });
+        tg.dispatchEvent(over);
+        if (over.defaultPrevented) { tg.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); }
+        src.isConnected && src.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt })); }""", [source, target])
+    app.settle()
+
+
+def calendar_keys(app):
+    return app.page.evaluate("""() => { const c = SCP.calc.planCalendar(SCP.state.plan, SCP.state.config);
+        const ks = new Set(); c.rows.forEach(r => r.cards.forEach(k => ks.add(k.key))); c.unassigned.forEach(k => ks.add(k.key));
+        return [...ks]; }""")
+
+
+@test("US-30 AC-1 Out of the sprint: NWD-427 shows in the backlog 'moved in plan'; KPI cards and calendar drop it")
+def _(app):
+    start(app)
+    open_plan(app)
+    check("NWD-427" in calendar_keys(app), "on the calendar before")
+    move(app, "NWD-427")
+    check("NWD-427" not in sprint_keys(app), sprint_keys(app))
+    check("NWD-427" in backlog_keys(app), backlog_keys(app))
+    check("moved in plan" in app.page.inner_text("[data-test=backlog] tr[data-key='NWD-427']"), "tag")
+    check("Sprint 26 in Jira" in app.page.inner_text("[data-test=backlog] tr[data-key='NWD-427']"), "Jira sprint shown")
+    check(app.text("[data-test=ticket-facts]") == "9 · 29 · 45.0", app.text("[data-test=ticket-facts]"))
+    check("NWD-427" not in calendar_keys(app), calendar_keys(app))
+    check(app.page.is_visible("[data-test=unsaved]"), "unsaved")
+
+
+@test("US-30 AC-2 Into the sprint by drag: NWD-455 shows in the sprint 'moved in plan' and its MD counts")
+def _(app):
+    start(app)
+    open_plan(app)
+    drag(app, "[data-test=backlog] tr[data-key='NWD-455']", "[data-drop=sprint] tbody")
+    check("NWD-455" in sprint_keys(app) and "NWD-455" not in backlog_keys(app), (sprint_keys(app), backlog_keys(app)))
+    check("moved in plan" in row(app, "NWD-455"), row(app, "NWD-455"))
+    check(app.text("[data-test=ticket-facts]") == "11 · 32 · 49.0", app.text("[data-test=ticket-facts]"))
+    check("NWD-455" in calendar_keys(app), "on the calendar")
+    # Dropping on the table it came from does nothing.
+    drag(app, "[data-test=tickets] tr[data-key='NWD-412']", "[data-drop=sprint] tbody")
+    check("NWD-412" in sprint_keys(app) and app.state("Object.keys(S.plan.moves)") == ["NWD-455"], app.state("Object.keys(S.plan.moves)"))
+
+
+@test("US-30 While dragging, the table it can be dropped on is outlined")
+def _(app):
+    start(app)
+    open_plan(app)
+    out = app.page.evaluate("""() => {
+        const row = document.querySelector("[data-test=tickets] tr[data-key='NWD-412']");
+        const dt = new DataTransfer();
+        row.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+        const r = [document.querySelector('[data-drop=backlog]').classList.contains('is-droptarget'),
+                   document.querySelector('[data-drop=sprint]').classList.contains('is-droptarget')];
+        row.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+        return r.concat([!!document.querySelector('.is-droptarget')]); }""")
+    check(out == [True, False, False], out)
+
+
+@test("US-30 AC-3/4 Two moves are kept by Save plan and a page reload; Jira is not written")
+def _(app):
+    start(app)
+    open_plan(app)
+    move(app, "NWD-427")
+    move(app, "NWD-470")
+    app.page.click("[data-act=save-plan]")
+    app.page.wait_for_selector(".scp-notice >> text=Plan saved")
+    app.reload()
+    app.tab(TICKETS)
+    check("NWD-470" in sprint_keys(app) and "NWD-427" in backlog_keys(app), (sprint_keys(app), backlog_keys(app)))
+    check(app.text("[data-test=ticket-facts]") == "10 · 32 · 50.0", app.text("[data-test=ticket-facts]"))
+    calls = app.page.evaluate("() => window.SCP_MOCK.calls")
+    check(not [c for c in calls if "/rest/api/2/issue/" in c], [c for c in calls if "/issue/" in c])
+    check(app.state("Object.keys(SCP.jira).filter(k => /update|put|edit|move|write/i.test(k))") == [], "no Jira write calls in the code")
+
+
+@test("US-30 AC-5 Keyboard: M on a focused row moves it to the other table and back")
+def _(app):
+    start(app)
+    open_plan(app)
+    app.page.focus("[data-test=tickets] tr[data-key='NWD-430']")
+    app.page.keyboard.press("m")
+    app.settle()
+    check("NWD-430" in backlog_keys(app), backlog_keys(app))
+    check(app.page.evaluate("() => document.activeElement.dataset.key") == "NWD-430", "focus stays on the row")
+    app.page.keyboard.press("m")
+    app.settle()
+    check("NWD-430" in sprint_keys(app), "moved back")
+    check(app.state("Object.keys(S.plan.moves).length") == 0, "moving back undoes the move")
+    check("moved in plan" not in row(app, "NWD-430"), "no tag once back")
+
+
+@test("US-30 A read-only or closed plan has no move buttons and no draggable rows")
+def _(app):
+    start(app)
+    open_plan(app)
+    app.page.evaluate("() => { SCP.state.plan.status = 'closed'; SCP.app.render(); }")
+    check(app.page.locator("[data-act=move]").count() == 0, "no move buttons")
+    check(app.page.locator("tr[draggable=true]").count() == 0, "no drag")
+    check(app.page.locator("[data-act=fill]").count() == 0, "no fill pickers")
+
+
+@test("US-31 AC-1/3 SP 5 picked on NWD-444: 8 MD, 'set in plan', 'no Story Points' clears; bands offered")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    opts = options(app, "[data-act=fill][data-key='NWD-444'][data-field=sp]")
+    check(opts == ["⚠ —", "1", "2", "3", "5", "8", "13", "21", "34", "55", "89", "144"], opts)
+    fill(app, "NWD-444", "sp", "5")
+    check(cell(app, "NWD-444", "total") == "8.0", cell(app, "NWD-444", "total"))
+    check(cell(app, "NWD-444", "sp") == "5 set in plan", cell(app, "NWD-444", "sp"))
+    check("NWD-444 no Story Points" not in app.text("[data-test=flags]"), app.text("[data-test=flags]"))
+    check("NWD-444" in app.text("[data-test=flags]"), "still flagged for Dev and BA")
+
+
+@test("US-31 AC-2 An empty Backup Assignee offers only Orion's members; the pick counts at once")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    opts = options(app, "[data-act=fill][data-key='NWD-441'][data-field=ba]")
+    check(opts == ["⚠ Missing → Unassigned", "Lorenzo", "Marc", "Priya", "Gabriela", "Karthik"], opts)
+    fill(app, "NWD-441", "ba", "gabriela")
+    check(cell(app, "NWD-441", "ba") == "Gabriela set in plan", cell(app, "NWD-441", "ba"))
+    check(app.state("SCP.calc.planTickets(S.plan).filter(t => t.key === 'NWD-441')[0].ba[0].id") == "gabriela", "planned on Gabriela")
+    check(app.state("S.plan.tickets.filter(t => t.key === 'NWD-441')[0].ba.length") == 0, "the Jira ticket is unchanged")
+    check("chloe" not in str(app.state("[...document.querySelectorAll('[data-act=fill] option')].map(o => o.value)")), "no Vega people")
+
+
+@test("US-31 AC-4 Values set in the plan are kept by Save plan and a page reload; Clear removes one")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    fill(app, "NWD-444", "sp", "5")
+    fill(app, "NWD-444", "dev", "priya")
+    app.page.click("[data-act=save-plan]")
+    app.page.wait_for_selector(".scp-notice >> text=Plan saved")
+    app.reload()
+    app.tab(TICKETS)
+    check(cell(app, "NWD-444", "sp") == "5 set in plan" and cell(app, "NWD-444", "dev") == "Priya set in plan",
+          (cell(app, "NWD-444", "sp"), cell(app, "NWD-444", "dev")))
+    fill(app, "NWD-444", "dev", "")
+    check(app.state("S.plan.values['NWD-444'].dev === undefined && S.plan.values['NWD-444'].sp === 5"), "dev cleared, SP kept")
+
+
+@test("US-31 AC-5 A value Jira holds is not editable here; with no members mapped, the cell says where to add them")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    check(app.page.locator("[data-act=fill][data-key='NWD-412']").count() == 0, "NWD-412 is filled in Jira")
+    check(app.state("SCP.tabs.tickets.setValue('NWD-412', 'sp', 8)") is False, "refused for a Jira value")
+    check(app.page.locator("[data-act=pick][data-key='NWD-418']").count() == 1, "multi-person dropdown still there")
+
+
+@test("US-31 With no team members mapped, Dev and BA cannot be filled; SP still can")
+def _(app):
+    start(app)
+    open_plan(app)
+    check(app.page.locator("[data-act=fill][data-field=ba]").count() == 0, "no person pickers")
+    check("Add members in JIRA Mapping" in cell(app, "NWD-441", "ba"), cell(app, "NWD-441", "ba"))
+    check(app.page.locator("[data-act=fill][data-key='NWD-444'][data-field=sp]").count() == 1, "SP picker")
+
+
+@test("US-31 A ticket moved to the backlog cannot be filled; moved into the sprint, it can")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    move(app, "NWD-444")
+    check(app.page.locator("[data-act=fill][data-key='NWD-444']").count() == 0, "no picker in the backlog")
+    check(app.state("SCP.tabs.tickets.setValue('NWD-444', 'sp', 5)") is False, "refused")
+
+
+@test("US-11 AC-6 A value set in the plan stays on Reload while Jira still has none")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    fill(app, "NWD-444", "sp", "5")
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=changes]")
+    check(cell(app, "NWD-444", "sp") == "5 set in plan", cell(app, "NWD-444", "sp"))
+    check("replaced by Jira" not in app.text("[data-test=tickets]"), "nothing replaced")
+
+
+@test("US-11 AC-7 Jira wins: SP 3 in Jira replaces the plan's 5, marked and listed")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    fill(app, "NWD-444", "sp", "5")
+    with_issue(app, "NWD-444", sp=3)
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=changes]")
+    check(cell(app, "NWD-444", "sp") == "3 replaced by Jira", cell(app, "NWD-444", "sp"))
+    check("NWD-444 SP 5 set in plan → replaced by Jira (3)" in app.text("[data-test=changes]"), app.text("[data-test=changes]"))
+    check(app.state("S.plan.values['NWD-444'] === undefined"), "plan value dropped")
+    check(cell(app, "NWD-444", "total") == "5.0", cell(app, "NWD-444", "total"))
+
+
+@test("US-11 AC-7 Jira wins for a person set in the plan")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    fill(app, "NWD-441", "ba", "priya")
+    with_issue(app, "NWD-441", ba=["karthik"])
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=changes]")
+    check(cell(app, "NWD-441", "ba") == "Karthik replaced by Jira", cell(app, "NWD-441", "ba"))
+    check("NWD-441 Backup Assignee Priya set in plan → replaced by Jira (Karthik)" in app.text("[data-test=changes]"), app.text("[data-test=changes]"))
+
+
+@test("US-11 AC-7 Jira wins for a move: NWD-470 moved in, then Jira takes it out of Sprint 27")
+def _(app):
+    start(app)
+    open_plan(app)
+    move(app, "NWD-470")
+    issues = app.fixture("issues")
+    t = [i for i in issues["2700"] if i["key"] == "NWD-470"][0]
+    issues["2700"] = []
+    app.set_fixture("issues", issues)
+    b = app.fixture("backlog")
+    b["41"].append(t)
+    app.set_fixture("backlog", b)
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=changes]")
+    check("NWD-470" in backlog_keys(app), backlog_keys(app))
+    check("replaced by Jira" in app.page.inner_text("[data-test=backlog] tr[data-key='NWD-470']"), "marked")
+    check("NWD-470 moved into Sprint 26 in plan → replaced by Jira (now in no sprint)" in app.text("[data-test=changes]"), app.text("[data-test=changes]"))
+    check(app.state("Object.keys(S.plan.moves).length") == 0, "move dropped")
+
+
+@test("US-11 AC-6 A move stays on Reload while Jira has not moved the ticket; Jira doing the same move drops it quietly")
+def _(app):
+    start(app)
+    open_plan(app)
+    move(app, "NWD-427")
+    move(app, "NWD-455")
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=changes]")
+    check("NWD-427" in backlog_keys(app) and "NWD-455" in sprint_keys(app), "both kept")
+    issues = app.fixture("issues")
+    issues["2600"] = [i for i in issues["2600"] if i["key"] != "NWD-427"]
+    app.set_fixture("issues", issues)
+    app.page.click("[data-act=reload]")
+    app.settle(400)
+    check(app.state("Object.keys(S.plan.moves)") == ["NWD-455"], app.state("Object.keys(S.plan.moves)"))
+    check("replaced by Jira" not in app.text("[data-test=changes]"), app.text("[data-test=changes]"))
 
 
 if __name__ == "__main__":

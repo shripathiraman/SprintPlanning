@@ -326,5 +326,67 @@ def _(app):
     check(app.state("S.plan.leave.karthik === undefined"), "leave deleted with the person")
 
 
+# ---------------------------------------------------------------- R3 · team members and allocation (US-12, FR-15, FR-18)
+
+def members_config(members):
+    """v0.11 config: Squad Orion on board 41 with these members (id, name, allocation %)."""
+    cfg = saved_config()
+    for k in ("boardId", "boardName", "team"):
+        cfg["jira"].pop(k, None)
+    cfg["schemaVersion"] = 2
+    cfg["teams"] = [{"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board"}],
+                     "members": [{"id": i, "name": n, "alloc": a} for i, n, a in members]}]
+    return cfg
+
+
+TEAM = [("lorenzo", "Lorenzo", 100), ("marc", "Marc", 75), ("priya", "Priya", 100),
+        ("gabriela", "Gabriela", 100), ("karthik", "Karthik", 100), ("marco", "Marco Rossi", 50)]
+
+
+def avail(app, pid):
+    return app.page.input_value("[data-act=availability][data-id='%s']" % pid)
+
+
+@test("US-12 A team member with no ticket is listed (source Team); allocation pre-fills Availability")
+def _(app):
+    start(app, with_last_plan=False, config=members_config(TEAM))
+    r = {x["id"]: x for x in rows(app)}
+    check(sorted(r) == ["gabriela", "karthik", "lorenzo", "marc", "marco", "priya"], sorted(r))
+    check(app.page.inner_text("tr[data-id='marco'] td:nth-child(2)").strip() == "Team", "source Team")
+    check(app.page.inner_text("tr[data-id='marc'] td:nth-child(2)").strip() == "Tickets + team", "source Tickets + team")
+    check((avail(app, "marco"), avail(app, "marc"), avail(app, "lorenzo")) == ("50", "75", "100"), (avail(app, "marco"), avail(app, "marc")))
+    check("max 75% (allocation)" in app.page.inner_text("tr[data-id='marc']"), "cap shown")
+    check(app.page.locator("tr[data-id='lorenzo'] [data-test=alloc-max]").count() == 0, "no cap note at 100%")
+    check(not any(x["tag"] for x in r.values()), "nobody tagged")
+
+
+@test("US-12 Availability can be lowered but not raised above the allocation")
+def _(app):
+    start(app, with_last_plan=False, config=members_config(TEAM))
+    set_value(app, "[data-act=availability][data-id='marco']", "80")
+    check(app.state("S.plan.resources.filter(r => r.id === 'marco')[0].availability") == 50, "kept at 50")
+    set_value(app, "[data-act=availability][data-id='marco']", "25")
+    check(app.state("S.plan.resources.filter(r => r.id === 'marco')[0].availability") == 25, "lowered to 25")
+    check(app.page.get_attribute("[data-act=availability][data-id='marco']", "max") == "50", "input max")
+
+
+@test("US-12 AC-2 With members mapped, a ticket person who is not a member is tagged 'not in team'")
+def _(app):
+    start(app, with_last_plan=False, config=members_config([m for m in TEAM if m[0] != "karthik"]))
+    r = {x["id"]: x for x in rows(app)}
+    check(r["karthik"]["tag"] and not r["marc"]["tag"], r)
+
+
+@test("US-12 A person set in the plan (US-31) joins Resources as on a ticket")
+def _(app):
+    start(app, with_last_plan=False, config=members_config([m for m in TEAM if m[0] != "marco"] + [("marco", "Marco Rossi", 50)]))
+    app.tab(TICKETS)
+    app.page.select_option("[data-act=fill][data-key='NWD-441'][data-field=ba]", "marco")
+    app.settle(250)
+    app.tab(RESOURCES)
+    check(app.page.inner_text("tr[data-id='marco'] td:nth-child(2)").strip() == "Tickets + team", "marco now on a ticket")
+    check(app.state("S.plan.resources.filter(r => r.id === 'marco')[0].role") == "Dev", "role kept as first set")
+
+
 if __name__ == "__main__":
     sys.exit(1 if run(sys.argv[1] if len(sys.argv) > 1 else None) else 0)
