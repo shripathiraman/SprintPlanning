@@ -5,4 +5,4 @@
 dummy/
 
 # Ship specific folder, never committed
-ship/
+ship/__pycache__/
