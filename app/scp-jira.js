@@ -323,11 +323,17 @@
    * (Integration Points). Resolves the raw Jira issues.
    */
   /** JQL of the sprint's tickets, as sent and as shown under the sprint table (FR-40). */
-  jira.sprintJql = function (config, team) {
+  /** Issue types and team, shared by the sprint and backlog JQL. */
+  function baseJql(config, team) {
     var f = config.fields;
     var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
     if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + jira.teamJqlValue(config, team); }
     return jql;
+  }
+
+  /** Sprint tickets that are not done (statusCategory != Done). */
+  jira.sprintJql = function (config, team) {
+    return baseJql(config, team) + ' AND statusCategory != Done';
   };
 
   /**
@@ -378,7 +384,7 @@
    */
   /** JQL of one board's backlog, as sent and as shown under the backlog table (FR-40). */
   jira.boardJql = function (config, team) {
-    var jql = jira.sprintJql(config, team);
+    var jql = baseJql(config, team);
     if (config.jira.release) { jql += ' AND fixVersion = ' + String(Number(config.jira.release.id) || q(config.jira.release.id)); }
     return jql + ' AND statusCategory != Done';
   };

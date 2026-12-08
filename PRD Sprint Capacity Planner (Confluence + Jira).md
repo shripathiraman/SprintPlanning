@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.19
+Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.20
 
 ## Overview
 
@@ -150,7 +150,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png)
 
 - FR-9: The SM first picks a **team** (teams with at least one mapped board, FR-35). The sprint selector then lists the **future** sprints of that team's boards, each sprint once even when two of its boards share it; active and closed sprints are never shown. Each of the team's boards is read on its own: a board that has no sprints (a Kanban board, for which Jira answers HTTP 400) is left out and named in a notice with Jira's reason, and the sprints of the team's other boards are still listed. **New Sprint Planning** opens a plan for the chosen team and sprint. The page holds one open plan at a time; starting another asks the SM to close the current one first.
 - FR-10: The tab header shows sprint name, goal, start date, end date and number of working days.
-- FR-11: The **sprint table** shows the sprint's tickets of the chosen issue types and team: Ticket (link to Jira), Summary, Issue type, Release, Contributor (Dev), Backup Assignee (BA), Story Points, Total MD, Dev MD, BA MD, with a totals row. The KPI cards above it sum the sprint table only.
+- FR-11: The **sprint table** shows the sprint's tickets of the chosen issue types and team that are not done (status category not Done, v0.20): Ticket (link to Jira), Summary, Issue type, Release, Contributor (Dev), Backup Assignee (BA), Story Points, Total MD, Dev MD, BA MD, with a totals row. The KPI cards above it sum the sprint table only.
 - FR-36: A **backlog table** below the sprint table has the same columns plus Sprint. It lists the tickets on the team's mapped boards of the chosen issue types, the chosen team and the release chosen in JIRA Mapping (FR-33) that are not done and not in the planned sprint. A ticket already in another sprint is listed with that sprint's name, so the SM sees it is planned elsewhere. Tickets with no release are not listed.
 - FR-37: In the sprint table, a ticket whose release is not the chosen release, or that has no release, stays in the table and counts toward load, and is highlighted with the reason ("Release 2027.03, not 2027.02" or "No release"). A ticket whose planned Contributor or Backup Assignee (after FR-32 and FR-39) is not a member of the chosen team (FR-34) is highlighted "not in team"; replacing that person with a member in the plan clears the highlight. The highlights are counted next to the flags (FR-13).
 - FR-38: The SM drags a ticket from the sprint table to the backlog table, or from the backlog to the sprint. The move lives in the plan only (nothing is written to Jira): the ticket shows "moved in plan", the KPI cards, Resources and the calendar follow it, and the plan Save keeps it.
@@ -285,6 +285,7 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | Office holiday falls on a weekend | Rejected with a message; it does not reduce capacity |
 | Sprint dates change in Jira after planning started | Reload shows the change; working days and capacity recalculate; cards beyond the new end move to Unassigned |
 | Ticket removed from the sprint in Jira | Reload lists it as removed; its cards are deleted from the plan |
+| Ticket of the sprint moved to a Done status in Jira after the plan was opened | Left out by the sprint JQL (FR-11), so Reload lists it as removed, as for a ticket taken out of the sprint; its cards are deleted and its MD no longer counts against capacity |
 | Selected sprint becomes active | Plan turns read-only (FR-26) |
 | Jira unreachable or token expired | Last loaded data stays visible with a banner and the time of last load; Reload is disabled |
 | A board mapped to the team has no sprints (Kanban board: Jira answers HTTP 400, through Confluence not always as JSON) | That board is left out and named in a notice with Jira's own reason, never "Jira did not answer"; the sprints of the team's other boards are listed and New Sprint Planning can be used; the SM removes the board from the team in 1 · JIRA Mapping (FR-9) |
@@ -392,7 +393,7 @@ The viewer files must never sit on the planning page: people outside SM and PO c
 | Backlog of a team's boards | `GET /rest/agile/1.0/board/{boardId}/issue?jql=issuetype in (...) AND {team} = ... AND fixVersion = {release} AND statusCategory != Done&fields=summary,issuetype,fixVersions,sprint,{dev},{ba},{sp},{team}`, for each mapped board, same ticket kept once |
 | Fields for mapping, standard vs custom | `GET /rest/api/2/field` (`custom` flag and `schema`), loaded once the connection test passes |
 | Sprint after Reload | `GET /rest/agile/1.0/sprint/{sprintId}` |
-| Sprint tickets of chosen types and team | `GET /rest/agile/1.0/sprint/{sprintId}/issue?jql=issuetype in (...) AND {team} = ...&fields=summary,issuetype,fixVersions,{dev},{ba},{sp},{team}` |
+| Sprint tickets of chosen types and team | `GET /rest/agile/1.0/sprint/{sprintId}/issue?jql=issuetype in (...) AND {team} = ... AND statusCategory != Done&fields=summary,issuetype,fixVersions,{dev},{ba},{sp},{team}` |
 
 Team: a custom field, mapped in JIRA Mapping by its ID. Its values are read from the project's backlog tickets; the team picked in Sprint Tickets filters the tickets, and its name is used in the published sprint page title.
 
@@ -506,7 +507,8 @@ Added in v0.14 (FR-7 row as revised in v0.15):
 | FR-9 (v0.19) | Squad Vega mapped to the Payments board and a Kanban board that answers HTTP 400 as text: Vega 13 is listed, the notice names the Kanban board with "does not support sprints" and not "did not answer", New Sprint Planning is enabled once Vega 13 is picked | Automated |
 | Save label (v0.19) | On Config, JIRA Mapping and Tabs 2-5 the save button reads "Save"; no "Save plan" or "Save config" text is on screen | Automated |
 | FR-34 (v0.16) | After Fetch from Jira each mapped team carries Jira's ID and the config Save stores it; sprint and backlog JQL read `cf[<team field>] = <ID>`; a team Jira gave no ID is filtered by its name in quotes | Automated |
-| FR-40 | After Reload, the sprint JQL names the sprint and starts with `sprint = <ID>`; the backlog shows one JQL line per mapped board with that board's ticket count; the JQL holds the chosen issue types, the team, the release ID and statusCategory != Done; before the backlog is fetched no backlog JQL shows | Automated |
+| FR-11 (v0.20) | A Done ticket of the sprint is not in the sprint table and the other tickets are; the sprint JQL ends with `statusCategory != Done` and the backlog JQL holds it once | Automated |
+| FR-40 | After Reload, the sprint JQL names the sprint and starts with `sprint = <ID>` and holds statusCategory != Done; the backlog shows one JQL line per mapped board with that board's ticket count; the JQL holds the chosen issue types, the team, the release ID and statusCategory != Done; before the backlog is fetched no backlog JQL shows | Automated |
 
 ### Stop and Escalate
 
@@ -556,7 +558,7 @@ The platform is settled, so Gate 1 is now about data: the Team field mapped and 
 
 ## Open Questions
 
-No questions open at v0.19. New ones from the pilot SM or the Confluence admin go here.
+No questions open at v0.20. New ones from the pilot SM or the Confluence admin go here.
 
 ### Resolved on 8 Dec 2026
 
@@ -564,6 +566,7 @@ No questions open at v0.19. New ones from the pilot SM or the Confluence admin g
 | --- | --- |
 | One JSON file instead of scp-config.json and scp-plan.json? | No: kept as two, so the SM's plan saves and the PO's config saves never conflict. The lost-value problem came from config changes not being saved: Save plan now saves unsaved config changes first, Publish no longer writes unsaved config, and unsaved config changes are shown (v0.17) |
 | Can a value Jira already holds be changed in the plan? | Yes: Contributor, Backup Assignee and Story Points are editable on every sprint row, marked "changed in plan" with Jira's value struck through (FR-39) |
+| Should Done tickets show in the sprint table? | No: the sprint JQL adds statusCategory != Done, as the backlog JQL already did; a ticket done after the plan was opened shows as removed on Reload (FR-11, v0.20) |
 | What the save buttons are called | "Save" everywhere in the planner, on Config and JIRA Mapping as on Tabs 2-5 (v0.19) |
 | A team's board has no sprints, so its sprints could not load and New Sprint Planning stayed disabled | The board is left out with a notice naming it and Jira's reason; the team's other boards' sprints load (FR-9, v0.19) |
 | Who can be picked | The team's members plus the people Jira names on the ticket (FR-39) |
@@ -649,6 +652,7 @@ No questions open at v0.19. New ones from the pilot SM or the Confluence admin g
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.20 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-11 the sprint table leaves out Done tickets: the sprint JQL adds `statusCategory != Done` (Integration Points); Edge Case for a ticket done after the plan was opened (listed as removed on Reload); verification rows for FR-11 and FR-40 |
 | 0.19 | 2026-12-08 | Shripathi Raman Radhakrishnan | Every save button reads "Save" (FR-8, FR-25; called the config Save and the plan Save in the text); FR-9 each board's sprints read on its own, a board with no sprints (Kanban, HTTP 400) left out and named with Jira's reason while the team's other boards still give sprints; Edge Cases for that board and for any HTTP 400 showing Jira's reason; verification rows for both |
 | 0.18 | 2026-12-08 | Shripathi Raman Radhakrishnan | User Experience: layout follows the planner's own width (laptop inside Confluence, tablet, phone), with the widths it is checked at; verification row (approved 2026-12-08) |
 | 0.17 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-8 unsaved Config / JIRA Mapping changes shown beside Save config and Save plan; FR-25 Save plan saves unsaved config changes first and saves nothing if they fail, leaving the page asks for unsaved config too; FR-29 Publish writes only the parent page ID on top of the saved config; three edge cases, a verification row, resolved decision to keep two JSON files (approved 2026-12-08) |

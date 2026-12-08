@@ -118,7 +118,7 @@ def _(app):
     row = app.text("[data-test=sprint-jql-row]")
     n = app.state("S.plan.tickets.length")
     check("Sprint 26 (sprint 2600)" in row, row)
-    check('sprint = 2600 AND issuetype in ("Story","Bug") AND cf[11200] = 10100' in row, row)
+    check('sprint = 2600 AND issuetype in ("Story","Bug") AND cf[11200] = 10100 AND statusCategory != Done' in row, row)
     check(("%d ticket" % n) in row and "returned" in row, row)
 
 
