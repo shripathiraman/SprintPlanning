@@ -492,11 +492,14 @@
 #scp-root .scp-member:last-child, #scp-modal .scp-member:last-child { border-bottom: 0; }
 #scp-root .scp-member .scp-tag, #scp-modal .scp-member .scp-tag { justify-self: start; font-weight: 600; }
 #scp-root .scp-boardrow, #scp-modal .scp-boardrow { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid #edf0f4; }
-#scp-root .scp-boardrow__team, #scp-modal .scp-boardrow__team { padding-top: 10px; }
-#scp-root .scp-boardrow__boards, #scp-modal .scp-boardrow__boards { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#scp-root .scp-boardchip, #scp-modal .scp-boardchip { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 4px 0 12px; border: 1px solid var(--scp-primary);
-  background: #eef3ff; border-radius: 20px; font-weight: 500; }
-#scp-root .scp-boardchip__x, #scp-modal .scp-boardchip__x { width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #1d3f91; font: inherit; cursor: pointer; }
+#scp-root .scp-boardrow__team, #scp-modal .scp-boardrow__team { padding-top: 6px; }
+#scp-root .scp-boardrow__boards, #scp-modal .scp-boardrow__boards { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* "+ Add board" sizes to its content beside the chips instead of taking a full line. */
+#scp-root.scp .scp-boardrow__boards select, #scp-modal.scp .scp-boardrow__boards select { width: auto; min-width: 150px; max-width: 100%; padding: 5px 8px; font-size: 13px; }
+/* Board chips: compact (v0.18), so several boards share a line; the ✕ keeps a 24px touch target. */
+#scp-root .scp-boardchip, #scp-modal .scp-boardchip { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; padding: 0 2px 0 10px; border: 1px solid var(--scp-primary);
+  background: #eef3ff; border-radius: 14px; font-size: 12.5px; font-weight: 500; line-height: 1.2; white-space: nowrap; }
+#scp-root .scp-boardchip__x, #scp-modal .scp-boardchip__x { width: 24px; height: 24px; border: 0; border-radius: 12px; background: transparent; color: #1d3f91; font: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
 #scp-root .scp-boardchip__x:hover, #scp-modal .scp-boardchip__x:hover { background: #dbe6fd; }
 @container scp (max-width: 700px) {
   #scp-root .scp-toggles, #scp-modal .scp-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
