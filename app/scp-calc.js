@@ -212,23 +212,24 @@
   calc.DEFAULT_THRESHOLDS = { under: 80, over: 100 };
 
   /** Limits of the thresholds (PRD v0.14). */
-  calc.THRESHOLD_LIMITS = { underMin: 75, overMax: 110 };
+  calc.THRESHOLD_LIMITS = { underMin: 75, underMax: 90, overMax: 110 };
 
   calc.validateThresholds = function (t) {
     var L = calc.THRESHOLD_LIMITS;
     if (!isNum(t.under) || !isNum(t.over)) { return { ok: false, message: 'Both thresholds are required' }; }
-    if (t.under < L.underMin) { return { ok: false, message: 'Under-loaded must be at least ' + L.underMin + '%' }; }
+    if (t.under < L.underMin || t.under > L.underMax) { return { ok: false, message: 'Under-loaded must be from ' + L.underMin + '% to ' + L.underMax + '%' }; }
     if (t.over > L.overMax) { return { ok: false, message: 'Overloaded must be at most ' + L.overMax + '%' }; }
     if (t.under >= t.over) { return { ok: false, message: 'Under-loaded must be below overloaded' }; }
     return { ok: true, message: '' };
   };
 
-  /** Team ceremony % choices: whole numbers 10 to 20 (FR-7, PRD v0.14). */
-  calc.CEREMONY_CHOICES = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+  /** Team ceremony %: a whole number from 10 to 20 (FR-7, PRD v0.14). */
+  calc.CEREMONY_LIMITS = { min: 10, max: 20 };
 
-  /** The ceremony % when it is one of the choices, else null (not set). */
+  /** The ceremony % when it is a whole number within the limits, else null (not set). */
   calc.ceremonyOk = function (v) {
-    return isNum(v) && calc.CEREMONY_CHOICES.indexOf(v) !== -1 ? v : null;
+    var L = calc.CEREMONY_LIMITS;
+    return isNum(v) && Math.round(v) === v && v >= L.min && v <= L.max ? v : null;
   };
 
   /** 'under' below the under-loaded %, 'over' above the overloaded %, else 'ok'. */

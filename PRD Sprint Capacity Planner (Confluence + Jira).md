@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.14
+Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.15
 
 ## Overview
 
@@ -124,7 +124,7 @@ Config holds three cards only: Story Points to Man-days, Team rules and Location
 
 - FR-5: The SM maintains SP to MD bands: SP value, MD lower bound (exclusive), MD upper bound (inclusive). The tool always uses the upper bound: 5 SP banded above 5 up to 8 MD counts as 8 MD. Bands must ascend, not overlap, and cover every SP value the team uses; the SM configures them up to 144 SP (Fibonacci scale 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144).
 - FR-6: The SM sets BA % and Dev %, default 40 / 60. Save is blocked unless they sum to 100.
-- FR-7: The SM sets the working week (default Mon-Fri), the team ceremony % (share of every working day spent in stand-up, refinement, review and retro; required, no default) and load thresholds (default: under-loaded below 80%, overloaded above 100%). Ceremony % is picked from a dropdown of whole numbers from 10 to 20; no other value can be entered. The under-loaded threshold cannot be below 75%, the overloaded threshold cannot be above 110%, and under-loaded stays below overloaded; a value outside these limits blocks Save config with the limit named. A config saved earlier with a ceremony % outside 10-20 opens with the field empty, so Capacity and the Planning Calendar stay blocked until a value is picked.
+- FR-7: The SM sets the working week (default Mon-Fri), the team ceremony % (share of every working day spent in stand-up, refinement, review and retro; required, no default) and load thresholds (default: under-loaded below 80%, overloaded above 100%). Ceremony % is a number field with up and down arrows (spin control), stepping by 1 between 10 and 20; a typed value that is not a whole number from 10 to 20 is not counted, is shown with the rule, and blocks Save config. The under-loaded threshold is from 75% to 90%, the overloaded threshold cannot be above 110%, and under-loaded stays below overloaded; a value outside these limits blocks Save config with the limit named. A config saved earlier with a ceremony % outside 10-20 opens with the field empty, so Capacity and the Planning Calendar stay blocked until a value is picked.
 - FR-27: The SM maintains locations (e.g. Luxembourg, Chennai), each with its own office holiday calendar for the year.
 - FR-8: Config and JIRA Mapping are saved together by **Save config** as one JSON attachment on the planning page, with last-changed by and date shown.
 
@@ -288,7 +288,7 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | Two SMs edit the same plan at once | Last save wins only after a warning that the plan changed since it was opened |
 | A page titled "\<Sprint> - \<Squad>" already exists in the space but was not created by this plan | Publish stops and names the existing page; nothing is overwritten. The SM renames that page or confirms a suffix such as "(plan)" |
 | Ceremony % not set in Config | Tab 4 and Tab 5 stay blocked with a message pointing to Config |
-| Config saved before v0.14 with a ceremony % outside 10-20, or thresholds outside 75 / 110 | Ceremony opens empty (Tabs 4 and 5 blocked until a value is picked); a threshold outside the limits blocks Save config with the limit named |
+| Config saved before v0.14 with a ceremony % outside 10-20, or thresholds outside their limits (under-loaded 75-90, overloaded at most 110) | Ceremony opens empty (Tabs 4 and 5 blocked until a value is picked); a threshold outside the limits blocks Save config with the limit named |
 | Backlog empty although Jira has matching tickets | The JQL shown per board (FR-40) is pasted into Jira's issue search to find the cause: Team value, release or the board's own filter |
 | Project key typed wrong, or the user lacks Browse Projects on it | Fetch from Jira says the key was not found or not browsable (Jira gives the same answer for both); issue types, releases, teams and boards stay empty |
 | Project key edited after a fetch | Issue types, releases, teams and boards are marked stale; Save config is blocked until Fetch from Jira runs again |
@@ -486,11 +486,11 @@ Added in v0.11 (replacing the earlier rows for FR-2, FR-3, FR-9, FR-11 and FR-12
 | FR-15 / FR-18 (v0.11) | A team member with no ticket appears in Resources; a member at 50% allocation starts at 50% availability and cannot be raised above it | Automated |
 | FR-29 (v0.11) | Publishing plans of two teams creates two parent pages, each titled with its team | QA |
 
-Added in v0.14:
+Added in v0.14 (FR-7 row as revised in v0.15):
 
 | Requirement | How it is verified | Who verifies |
 | --- | --- | --- |
-| FR-7 (v0.14) | Ceremony % offers exactly 10 to 20 in steps of 1 and saves the picked number; a saved 25 opens empty; under-loaded 70 or overloaded 120 blocks Save config naming the limit; 75 and 110 save | Automated |
+| FR-7 (v0.15) | Ceremony % is a spin field from 10 to 20 in steps of 1, its arrows stop at 10 and 20; a typed 25, 9 or 12.5 is not counted and blocks Save config with the rule; a saved 25 opens empty; under-loaded 70 or 95, or overloaded 120, blocks Save config naming the limit; under-loaded 75 and 90 and overloaded 110 save | Automated |
 | FR-40 | After Reload, the sprint JQL names the sprint and starts with `sprint = <ID>`; the backlog shows one JQL line per mapped board with that board's ticket count; the JQL holds the chosen issue types, the team, the release ID and statusCategory != Done; before the backlog is fetched no backlog JQL shows | Automated |
 
 ### Stop and Escalate
@@ -541,7 +541,7 @@ The platform is settled, so Gate 1 is now about data: the Team field mapped and 
 
 ## Open Questions
 
-No questions open at v0.14. New ones from the pilot SM or the Confluence admin go here.
+No questions open at v0.15. New ones from the pilot SM or the Confluence admin go here.
 
 ### Resolved on 8 Dec 2026
 
@@ -631,6 +631,7 @@ No questions open at v0.14. New ones from the pilot SM or the Confluence admin g
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.15 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-7 ceremony % entered in a spin field (whole steps, 10-20) instead of a dropdown, a typed value outside the rule blocks Save config; under-loaded threshold from 75% to 90%; edge case and verification row aligned (approved 2026-12-08) |
 | 0.14 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-7 ceremony % picked from whole numbers 10-20 only; under-loaded threshold at least 75%, overloaded at most 110%; new FR-40 the JQL sent to Jira shown under the sprint and backlog tables, per board with its ticket count; two edge cases; verification rows (approved 2026-12-08) |
 | 0.13 | 2026-12-08 | Shripathi Raman Radhakrishnan | Tabs numbered from 0: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; Capacity tab renamed Capacity Planning; Tab references renumbered (Tabs 1-4 are now Tabs 2-5) |
 | 0.12 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-39 every sprint row's Contributor, Backup Assignee and SP can be set in the plan, with "changed in plan" for a changed Jira value, people from the team plus the ticket, "Jira value" to undo and a footer count; FR-32 dropdown merged into the FR-39 cell; FR-12 Jira wins measured against Jira's value at the time of the change; FR-37 "not in team" judged on the planned person; edge cases, verification rows, risk, resolved decisions (approved 2026-12-08) |

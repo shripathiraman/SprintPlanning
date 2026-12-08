@@ -234,23 +234,24 @@
   calc.DEFAULT_THRESHOLDS = { under: 80, over: 100 };
 
   /** Limits of the thresholds (PRD v0.14). */
-  calc.THRESHOLD_LIMITS = { underMin: 75, overMax: 110 };
+  calc.THRESHOLD_LIMITS = { underMin: 75, underMax: 90, overMax: 110 };
 
   calc.validateThresholds = function (t) {
     var L = calc.THRESHOLD_LIMITS;
     if (!isNum(t.under) || !isNum(t.over)) { return { ok: false, message: 'Both thresholds are required' }; }
-    if (t.under < L.underMin) { return { ok: false, message: 'Under-loaded must be at least ' + L.underMin + '%' }; }
+    if (t.under < L.underMin || t.under > L.underMax) { return { ok: false, message: 'Under-loaded must be from ' + L.underMin + '% to ' + L.underMax + '%' }; }
     if (t.over > L.overMax) { return { ok: false, message: 'Overloaded must be at most ' + L.overMax + '%' }; }
     if (t.under >= t.over) { return { ok: false, message: 'Under-loaded must be below overloaded' }; }
     return { ok: true, message: '' };
   };
 
-  /** Team ceremony % choices: whole numbers 10 to 20 (FR-7, PRD v0.14). */
-  calc.CEREMONY_CHOICES = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+  /** Team ceremony %: a whole number from 10 to 20 (FR-7, PRD v0.14). */
+  calc.CEREMONY_LIMITS = { min: 10, max: 20 };
 
-  /** The ceremony % when it is one of the choices, else null (not set). */
+  /** The ceremony % when it is a whole number within the limits, else null (not set). */
   calc.ceremonyOk = function (v) {
-    return isNum(v) && calc.CEREMONY_CHOICES.indexOf(v) !== -1 ? v : null;
+    var L = calc.CEREMONY_LIMITS;
+    return isNum(v) && Math.round(v) === v && v >= L.min && v <= L.max ? v : null;
   };
 
   /** 'under' below the under-loaded %, 'over' above the overloaded %, else 'ok'. */
@@ -1555,6 +1556,7 @@
     editBands: false,        // bands table in edit mode
     openLocation: null,      // id of the location whose editor is open
     holidayError: {},        // location id -> message (US-06 AC-2)
+    ceremonyRaw: null,       // ceremony % as typed, while it is not a whole number from 10 to 20
     saving: false
   };
 
@@ -1604,6 +1606,7 @@
     if (!s.ok) { errors.push('BA / Dev split: ' + s.message + ', must be 100%'); }
     var t = calc.validateThresholds(c.thresholds);
     if (!t.ok) { errors.push('Load thresholds: ' + t.message); }
+    if (ceremonyBad()) { errors.push('Team ceremony %: ' + ceremonyRule()); }
     if (!c.workingWeek.length) { errors.push('Working week: pick at least one day'); }
     (c.locations || []).forEach(function (l) {
       if (!String(l.name || '').trim()) { errors.push('A location has no name'); }
@@ -1611,6 +1614,16 @@
     });
     return errors.concat(SCP.tabs.mapping ? SCP.tabs.mapping.validate() : []);
   };
+
+  /** The rule for ceremony %, as said in messages (FR-7). */
+  function ceremonyRule() {
+    return 'a whole number from ' + calc.CEREMONY_LIMITS.min + ' to ' + calc.CEREMONY_LIMITS.max;
+  }
+
+  /** True while the ceremony field holds something that is not a whole number from 10 to 20. */
+  function ceremonyBad() {
+    return view.ceremonyRaw !== null && view.ceremonyRaw !== '' && calc.ceremonyOk(ui.num(view.ceremonyRaw)) === null;
+  }
 
   tab.save = function (force) {
     var errors = tab.validate();
@@ -1698,6 +1711,8 @@
     var t = c.thresholds;
     var tv = calc.validateThresholds(t);
     var ceremonyMissing = !ui.isNum(c.ceremonyPct);
+    var cBad = ceremonyBad();
+    var cShown = view.ceremonyRaw !== null ? view.ceremonyRaw : (ceremonyMissing ? '' : String(c.ceremonyPct));
     return '<section class="scp-card"><div class="scp-card__head"><h2>Team rules</h2><span class="scp-muted">One set for every team on this page</span></div>' +
       '<div class="scp-grid2">' +
       '<div><div class="scp-label">BA / Dev split</div>' +
@@ -1706,13 +1721,12 @@
       '<div class="scp-hint" id="scp-split-line">' + splitLine() + '</div></div>' +
       '<div><div class="scp-label">Working week</div><div class="scp-week" data-test="week">' + week + '</div></div>' +
       '<div><div class="scp-label">Team ceremony % (required)</div>' +
-      '<div class="scp-inline"><select class="scp-ceremony' + (ceremonyMissing ? ' is-invalid' : '') + '" data-act="ceremony" data-focus="ceremony" aria-label="Team ceremony %">' +
-      '<option value=""' + (ceremonyMissing ? ' selected' : '') + '>—</option>' +
-      calc.CEREMONY_CHOICES.map(function (v) { return '<option value="' + v + '"' + (c.ceremonyPct === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
-      '</select> % of every working day</div>' +
-      (ceremonyMissing ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Required: Capacity and Planning Calendar stay blocked until it is set</div>' : '') + '</div>' +
+      '<div class="scp-inline"><input class="scp-input scp-input--num' + (ceremonyMissing || cBad ? ' is-invalid' : '') + '" type="number" min="' + calc.CEREMONY_LIMITS.min +
+      '" max="' + calc.CEREMONY_LIMITS.max + '" step="1" inputmode="numeric" data-act="ceremony" data-focus="ceremony" value="' + ui.esc(cShown) + '" aria-label="Team ceremony %"> % of every working day</div>' +
+      (cBad ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Must be ' + ceremonyRule() + '; Save config is blocked until it is</div>'
+        : ceremonyMissing ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Required, ' + ceremonyRule() + ': Capacity and Planning Calendar stay blocked until it is set</div>' : '') + '</div>' +
       '<div><div class="scp-label">Load thresholds</div><div class="scp-thresholds">' +
-      '<span class="scp-badge scp-badge--under">Under-loaded &lt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="under" data-focus="th-under" min="' + calc.THRESHOLD_LIMITS.underMin + '" step="1" value="' + ui.esc(t.under) + '" aria-label="Under-loaded below %">%</span>' +
+      '<span class="scp-badge scp-badge--under">Under-loaded &lt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="under" data-focus="th-under" min="' + calc.THRESHOLD_LIMITS.underMin + '" max="' + calc.THRESHOLD_LIMITS.underMax + '" step="1" value="' + ui.esc(t.under) + '" aria-label="Under-loaded below %">%</span>' +
       '<span class="scp-badge scp-badge--ok" data-test="ok-band">OK ' + ui.esc(t.under) + '–' + ui.esc(t.over) + '%</span>' +
       '<span class="scp-badge scp-badge--over">Overloaded &gt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="over" data-focus="th-over" max="' + calc.THRESHOLD_LIMITS.overMax + '" step="1" value="' + ui.esc(t.over) + '" aria-label="Overloaded above %">%</span>' +
       '</div>' + (tv.ok ? '' : '<div class="scp-hint scp-bad">' + ui.esc(tv.message) + '</div>') + '</div>' +
@@ -1943,7 +1957,9 @@
       var line = SCP.state.root.querySelector('#scp-split-line');
       if (line) { line.innerHTML = splitLine(); }
     } else if (act === 'ceremony') {
+      // Kept as typed until it is a whole number from 10 to 20; only then does it count (FR-7).
       c.ceremonyPct = calc.ceremonyOk(ui.num(el.value));
+      view.ceremonyRaw = c.ceremonyPct === null ? el.value : null;
     } else if (act === 'threshold') {
       c.thresholds[el.getAttribute('data-key')] = ui.num(el.value);
     } else if (act === 'band') {

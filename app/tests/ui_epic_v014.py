@@ -1,6 +1,6 @@
 """
 tests/ui_epic_v014.py — TEST ONLY. Browser tests for PRD v0.14:
-FR-7 ceremony % from whole numbers 10-20 and threshold limits 75 / 110 (US-05 AC-4, AC-5),
+FR-7 ceremony % a whole number 10-20 in a spin field, under-loaded 75-90, overloaded at most 110 (US-05 AC-4, AC-5),
 FR-40 the JQL sent to Jira shown under the sprint and backlog tables (US-08 AC-4, US-28 AC-6).
 """
 import sys
@@ -25,17 +25,43 @@ def open_plan(app, sprint="2600"):
     app.settle()
 
 
-@test("US-05 AC-4 Ceremony % offers 10 to 20 in whole steps only, and nothing can be typed")
+@test("US-05 AC-4 Ceremony % is a spin field from 10 to 20 in whole steps; the arrows stay inside the limits")
 def _(app):
     start(app)
-    tag = app.page.eval_on_selector("[data-act=ceremony]", "e => e.tagName")
-    opts = app.page.eval_on_selector_all("[data-act=ceremony] option", "o => o.map(x => x.value)")
-    check(tag == "SELECT", tag)
-    check(opts == [""] + [str(v) for v in range(10, 21)], opts)
+    attrs = app.page.eval_on_selector("[data-act=ceremony]", "e => [e.tagName, e.type, e.min, e.max, e.step]")
+    check(attrs == ["INPUT", "number", "10", "20", "1"], attrs)
     check(app.page.input_value("[data-act=ceremony]") == "15", "saved 15 shown")
-    app.page.select_option("[data-act=ceremony]", "18")
+    app.page.fill("[data-act=ceremony]", "20")
+    app.page.press("[data-act=ceremony]", "ArrowUp")
+    check(app.page.input_value("[data-act=ceremony]") == "20", "ArrowUp stops at 20")
+    app.page.fill("[data-act=ceremony]", "10")
+    app.page.press("[data-act=ceremony]", "ArrowDown")
+    check(app.page.input_value("[data-act=ceremony]") == "10", "ArrowDown stops at 10")
+    app.page.press("[data-act=ceremony]", "ArrowUp")
+    app.page.press("[data-act=ceremony]", "Tab")
     app.settle()
-    check(app.state("S.config.ceremonyPct") == 18, app.state("S.config.ceremonyPct"))
+    check(app.state("S.config.ceremonyPct") == 11, app.state("S.config.ceremonyPct"))
+
+
+@test("US-05 AC-4 A typed 25, 9 or 12.5 blocks Save config with the rule, and is not counted")
+def _(app):
+    start(app)
+    for bad in ("25", "9", "12.5"):
+        app.page.fill("[data-act=ceremony]", bad)
+        app.page.press("[data-act=ceremony]", "Tab")
+        app.settle()
+        check(app.state("S.config.ceremonyPct") is None, "not counted: " + bad)
+        check("whole number from 10 to 20" in app.text("[data-test=ceremony-msg]"), app.text("[data-test=ceremony-msg]"))
+        check(app.page.input_value("[data-act=ceremony]") == bad, "kept as typed")
+        app.page.click("[data-act=save-config]")
+        app.page.wait_for_selector(".scp-notice >> text=Save blocked")
+        check("Team ceremony %: a whole number from 10 to 20" in app.page.inner_text("#scp-root"), "named in the list")
+    app.page.fill("[data-act=ceremony]", "17")
+    app.page.press("[data-act=ceremony]", "Tab")
+    app.settle()
+    app.page.click("[data-act=save-config]")
+    app.page.wait_for_selector(".scp-notice >> text=Config saved")
+    check(app.attachment("scp-config.json")["ceremonyPct"] == 17, "17 saved")
 
 
 @test("US-05 AC-4 A config saved with 25 (or 12.5) opens with ceremony empty and Tabs 4 and 5 blocked")
@@ -47,10 +73,10 @@ def _(app):
         check("Required" in app.text("[data-test=ceremony-msg]"), "required hint")
 
 
-@test("US-05 AC-5 Under-loaded below 75 or overloaded above 110 blocks Save config, naming the limit")
+@test("US-05 AC-5 Under-loaded outside 75-90 or overloaded above 110 blocks Save config, naming the limit")
 def _(app):
     start(app)
-    for key, value, msg in (("under", "70", "at least 75%"), ("over", "120", "at most 110%")):
+    for key, value, msg in (("under", "70", "from 75% to 90%"), ("under", "95", "from 75% to 90%"), ("over", "120", "at most 110%")):
         app.page.fill("[data-focus=th-%s]" % key, value)
         app.page.press("[data-focus=th-%s]" % key, "Tab")
         app.settle()
@@ -62,9 +88,16 @@ def _(app):
         app.settle()
 
 
-@test("US-05 AC-5 The limits themselves, 75 and 110, save")
+@test("US-05 AC-5 The limits themselves save: under-loaded 75 and 90, overloaded 110")
 def _(app):
     start(app)
+    app.page.fill("[data-focus=th-under]", "90")
+    app.page.fill("[data-focus=th-over]", "110")
+    app.page.press("[data-focus=th-over]", "Tab")
+    app.settle()
+    app.page.click("[data-act=save-config]")
+    app.page.wait_for_selector(".scp-notice >> text=Config saved")
+    check(app.attachment("scp-config.json")["thresholds"] == {"under": 90, "over": 110}, "90 saved")
     app.page.fill("[data-focus=th-under]", "75")
     app.page.fill("[data-focus=th-over]", "110")
     app.page.press("[data-focus=th-over]", "Tab")
