@@ -37,7 +37,7 @@ def _(app):
     check("Save plan" not in app.page.inner_text("#scp-root") and "Save config" not in app.page.inner_text("#scp-root"), "no old label left")
 
 
-@test("v0.19 Sprint JQL leaves out Done tickets: a Done ticket of Sprint 26 is not in the sprint table, and the JQL shows statusCategory != Done")
+@test("v0.19 Sprint JQL leaves out Done tickets: a Done ticket of Sprint 26 is not in the sprint table, and the JQL leaves out the six statuses")
 def _(app):
     from fixtures import att, saved_config
     app.open("ok", attachments=att("scp-config.json", saved_config()))
@@ -53,8 +53,8 @@ def _(app):
     keys = app.page.eval_on_selector_all("[data-test=tickets] tbody tr[data-key]", "rs => rs.map(r => r.dataset.key)")
     check(done_key not in keys and len(keys) == 9, keys)   # 10 tickets in the sample plan, one Done
     row = app.text("[data-test=sprint-jql-row]")
-    check(row.count("statusCategory != Done") == 1, row)
-    check(app.page.evaluate("() => window.SCP.jira.boardJql(window.SCP.state.config, 'Squad Orion')").count("statusCategory != Done") == 1, "backlog JQL has it once")
+    check(row.count("status not in (") == 1 and "statusCategory" not in row, row)
+    check(app.page.evaluate("() => window.SCP.jira.boardJql(window.SCP.state.config, 'Squad Orion')").count("status not in (") == 1, "backlog JQL has it once")
 
 
 if __name__ == "__main__":

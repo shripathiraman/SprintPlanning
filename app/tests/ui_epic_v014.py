@@ -118,7 +118,7 @@ def _(app):
     row = app.text("[data-test=sprint-jql-row]")
     n = app.state("S.plan.tickets.length")
     check("Sprint 26 (sprint 2600)" in row, row)
-    check('sprint = 2600 AND issuetype in ("Story","Bug") AND cf[11200] = 10100 AND statusCategory != Done' in row, row)
+    check('sprint = 2600 AND issuetype in ("Story","Bug") AND cf[11200] = 10100 AND status not in ("UAT","Ready for Deployment","Done","Closed","Cancelled","On Hold")' in row, row)
     check(("%d ticket" % n) in row and "returned" in row, row)
 
 
@@ -131,7 +131,7 @@ def _(app):
     check(len(rows) == len(boards) and len(rows) > 0, rows)
     for b, r in zip(boards, rows):
         check(("(board %s)" % b) in r, r)
-        check('issuetype in ("Story","Bug") AND cf[11200] = 10100 AND fixVersion = 10012 AND statusCategory != Done' in r, r)
+        check('issuetype in ("Story","Bug") AND cf[11200] = 10100 AND fixVersion = 10012 AND status not in ("UAT","Ready for Deployment","Done","Closed","Cancelled","On Hold")' in r, r)
         check("returned" in r, r)
     rec = app.state("S.plan.jql.boards.map(b => b.count)")
     check(sum(rec) >= app.state("S.plan.backlog.length"), (rec, app.state("S.plan.backlog.length")))

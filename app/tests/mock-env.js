@@ -285,9 +285,12 @@
     var teamName = team ? (team[1] !== undefined ? team[1] : Object.keys(TEAM_IDS).filter(function (n) { return TEAM_IDS[n] === team[2]; })[0]) : null;
     var fix = /fixVersion = "?(\w+)"?/.exec(jql);
     var open = /statusCategory != Done/.test(jql);
+    var notIn = /status not in \(([^)]*)\)/.exec(jql);
+    var excluded = notIn ? notIn[1].split(',').map(function (t) { return t.trim().replace(/^"|"$/g, ''); }) : null;
     return function (i) {
       return (!typeList || typeList.indexOf(i.type) !== -1) && (!team || i.team === teamName) &&
-        (!fix || releaseOf(i) === fix[1]) && (!open || !i.done);
+        (!fix || releaseOf(i) === fix[1]) && (!open || !i.done) &&
+        (!excluded || (!i.done && excluded.indexOf(i.status || 'In Progress') === -1));
     };
   }
 

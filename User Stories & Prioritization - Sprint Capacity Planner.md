@@ -2,7 +2,7 @@
 
 Nov 19, 2026 · @Shripathi Raman R
 
-Version 0.16 (8 Dec 2026, PRD v0.20: US-08 AC-5 Done tickets are not in the sprint table). Version 0.15 (8 Dec 2026, PRD v0.19: every save button reads "Save"; US-07 AC-6 a board with no sprints does not stop the team's other sprints; US-20 AC-10 one Save label). Version 0.14 (8 Dec 2026, PRD v0.18: layout at laptop, tablet and phone widths, a PRD User Experience requirement for every story; no story changed). Version 0.13 (8 Dec 2026, PRD v0.17: US-20 AC-7 to AC-9 Save plan also saves unsaved config changes, they are shown, and Publish never saves them). Version 0.12 (8 Dec 2026, PRD v0.16: US-26 AC-7 the Team is filtered in JQL by Jira's ID). Version 0.11 (8 Dec 2026, PRD v0.15: US-05 AC-4 ceremony % in a spin field, AC-5 under-loaded from 75% to 90%). Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.18](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
+Version 0.17 (8 Dec 2026, PRD v0.21: US-26 AC-8 role and location with each member; US-12 AC-8 and AC-9 Resources shows a member's role and location from JIRA Mapping; US-08 AC-5 and US-28 AC-4 the six left-out statuses). Version 0.16 (8 Dec 2026, PRD v0.20: US-08 AC-5 Done tickets are not in the sprint table). Version 0.15 (8 Dec 2026, PRD v0.19: every save button reads "Save"; US-07 AC-6 a board with no sprints does not stop the team's other sprints; US-20 AC-10 one Save label). Version 0.14 (8 Dec 2026, PRD v0.18: layout at laptop, tablet and phone widths, a PRD User Experience requirement for every story; no story changed). Version 0.13 (8 Dec 2026, PRD v0.17: US-20 AC-7 to AC-9 Save plan also saves unsaved config changes, they are shown, and Publish never saves them). Version 0.12 (8 Dec 2026, PRD v0.16: US-26 AC-7 the Team is filtered in JQL by Jira's ID). Version 0.11 (8 Dec 2026, PRD v0.15: US-05 AC-4 ceremony % in a spin field, AC-5 under-loaded from 75% to 90%). Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.18](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
 
 ## Story index
 
@@ -239,6 +239,7 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 - **AC-5 Split accepted** — **Given** Marc is 50% in Orion, **when** I add him at 50% to Vega, **then** it is accepted.
 - **AC-6 Remove** — **Given** a team lists its members with their allocation, **when** I remove one, **then** that person's allocation is freed for other teams.
 - **AC-7 Team by ID** — **Given** Jira gives Squad Orion the ID 10100, **when** I fetch from Jira and save the config, **then** the ID is saved with the team and every JQL the planner sends reads `cf[11200] = 10100`, not the name; **given** Jira gives a team no ID, **then** its name in quotes is used.
+- **AC-8 Role and location** — **Given** I picked Marc for Orion, **when** no location is chosen, **then** Add is disabled; **when** I choose role BA and location Chennai and click Add, **then** Marc is listed as "BA · Chennai" with his allocation, and both are kept after Save and a page reload (PRD v0.21).
 
 **Design notes.** JIRA Mapping tab, card 4 of 5: Team dropdown, Team member search box, Allocation dropdown, then the list of members per team.
 
@@ -315,7 +316,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **As a** Scrum Master, **I want** each ticket's Dev, BA, Story Points and its Total, Dev and BA man-days, **so that** I know the workload per role before I commit.
 
-**Context.** FR-11 (PRD v0.11). The sprint table holds the sprint's tickets of the chosen issue types and team that are not done (PRD v0.20); the KPI cards above it sum this table only. Values rounded to 0.1 MD; Dev MD is the remainder so the two always add up.
+**Context.** FR-11 (PRD v0.11). The sprint table holds the sprint's tickets of the chosen issue types and team, except those in status UAT, Ready for Deployment, Done, Closed, Cancelled or On Hold (PRD v0.21); the KPI cards above it sum this table only. Values rounded to 0.1 MD; Dev MD is the remainder so the two always add up.
 
 **Acceptance criteria**
 
@@ -323,7 +324,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 - **AC-2 Totals** — **Given** a 10-ticket fixture, **when** it loads, **then** the totals row matches the hand-calculated values.
 - **AC-3 Link** — **Given** I click a ticket key, **when** the link opens, **then** it goes to that ticket on the Jira server Confluence is linked to.
 - **AC-4 JQL shown** — **Given** the sprint has loaded, **when** I look under the sprint table, **then** I see the sprint's name and ID and the exact JQL the planner sent, which I can paste into Jira's issue search (FR-40).
-- **AC-5 Not done only** — **Given** one ticket of the sprint is in a Done status in Jira, **when** the sprint loads, **then** that ticket is not in the sprint table or the KPI cards, and the sprint JQL ends with `statusCategory != Done` (PRD v0.20).
+- **AC-5 Left-out statuses** — **Given** one ticket of the sprint is in UAT and another In Review, **when** the sprint loads, **then** the UAT ticket is not in the sprint table or the KPI cards and the In Review ticket is; the sprint JQL ends with `status not in ("UAT","Ready for Deployment","Done","Closed","Cancelled","On Hold")` (PRD v0.21; Done, Closed, Cancelled, On Hold and Ready for Deployment are left out too).
 
 **Design notes.** Sprint Tickets screen on the design canvas; Dev values in blue, BA in orange.
 
@@ -406,14 +407,14 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **As a** Scrum Master, **I want** the team's backlog for the chosen release below the sprint, with the same columns, **so that** I can see what else could go into the sprint.
 
-**Context.** FR-36. The backlog is the tickets on the team's mapped boards of the chosen issue types, team and release, not done and not in the planned sprint.
+**Context.** FR-36. The backlog is the tickets on the team's mapped boards of the chosen issue types, team and release, not in one of the six left-out statuses (PRD v0.21) and not in the planned sprint.
 
 **Acceptance criteria**
 
 - **AC-1 Content** — **Given** Orion's boards hold open 2027.02 Stories for Orion, **when** I reload, **then** those not in the planned sprint appear in the backlog with the sprint table's columns plus Sprint.
 - **AC-2 Other sprint** — **Given** NWD-450 sits in Sprint 27, **when** the backlog loads, **then** it is listed with "Sprint 27" in the Sprint column.
 - **AC-3 No release** — **Given** NWD-451 has no release, **when** the backlog loads, **then** it is not listed.
-- **AC-4 Done left out** — **Given** NWD-452 is Done, **when** the backlog loads, **then** it is not listed.
+- **AC-4 Left-out statuses** — **Given** NWD-452 is Done and NWD-453 is in UAT, **when** the backlog loads, **then** neither is listed.
 - **AC-5 Not counted** — **Given** the backlog has tickets, **when** I read the KPI cards, **then** they count the sprint table only.
 - **AC-6 JQL per board** — **Given** the backlog has been fetched, **when** I look under the backlog table, **then** each of the team's boards shows its name and ID, the exact JQL sent and how many tickets Jira returned, so an empty backlog can be checked in Jira's issue search (FR-40).
 
@@ -513,13 +514,15 @@ Screen design: [Tab 3 · Resources & Leave](screens/screen-2-resources-leave.png
 
 **Acceptance criteria**
 
-- **AC-1 Pre-filled** — **Given** the sprint's tickets name five people, **when** Tab 3 opens, **then** each appears once with role and location from the last plan.
+- **AC-1 Pre-filled** — **Given** the sprint's tickets name five people, **when** Tab 3 opens, **then** each appears once; a team member with the role and location from JIRA Mapping, anyone else with those of the last plan.
 - **AC-2 Not in team** — **Given** a ticket names someone outside the team, **when** Tab 3 opens, **then** that person shows a "not in team" tag to confirm or remove.
 - **AC-3 Members with no ticket** — **Given** Gabriela is an Orion member with no sprint ticket, **when** Tab 3 opens, **then** she is listed.
 - **AC-4 Allocation** — **Given** Marc is 50% in Orion, **when** Tab 3 opens, **then** his availability starts at 50% and cannot be set above 50%; someone who is not a member starts at 100%.
 - **AC-5 Follows moves** — **Given** I moved Lorenzo's only ticket to the backlog (US-30), **when** Tab 3 opens, **then** Lorenzo is listed only if he is an Orion member.
 - **AC-6 Location required** — **Given** a resource has no location, **when** I open Tab 4, **then** capacity is blocked until one is set.
 - **AC-7 Live net** — **Given** I set Marc to 80%, **when** the value changes, **then** his net MD updates on the row.
+- **AC-8 Member's role and location shown** — **Given** Lorenzo is mapped to Orion as Dev in Luxembourg, **when** Tab 3 opens, **then** his row shows Dev and Luxembourg as text with no dropdown; **when** his location is changed to Chennai in JIRA Mapping, **then** Tab 3 and the capacity use Chennai (PRD v0.21).
+- **AC-9 Others keep dropdowns** — **Given** Priya is on a ticket but not mapped to the team, **when** Tab 3 opens, **then** her row has Role and Location dropdowns that apply to this plan only (PRD v0.21).
 
 **Design notes.** Resources & Leave screen on the design canvas.
 

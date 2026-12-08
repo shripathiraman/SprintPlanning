@@ -147,7 +147,11 @@
       name: String(t.name || ''),
       jiraId: t.jiraId ? String(t.jiraId) : '',   // Jira's ID of the team, used in JQL (PRD v0.16)
       boards: (t.boards || []).map(function (b) { return { id: b.id, name: b.name || '' }; }),
-      members: (t.members || []).map(function (m) { return { id: m.id, name: m.name || m.id, alloc: Number(m.alloc) || 0 }; })
+      members: (t.members || []).map(function (m) {
+        // Role and location of a member (PRD v0.21); a member saved before v0.21 has neither.
+        return { id: m.id, name: m.name || m.id, alloc: Number(m.alloc) || 0,
+          role: ['Dev', 'BA', 'Both'].indexOf(m.role) !== -1 ? m.role : null, location: m.location ? String(m.location) : null };
+      })
     };
   }
 

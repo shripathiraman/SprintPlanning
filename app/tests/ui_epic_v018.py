@@ -94,5 +94,29 @@ def _(app):
     check(sc == [True, "auto"], "resources table scrolls inside its card: %s" % sc)
 
 
+
+@test("v0.21 At every width, on every tab, the page itself never gets wider than the window (wide tables scroll inside their card)")
+def _(app):
+    plan_open(app)
+    for label, vw, rw in SIZES:
+        size(app, vw, rw)
+        for t in TABS:
+            app.tab(t)
+            app.settle(150)
+            sw = app.page.evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+            check(sw[0] <= sw[1], "%s · %s: page %dpx wide in a %dpx window" % (label, t, sw[0], sw[1]))
+
+
+@test("v0.21 Resources at 850px: '100 %' stays on one line and Source tags do not wrap")
+def _(app):
+    plan_open(app)
+    size(app, 1366, 900)
+    app.tab(TABS[3])
+    app.settle(200)
+    one_line = app.page.evaluate("""() => [...document.querySelectorAll('[data-test=resources] tbody td .scp-inline, [data-test=resources] tbody .scp-tag')]
+        .every(e => { const r = e.getClientRects(); return e.getBoundingClientRect().height < 48 && (e.classList.contains('scp-inline') || r.length === 1); })""")
+    check(one_line, "a cell broke over two lines")
+
+
 if __name__ == "__main__":
     sys.exit(1 if run(sys.argv[1] if len(sys.argv) > 1 else None) else 0)

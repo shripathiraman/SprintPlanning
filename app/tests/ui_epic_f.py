@@ -404,7 +404,8 @@ def two_teams():
     cfg["teams"] = [
         {"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board"}], "members": []},
         {"name": "Squad Vega", "boards": [{"id": 44, "name": "NWD Payments board"}],
-         "members": [{"id": "anna", "name": "Anna Schmit", "alloc": 100}, {"id": "chloe", "name": "Chloe", "alloc": 100}]},
+         "members": [{"id": "anna", "name": "Anna Schmit", "alloc": 100, "role": "Dev", "location": "lu"},
+                     {"id": "chloe", "name": "Chloe", "alloc": 100, "role": "BA", "location": "lu"}]},
     ]
     return cfg
 
@@ -424,9 +425,9 @@ def vega_plan(app):
         app.page.click("[data-act=new-plan]")
     app.page.wait_for_selector("[data-test=plan-title] >> text=Vega 13")
     app.tab(RESOURCES)
-    for pid in ("anna", "chloe"):
-        app.page.select_option("[data-act=location][data-id=%s]" % pid, "lu")
-        app.settle()
+    app.settle()
+    # Anna and Chloe are mapped with location lu: Resources shows it (PRD v0.21), nothing to pick.
+    check(app.page.locator("[data-test=location-missing]").count() == 0, "locations come from JIRA Mapping")
     save_plan(app)
 
 

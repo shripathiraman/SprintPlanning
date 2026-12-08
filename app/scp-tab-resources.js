@@ -104,8 +104,8 @@
       var t = onTickets[id];
       p.resources.push({
         id: id, name: mapped[id].name,
-        role: last ? last.role : (t ? (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')) : 'Dev'),
-        location: last ? last.location : null,
+        role: mapped[id].role || (last ? last.role : (t ? (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')) : 'Dev')),
+        location: mapped[id].location || (last ? last.location : null),
         availability: startAvail(id), note: '', source: sourceLabel(!!t, true), notInTeam: false
       });
       changed = true;
@@ -130,10 +130,11 @@
       }
       if (p.removed.indexOf(id) !== -1) { return; }
       var last = find(prevRes, id);
+      if (mapped[id]) { last = { role: mapped[id].role || (last && last.role) || null, location: mapped[id].location || (last ? last.location : null) }; }
       p.resources.push({
         id: id,
         name: t.name,
-        role: last ? last.role : (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')),
+        role: (last && last.role) || (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')),
         location: last ? last.location : null,
         availability: startAvail(id),
         note: '',
@@ -142,7 +143,24 @@
       });
       changed = true;
     });
+    // Role and location of a mapped member come from JIRA Mapping and are only
+    // shown here (PRD v0.21); a locked plan keeps what it was committed with.
+    if (!SCP.app.readOnly()) {
+      p.resources.forEach(function (r) {
+        var m = mapped[r.id];
+        if (!m) { return; }
+        var role = m.role || r.role;
+        var loc = m.location || r.location || null;   // a member saved before v0.21 has none: the plan's stays
+        if (r.role !== role || r.location !== loc) { r.role = role; r.location = loc; changed = true; }
+      });
+    }
     return changed;
+  };
+
+  /** Is this resource a member mapped in JIRA Mapping (role and location set there)? */
+  tab.isMapped = function (id) {
+    var p = plan();
+    return !!(p && members(p)[id]);
   };
 
   /** Resources without a location: they block Capacity (US-12 AC-3). */
@@ -182,10 +200,14 @@
       return '<tr data-id="' + id + '">' +
         '<th scope="row">' + ui.esc(r.name) + tag + '</th>' +
         '<td><span class="scp-tag">' + ui.esc(r.source) + '</span></td>' +
-        '<td><select data-act="role" data-id="' + id + '" data-focus="role-' + id + '" aria-label="Role of ' + ui.esc(r.name) + '">' +
-        ROLES.map(function (x) { return '<option' + (x === r.role ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
-        '<td><select data-act="location" data-id="' + id + '" data-focus="loc-' + id + '" class="' + (r.location ? '' : 'is-invalid') + '" aria-label="Location of ' + ui.esc(r.name) + '">' +
-        locOptions + '</select></td>' +
+        (tab.isMapped(r.id)
+          ? '<td data-test="role-mapped" title="Set in 1 · JIRA Mapping">' + ui.esc(r.role) + '</td>' +
+            '<td data-test="loc-mapped" title="Set in 1 · JIRA Mapping">' + (r.location && locationName(r.location) ? ui.esc(locationName(r.location))
+              : '<span class="scp-bad">Set in 1 · JIRA Mapping</span>') + '</td>'
+          : '<td><select data-act="role" data-id="' + id + '" data-focus="role-' + id + '" aria-label="Role of ' + ui.esc(r.name) + '">' +
+            ROLES.map(function (x) { return '<option' + (x === r.role ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
+            '<td><select data-act="location" data-id="' + id + '" data-focus="loc-' + id + '" class="' + (r.location ? '' : 'is-invalid') + '" aria-label="Location of ' + ui.esc(r.name) + '">' +
+            locOptions + '</select></td>') +
         '<td><span class="scp-inline"><input class="scp-input scp-input--num" type="number" min="0" max="' + tab.maxAvailability(r.id) + '" step="5" data-act="availability" data-id="' + id + '" data-focus="avail-' + id + '" value="' +
         ui.esc(r.availability) + '" aria-label="Availability of ' + ui.esc(r.name) + '"> %' +
         (tab.maxAvailability(r.id) < 100 ? ' <span class="scp-muted" data-test="alloc-max">max ' + tab.maxAvailability(r.id) + '% (allocation)</span>' : '') +
@@ -198,7 +220,7 @@
     }).join('');
     var missing = tab.missingLocation();
     return '<section class="scp-card" data-test="resources">' +
-      '<div class="scp-card__head"><div><h2>Resources</h2><div class="scp-muted">Pre-filled from the Dev and BA on this sprint’s tickets plus team members</div></div></div>' +
+      '<div class="scp-card__head"><div><h2>Resources</h2><div class="scp-muted">Pre-filled from the Dev and BA on this sprint’s tickets plus team members · a team member’s role and location are set in 1\u00a0·\u00a0JIRA\u00a0Mapping</div></div></div>' +
       '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Name</th><th>Source</th><th>Role</th><th>Location</th><th>Availability</th><th>Availability note</th>' +
       '<th class="num">Net MD</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
       '<tbody>' + (rows || '<tr><td colspan="8" class="scp-muted">No people yet: the sprint’s tickets name no Dev or BA.</td></tr>') + '</tbody></table></div>' +
@@ -242,7 +264,7 @@
         '<span class="scp-grid__name">' + ui.esc(r.name) + (r.location ? ' <span class="scp-muted">· ' + ui.esc(locationName(r.location)) + '</span>' : '') + '</span>' +
         cells + '<b class="num" data-test="leave-total">' + calc.fmt1(total) + '</b></div>';
     }).join('');
-    var cols = 'grid-template-columns: 170px repeat(' + days.length + ', minmax(36px, 1fr)) 80px';
+    var cols = 'grid-template-columns: var(--scp-leave-name, 170px) repeat(' + days.length + ', minmax(var(--scp-leave-day, 54px), 1fr)) 80px';
     return '<section class="scp-card" data-test="leave">' +
       '<div class="scp-card__head"><div><h2>Leave</h2><div class="scp-muted">Click a day: free → Full day → Morning → Afternoon → free. Office holidays are locked.</div></div>' +
       '<div class="scp-legend"><span><i class="scp-sw scp-sw--full"></i>Full day</span><span><i class="scp-sw scp-sw--am"></i>Morning</span><span><i class="scp-sw scp-sw--pm"></i>Afternoon</span><span><i class="scp-sw scp-sw--hol"></i>Office holiday</span></div></div>' +

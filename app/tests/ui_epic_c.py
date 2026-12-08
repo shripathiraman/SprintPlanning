@@ -39,8 +39,9 @@ def start(app, with_last_plan=True, config=None, issues_change=None):
 def rows(app):
     return app.page.eval_on_selector_all("[data-test=resources] tbody tr[data-id]", """trs => trs.map(tr => ({
         id: tr.dataset.id, name: tr.querySelector('th').childNodes[0].textContent.trim(),
-        role: tr.querySelector('[data-act=role]').value,
-        loc: tr.querySelector('[data-act=location]').selectedOptions[0].text,
+        // A mapped member's role and location are shown as text (PRD v0.21), others are dropdowns.
+        role: tr.querySelector('[data-act=role]') ? tr.querySelector('[data-act=role]').value : tr.querySelector('[data-test=role-mapped]').textContent.trim(),
+        loc: tr.querySelector('[data-act=location]') ? tr.querySelector('[data-act=location]').selectedOptions[0].text : tr.querySelector('[data-test=loc-mapped]').textContent.trim(),
         net: tr.querySelector('[data-net]').textContent, tag: !!tr.querySelector('[data-test=not-in-team]') }))""")
 
 

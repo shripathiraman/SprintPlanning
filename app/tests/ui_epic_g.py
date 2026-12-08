@@ -359,8 +359,12 @@ def find(app, text):
     app.page.wait_for_selector("[data-test=member-results], [data-test=member-none]")
 
 
-def add(app, team, query, name, alloc):
+def add(app, team, query, name, alloc, location="lu", role=None):
     app.page.select_option("[data-act=member-team]", team)
+    app.settle()
+    if role:
+        app.page.select_option("[data-act=member-role]", role)
+    app.page.select_option("[data-act=member-loc]", location)
     app.settle()
     find(app, query)
     app.page.click("[data-test=member-results] [data-act=member-pick]:has-text('%s')" % name)
@@ -436,8 +440,8 @@ def _(app):
     app.page.click("[data-act=save-config]")
     app.page.wait_for_selector(".scp-notice >> text=Config saved")
     teams = {t["name"]: t["members"] for t in app.attachment("scp-config.json")["teams"]}
-    check(teams["Squad Orion"] == [{"id": "priya", "name": "Priya", "alloc": 100}], teams)
-    check(teams["Squad Vega"] == [{"id": "marc", "name": "Marc", "alloc": 100}], teams)
+    check(teams["Squad Orion"] == [{"id": "priya", "name": "Priya", "alloc": 100, "role": "Dev", "location": "lu"}], teams)
+    check(teams["Squad Vega"] == [{"id": "marc", "name": "Marc", "alloc": 100, "role": "Dev", "location": "lu"}], teams)
 
 
 # ---------------------------------------------------------------- US-27

@@ -19,6 +19,7 @@
   var ui = SCP.ui = SCP.ui || {};   // helpers are filled in by scp-app.js, used at run time
 
   var ALLOCATIONS = [25, 50, 75, 100];
+  var MEMBER_ROLES = ['Dev', 'BA', 'Both'];
 
   /* Local, unsaved UI state of this tab. */
   var view = {
@@ -31,6 +32,8 @@
     searching: false,
     picked: null,            // { id, name } chosen from the results
     alloc: 100,
+    role: 'Dev',             // role of the member being added (PRD v0.21)
+    location: '',            // location id of the member being added, required (PRD v0.21)
     memberError: null        // why the last Add was refused (US-26 AC-4)
   };
   var searchTimer = null;
@@ -117,6 +120,12 @@
     }
     return t;
   }
+
+  /** Name of a Config location by its id; '' when unknown or not set. */
+  tab.locationName = function (id) {
+    var l = (cfg().locations || []).filter(function (x) { return x.id === id; })[0];
+    return l ? l.name : '';
+  };
 
   /** Every team one person belongs to, with the allocation. */
   tab.allocationsOf = function (userId) {
@@ -556,17 +565,25 @@
     var names = tab.teamNames();
     if (names.indexOf(view.memberTeam) === -1) { view.memberTeam = names[0] || ''; }
     var dis = on && names.length ? '' : ' disabled';
-    var canAdd = on && view.memberTeam && view.picked;
+    var locs = cfg().locations || [];
+    if (view.location && !locs.some(function (l) { return l.id === view.location; })) { view.location = ''; }
+    var canAdd = on && view.memberTeam && view.picked && view.location;
     var form =
       '<div class="scp-memberform">' +
       '<label class="scp-field"><span>Team</span><select data-act="member-team" data-focus="member-team"' + dis + '>' +
       (names.length ? names.map(function (n) { return '<option' + (n === view.memberTeam ? ' selected' : '') + '>' + ui.esc(n) + '</option>'; }).join('')
         : '<option value="">' + (cfg().fields.team ? 'Fetch a project first' : 'Map the Team field first') + '</option>') + '</select></label>' +
-      '<div class="scp-field"><label for="scp-member-q">Member (code or name)</label>' +
+      '<div class="scp-field scp-memberform__q"><label for="scp-member-q">Member (code or name)</label>' +
       '<input id="scp-member-q" type="search" class="scp-input" data-act="member-q" data-focus="member-q" autocomplete="off" spellcheck="false"' +
       ' value="' + ui.esc(view.picked ? view.picked.name : view.query) + '" placeholder="Type 2 letters" data-caret-end' +
       ' aria-controls="scp-member-list" aria-expanded="' + !!(view.results && view.results.length && !view.picked) + '"' + dis + '>' +
       renderResults() + '</div>' +
+      '<label class="scp-field"><span>Role</span><select data-act="member-role" data-focus="member-role"' + dis + '>' +
+      MEMBER_ROLES.map(function (r) { return '<option' + (r === view.role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></label>' +
+      '<label class="scp-field"><span>Location</span><select data-act="member-loc" data-focus="member-loc" class="' + (view.location ? '' : 'is-invalid') + '"' + dis + '>' +
+      '<option value="">' + (locs.length ? 'Choose…' : 'Add locations in Config') + '</option>' +
+      locs.map(function (l) { return '<option value="' + ui.esc(l.id) + '"' + (l.id === view.location ? ' selected' : '') + '>' + ui.esc(l.name) + '</option>'; }).join('') +
+      '</select></label>' +
       '<label class="scp-field"><span>Allocation</span><select data-act="member-alloc" data-focus="member-alloc"' + dis + '>' +
       ALLOCATIONS.map(function (a) { return '<option value="' + a + '"' + (a === view.alloc ? ' selected' : '') + '>' + a + '%</option>'; }).join('') +
       '</select></label>' +
@@ -579,6 +596,8 @@
         return '<li class="scp-member" data-test="member">' +
           '<span><b>' + ui.esc(m.name) + '</b> <span class="scp-muted">' + ui.esc(m.id) + '</span></span>' +
           '<span class="scp-tag">' + m.alloc + '%</span>' +
+          '<span data-test="member-role-loc">' + ui.esc(m.role || 'Dev') + ' · ' +
+          (tab.locationName(m.location) ? ui.esc(tab.locationName(m.location)) : '<span class="scp-bad" data-test="member-no-loc">no location</span>') + '</span>' +
           '<span class="scp-muted">' + ui.esc(other.map(function (a) { return 'Also ' + a.team + ' ' + a.alloc + '%'; }).join(', ')) + '</span>' +
           '<button type="button" class="scp-btn scp-btn--icon" data-act="member-del" data-team="' + ui.esc(t.name) + '" data-id="' + ui.esc(m.id) + '"' +
           (on ? '' : ' disabled') + ' aria-label="Remove ' + ui.esc(m.name) + ' from ' + ui.esc(t.name) + '">✕</button></li>';
@@ -649,7 +668,8 @@
     if (!problem) {
       var t = teamEntry(team);
       var m = t.members.filter(function (x) { return x.id === user.id; })[0];
-      if (m) { m.alloc = view.alloc; } else { t.members.push({ id: user.id, name: user.name, alloc: view.alloc }); }
+      if (m) { m.alloc = view.alloc; m.role = view.role; m.location = view.location; }
+      else { t.members.push({ id: user.id, name: user.name, alloc: view.alloc, role: view.role, location: view.location }); }
       view.picked = null;
       view.query = '';
       view.results = null;
@@ -704,6 +724,14 @@
       onFieldPicked(el);
     } else if (act === 'member-team') {
       view.memberTeam = el.value;
+      view.memberError = null;
+      redraw();
+    } else if (act === 'member-role') {
+      view.role = el.value;
+      view.memberError = null;
+      redraw();
+    } else if (act === 'member-loc') {
+      view.location = el.value;
       view.memberError = null;
       redraw();
     } else if (act === 'member-alloc') {

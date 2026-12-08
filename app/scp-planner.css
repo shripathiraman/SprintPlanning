@@ -476,7 +476,8 @@
 #scp-root .scp-switch:checked::before, #scp-modal .scp-switch:checked::before { left: 18px; }
 #scp-root .scp-switch:focus-visible, #scp-modal .scp-switch:focus-visible { outline: 2px solid var(--scp-primary); outline-offset: 2px; }
 #scp-root .scp-switch:disabled, #scp-modal .scp-switch:disabled { opacity: .5; cursor: default; }
-#scp-root .scp-memberform, #scp-modal .scp-memberform { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr) minmax(0, .8fr) auto; gap: 10px; align-items: start; }
+#scp-root .scp-memberform, #scp-modal .scp-memberform { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .8fr) auto; gap: 10px; align-items: start; }
+#scp-root .scp-memberform__q, #scp-modal .scp-memberform__q { grid-column: span 3; }
 #scp-root .scp-memberform__add, #scp-modal .scp-memberform__add { margin-top: 23px; }
 #scp-root .scp-results, #scp-modal .scp-results { list-style: none; margin: 4px 0 0; padding: 4px; border: 1px solid #c9d0db; border-radius: 8px; background: #fff;
   box-shadow: 0 6px 16px rgba(22, 32, 46, .12); display: flex; flex-direction: column; gap: 2px; }
@@ -487,7 +488,7 @@
 #scp-root .scp-teamlist, #scp-modal .scp-teamlist { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 #scp-root .scp-teamlist__head, #scp-modal .scp-teamlist__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 #scp-root .scp-members, #scp-modal .scp-members { list-style: none; margin: 0; padding: 0; border: 1px solid var(--scp-line); border-radius: 8px; }
-#scp-root .scp-member, #scp-modal .scp-member { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) 40px; gap: 8px; align-items: center; padding: 4px 4px 4px 12px;
+#scp-root .scp-member, #scp-modal .scp-member { display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, .9fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; padding: 4px 4px 4px 12px;
   border-bottom: 1px solid #edf0f4; font-size: 13px; }
 #scp-root .scp-member:last-child, #scp-modal .scp-member:last-child { border-bottom: 0; }
 #scp-root .scp-member .scp-tag, #scp-modal .scp-member .scp-tag { justify-self: start; font-weight: 600; }
@@ -504,6 +505,7 @@
 @container scp (max-width: 700px) {
   #scp-root .scp-toggles, #scp-modal .scp-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #scp-root .scp-memberform, #scp-modal .scp-memberform { grid-template-columns: 1fr; }
+  #scp-root .scp-memberform__q, #scp-modal .scp-memberform__q { grid-column: auto; }
   #scp-root .scp-memberform__add, #scp-modal .scp-memberform__add { margin-top: 0; }
   #scp-root .scp-boardrow, #scp-modal .scp-boardrow { grid-template-columns: 1fr; }
 }
@@ -623,3 +625,29 @@
   #scp-root .scp-head__lead select, #scp-modal .scp-head__lead select { width: 100% !important; min-width: 0 !important; }
 }
 #scp-root .scp-week, #scp-modal .scp-week { flex-wrap: wrap; }
+
+/* ---------------- v0.21 · narrow widths: nothing widens the page, cells stay on one line ---------------- */
+/* A scroll box is the anchor of what sits inside it (e.g. the hidden "Remove" header), so nothing in a wide table stretches the page. */
+#scp-root .scp-scroll, #scp-modal .scp-scroll { position: relative; }
+/* Tags, table headers and "value %" in a cell never break over two lines; a table too wide for the card scrolls inside it. */
+#scp-root .scp-tag, #scp-modal .scp-tag { white-space: nowrap; }
+#scp-root .scp-table thead th, #scp-modal .scp-table thead th { white-space: nowrap; }
+#scp-root .scp-table td .scp-inline, #scp-modal .scp-table td .scp-inline { flex-wrap: nowrap; white-space: nowrap; }
+/* Leave cells are wide enough for "Full day", "Morning" and "Afternoon" (FR-30); the grid scrolls inside its card. */
+#scp-root .scp-leave.is-full, #scp-modal .scp-leave.is-full, #scp-root .scp-leave.is-am, #scp-modal .scp-leave.is-am, #scp-root .scp-leave.is-pm, #scp-modal .scp-leave.is-pm {
+  font-size: 10.5px; white-space: normal; overflow: hidden; text-overflow: clip; line-height: 1.15; padding: 0 3px; }
+@container scp (max-width: 520px) {
+  #scp-root .scp-grid, #scp-modal .scp-grid { --scp-leave-name: 112px; }
+  #scp-root .scp-grid__name, #scp-modal .scp-grid__name { font-size: 12.5px; }
+}
+/* The first column (name, date) stays on one line; the availability note is wide enough to read. */
+#scp-root .scp-table td:first-child, #scp-modal .scp-table td:first-child, #scp-root .scp-table tbody th[scope=row], #scp-modal .scp-table tbody th[scope=row] { white-space: nowrap; }
+#scp-root .scp-table .scp-input--note, #scp-modal .scp-table .scp-input--note { min-width: 170px; }
+/* On a tablet or phone, a table or the leave grid scrolls sideways under a name column that stays in view. */
+@container scp (max-width: 760px) {
+  #scp-root .scp-scroll .scp-table tbody th[scope=row], #scp-modal .scp-scroll .scp-table tbody th[scope=row],
+  #scp-root [data-test=resources] .scp-table thead th:first-child, #scp-modal [data-test=resources] .scp-table thead th:first-child,
+  #scp-root .scp-grid__name, #scp-modal .scp-grid__name { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 var(--scp-line); }
+  #scp-root .scp-grid__name, #scp-modal .scp-grid__name { align-self: stretch; display: flex; align-items: center; flex-wrap: wrap; column-gap: 4px; padding-right: 4px; }
+}
+

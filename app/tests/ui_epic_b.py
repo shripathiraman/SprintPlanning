@@ -438,7 +438,7 @@ def _(app):
     check("4 tickets · not counted in the sprint" in app.text("[data-test=backlog-totals]"), app.text("[data-test=backlog-totals]"))
     check(app.text("[data-test=ticket-facts]") == "10 · 31 · 48.0", "KPI cards count the sprint only")
     jql = app.page.evaluate("() => window.SCP_MOCK.lastBoardJql")
-    check("fixVersion = 10012" in jql and "statusCategory != Done" in jql and 'cf[11200] = 10100' in jql, jql)
+    check("fixVersion = 10012" in jql and 'status not in ("UAT","Ready for Deployment","Done","Closed","Cancelled","On Hold")' in jql and 'cf[11200] = 10100' in jql, jql)
     t = app.text("[data-test=backlog]")
     for k in ("NWD-451", "NWD-456", "NWD-457", "NWD-458", "NWD-462", "NWD-412"):
         check(k not in t, k + " must not be in the backlog")

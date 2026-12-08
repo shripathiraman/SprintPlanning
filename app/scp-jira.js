@@ -331,9 +331,15 @@
     return jql;
   }
 
-  /** Sprint tickets that are not done (statusCategory != Done). */
+  /** Statuses left out of the sprint and the backlog (PRD v0.21). */
+  jira.EXCLUDED_STATUSES = ['UAT', 'Ready for Deployment', 'Done', 'Closed', 'Cancelled', 'On Hold'];
+  function statusJql() {
+    return 'status not in (' + jira.EXCLUDED_STATUSES.map(q).join(',') + ')';
+  }
+
+  /** Sprint tickets that are not in one of the excluded statuses. */
   jira.sprintJql = function (config, team) {
-    return baseJql(config, team) + ' AND statusCategory != Done';
+    return baseJql(config, team) + ' AND ' + statusJql();
   };
 
   /**
@@ -386,7 +392,7 @@
   jira.boardJql = function (config, team) {
     var jql = baseJql(config, team);
     if (config.jira.release) { jql += ' AND fixVersion = ' + String(Number(config.jira.release.id) || q(config.jira.release.id)); }
-    return jql + ' AND statusCategory != Done';
+    return jql + ' AND ' + statusJql();
   };
 
   jira.boardIssues = function (boardId, config, team) {
