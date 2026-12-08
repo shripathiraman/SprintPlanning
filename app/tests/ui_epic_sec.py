@@ -162,5 +162,61 @@ def _(app):
     check(app.page.get_attribute("[data-test=authorise]", "href").startswith("https://"), "a real address is kept")
 
 
+@test("SEC-4 v0.11/v0.12 surfaces: hostile member names, backlog text and keys stay text through moves, values set or changed in the plan and Reload")
+def _(app):
+    cfg = saved_config()
+    for k in ("boardId", "boardName", "team"):
+        cfg["jira"].pop(k, None)
+    cfg["schemaVersion"] = 2
+    cfg["teams"] = [{"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board" + EVIL}],
+                     "members": [{"id": "priya", "name": "Priya" + EVIL, "alloc": 50},
+                                 {"id": "gabriela", "name": "Gabriela" + EVIL, "alloc": 100}]}]
+    a = att("scp-config.json", cfg)
+    app.open("ok", attachments=a, wait_connected=False)
+    hostile_jira(app)
+    b = app.fixture("backlog")
+    for i in b["41"]:
+        i["summary"] = i["summary"] + EVIL
+    b["41"].append({"key": 'NWD-4"99', "summary": "Quote in key" + EVIL, "type": "Story", "team": "Squad Orion", "sp": 2, "dev": ["marc"], "ba": ["karthik"]})
+    app.set_fixture("backlog", b)
+    app.reload()
+    app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
+    app.tab("1 · Sprint Tickets")
+    app.page.select_option("[data-act=sprint]", "2600")
+    app.settle()
+    app.page.click("[data-act=new-plan]")
+    app.page.wait_for_selector("[data-test=backlog] tbody tr[data-key]")
+    # Moves: a quoted key by keyboard, another by its button
+    app.page.evaluate("""() => { const r = [...document.querySelectorAll('[data-test=backlog] tr[data-key]')].find(x => x.dataset.key === 'NWD-4"99'); r.focus(); }""")
+    app.page.keyboard.press("m")
+    app.settle()
+    app.page.click("tr[data-key='NWD-455'] [data-act=move]")
+    app.settle()
+    # Values: fill an empty one and change a Jira one to hostile-named members
+    app.page.select_option("[data-act=fill][data-key='NWD-441'][data-field=ba]", "gabriela")
+    app.settle()
+    app.page.select_option("[data-act=fill][data-key='NWD-412'][data-field=dev]", "priya")
+    app.settle()
+    app.page.select_option("[data-act=fill][data-key='NWD-444'][data-field=sp]", "5")
+    app.settle()
+    check(app.state("S.plan.moves['NWD-4\"99'] && S.plan.moves['NWD-4\"99'].dir") == "in", "quoted key moved by keyboard")
+    # Jira changes them: replaced by Jira, with hostile names in the change list
+    issues = app.fixture("issues")
+    for i in issues["2600"]:
+        if i["key"] == "NWD-412":
+            i["dev"] = ["marc"]
+        if i["key"] == "NWD-441":
+            i["ba"] = ["karthik"]
+    app.set_fixture("issues", issues)
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=replaced]")
+    for label in ("2 · Resources & Leave", "3 · Capacity", "4 · Planning Calendar", "1 · Sprint Tickets", "JIRA Mapping"):
+        app.tab(label)
+        app.settle(200)
+    check(xss_count(app) == 0, "code ran in the planner %d time(s)" % xss_count(app))
+    check(app.page.query_selector("#scp-root img[src=x], #scp-root svg[onload]") is None, "an injected element reached the planner")
+    check("Priya<img" in app.text("#scp-root") or "Priya <img" in app.text("#scp-root") or "<img" in app.text("#scp-root"), "hostile text shown as text")
+
+
 if __name__ == "__main__":
     sys.exit(run(sys.argv[1] if len(sys.argv) > 1 else None))

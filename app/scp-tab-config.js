@@ -377,8 +377,8 @@
   function addHoliday(locId) {
     var root = SCP.state.root;
     var loc = findLoc(locId);
-    var date = root.querySelector('[data-hol-date="' + locId + '"]').value;
-    var name = root.querySelector('[data-hol-name="' + locId + '"]').value.trim();
+    var date = root.querySelector('[data-hol-date="' + ui.sel(locId) + '"]').value;
+    var name = root.querySelector('[data-hol-name="' + ui.sel(locId) + '"]').value.trim();
     var err = calc.validateHoliday(date, cfg().workingWeek);
     if (!err && !name) { err = 'Enter the holiday name'; }
     if (!err && loc.holidays.some(function (h) { return h.date === date; })) { err = calc.fmtDay(date) + ' is already a holiday here'; }

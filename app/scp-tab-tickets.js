@@ -854,7 +854,7 @@
         e.preventDefault();
         var key = row.getAttribute('data-key');
         tab.move(key);
-        var again = S().root.querySelector('tr[data-key="' + key + '"]');
+        var again = S().root.querySelector('tr[data-key="' + ui.sel(key) + '"]');
         if (again) { again.focus(); }
       }
     });

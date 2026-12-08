@@ -24,6 +24,12 @@
     });
   };
 
+  /** A value made safe inside a CSS attribute selector: a Jira key or user id may hold quotes. */
+  ui.sel = function (s) {
+    s = String(s === null || s === undefined ? '' : s);
+    return window.CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&');
+  };
+
   /** "19 Nov 2026, 18:55" from an ISO timestamp, in the viewer's time zone. */
   ui.fmtWhen = function (iso) {
     if (!iso) { return ''; }
@@ -157,6 +163,14 @@
   }
 
   /** Config with every key present; defaults follow the PRD (FR-5 to FR-7, FR-33 to FR-35). */
+  function normalisePublish(pub) {
+    var out = { parents: {} };
+    var src = (pub && pub.parents) || {};
+    Object.keys(src).forEach(function (k) { if (src[k]) { out.parents[k] = String(src[k]); } });
+    if (pub && pub.parentId) { out.parentId = String(pub.parentId); }
+    return out;
+  }
+
   app.normaliseConfig = function (c) {
     var calc = SCP.calc;
     c = c || {};
@@ -179,8 +193,10 @@
       locations: (c.locations || []).map(function (l) {
         return { id: l.id, name: l.name, holidays: (l.holidays || []).map(function (h) { return Object.assign({}, h); }) };
       }),
-      // Page ID of "Sprint plans - <Squad>", set by the first Publish (FR-29).
-      publish: { parentId: (c.publish && c.publish.parentId) || null }
+      // Page ID of each team's "Sprint plans - <Team>", set by its first Publish (FR-29: one parent
+      // per team). parentId is the single parent of a config saved before v0.11; Publish uses it
+      // for a team only when that page's title is the team's parent title, then files it by team.
+      publish: normalisePublish(c.publish)
     };
   };
 
@@ -347,7 +363,7 @@
         ui.esc(ui.fmtWhen(state.plan.loadedAt)) + '. Reload from Jira is disabled until the connection test in JIRA Mapping passes.</div>');
     }
     if (focusKey) {
-      var again = root.querySelector('[data-focus="' + focusKey + '"]');
+      var again = root.querySelector('[data-focus="' + ui.sel(focusKey) + '"]');
       if (again) {
         again.focus();
         // Select the content as Tab does, so typing replaces it instead of appending;

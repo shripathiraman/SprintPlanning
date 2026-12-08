@@ -252,7 +252,7 @@ def _(app):
     check("scp-view.js" not in app.attachment_names() if hasattr(app, "attachment_names") else True, "viewer not on the planning page")
     planning = json.loads(app.page.evaluate("() => localStorage.getItem('scp-mock-attachments')"))
     check(not any(n.startswith("scp-view") for n in planning), sorted(planning))
-    check(app.attachment("scp-config.json")["publish"] == {"parentId": parent["id"]}, "parent page ID kept in the config")
+    check(app.attachment("scp-config.json")["publish"] == {"parents": {"Squad Orion": parent["id"]}}, "parent page ID kept per team in the config")
     check(app.attachment("scp-plan.json")["published"]["pageId"] == sprint["id"], "sprint page ID kept with the plan")
     check(app.page.get_attribute("[data-test=published-link]", "href").endswith("pageId=" + sprint["id"]), "link")
 
@@ -391,6 +391,82 @@ def _(app):
     app.page.goto(app.base + "/tests/sprint-page.html?page=" + pid)
     app.page.wait_for_selector(".scpv-error")
     check("scp-snapshot.json is not attached" in app.text(".scpv-error"), app.text(".scpv-error"))
+
+
+# ---------------------------------------------------------------- R4 · one parent page per team (US-23 AC-5, FR-29)
+
+def two_teams():
+    """v0.11 config: Squad Orion on board 41, Squad Vega on board 44 with Anna and Chloe."""
+    cfg = saved_config()
+    for k in ("boardId", "boardName", "team"):
+        cfg["jira"].pop(k, None)
+    cfg["schemaVersion"] = 2
+    cfg["teams"] = [
+        {"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board"}], "members": []},
+        {"name": "Squad Vega", "boards": [{"id": 44, "name": "NWD Payments board"}],
+         "members": [{"id": "anna", "name": "Anna Schmit", "alloc": 100}, {"id": "chloe", "name": "Chloe", "alloc": 100}]},
+    ]
+    return cfg
+
+
+def vega_plan(app):
+    """Close the Orion plan and open Vega 13 for Squad Vega, with locations set, saved."""
+    issues = app.fixture("issues")
+    issues["4402"] = [{"key": "NWD-481", "summary": "Card scheme fee import", "type": "Story", "team": "Squad Vega", "sp": 3, "dev": ["anna"], "ba": ["chloe"]}]
+    app.set_fixture("issues", issues)
+    app.tab(TICKETS)
+    app.page.select_option("[data-act=team]", "Squad Vega")
+    app.page.wait_for_function("() => [...document.querySelector('[data-act=sprint]').options].some(o => o.value === '4402')")
+    app.on_dialog(accept=True)
+    app.page.select_option("[data-act=sprint]", "4402")
+    app.settle(300)
+    if app.page.locator("[data-act=new-plan]").count():
+        app.page.click("[data-act=new-plan]")
+    app.page.wait_for_selector("[data-test=plan-title] >> text=Vega 13")
+    app.tab(RESOURCES)
+    for pid in ("anna", "chloe"):
+        app.page.select_option("[data-act=location][data-id=%s]" % pid, "lu")
+        app.settle()
+    save_plan(app)
+
+
+@test("US-23 AC-5 One parent per team: Orion and Vega publish under their own 'Sprint plans' page")
+def _(app):
+    design_sprint(app, config=two_teams())
+    publish(app)
+    orion = page_by_title(app, "Sprint plans - Squad Orion")
+    check(len(orion) == 1, orion)
+    vega_plan(app)
+    publish(app)
+    vega = page_by_title(app, "Sprint plans - Squad Vega")
+    sprint = page_by_title(app, "Vega 13 - Squad Vega")
+    check(len(vega) == 1 and len(sprint) == 1, (vega, sprint))
+    check(sprint[0]["parentId"] == vega[0]["id"], "Vega 13 sits under Vega's parent")
+    check(page_by_title(app, "Sprint 26 - Squad Orion")[0]["parentId"] == orion[0]["id"], "Sprint 26 still under Orion's parent")
+    check(sorted(vega[0]["atts"]) == ["scp-view.css", "scp-view.js"], "Vega's parent has the viewer")
+    parents = app.attachment("scp-config.json")["publish"]["parents"]
+    check(parents == {"Squad Orion": orion[0]["id"], "Squad Vega": vega[0]["id"]}, parents)
+
+
+@test("US-23 AC-5 A config saved before v0.11 keeps its parent for its team, and only if the title matches")
+def _(app):
+    cfg = saved_config()
+    design_sprint(app, config=cfg, save=True)
+    publish(app)
+    pid = page_by_title(app, "Sprint plans - Squad Orion")[0]["id"]
+    # Pretend the config was saved by v0.10: one parentId and no per-team list.
+    c = app.attachment("scp-config.json")
+    c["publish"] = {"parentId": pid}
+    app.page.evaluate("(c) => { SCP.state.config = SCP.app.normaliseConfig(c); }", c)
+    check(app.state("S.config.publish.parentId") == pid and app.state("Object.keys(S.config.publish.parents).length") == 0, "migrated as legacy")
+    publish(app)
+    check(len(page_by_title(app, "Sprint plans - Squad Orion")) == 1, "no second Orion parent")
+    check(app.state("S.config.publish.parents['Squad Orion']") == pid and app.state("S.config.publish.parentId === undefined"), "filed by team")
+    # An old parent ID whose page has another title is not taken for this team.
+    app.page.evaluate("() => { SCP.state.config.publish = { parents: {}, parentId: '800001' }; }")
+    publish(app)
+    check(app.state("S.config.publish.parents['Squad Orion']") == pid, "found by title, not the old ID")
+    check(page_by_title(app, "Sprint 26 - Squad Orion")[0]["parentId"] == pid, "sprint page still under Orion's parent")
 
 
 if __name__ == "__main__":

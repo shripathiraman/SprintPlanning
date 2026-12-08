@@ -3,7 +3,7 @@
  *
  * Publish makes the plan readable by the whole team without exposing leave:
  *
- *   1. The parent page "Sprint plans - <Squad>" is found by the page ID stored
+ *   1. The team's parent page "Sprint plans - <Squad>" (one per team) is found by the page ID stored
  *      in the config, or by its title; the first Publish creates it next to
  *      the planning page.
  *   2. The read-only viewer (scp-view.css, scp-view.js) is written to that
@@ -336,15 +336,26 @@
     SCP.app.notice('info', ui.esc(text));
   }
 
-  /** The parent page "Sprint plans - <Squad>": stored ID, else by title, else created (FR-29). */
+  /**
+   * The team's parent page "Sprint plans - <Team>" (FR-29, US-23 AC-5): one per team.
+   * Its stored ID, else the single parent of an older config when its title is this
+   * team's, else a page with that title, else a new one. The ID is kept per team.
+   */
   function parentPage(here) {
     var cfg = S().config;
-    var stored = cfg.publish && cfg.publish.parentId;
+    cfg.publish = cfg.publish || { parents: {} };
+    cfg.publish.parents = cfg.publish.parents || {};
+    var team = publish.squad();
+    var stored = cfg.publish.parents[team];
+    var legacy = !stored && cfg.publish.parentId ? cfg.publish.parentId : null;
     var title = publish.parentTitle();
-    return (stored ? SCP.store.page(stored) : Promise.resolve(null)).then(function (p) {
+    var lookup = stored ? SCP.store.page(stored)
+      : legacy ? SCP.store.page(legacy).then(function (p) { return p && p.title === title ? p : null; })
+      : Promise.resolve(null);
+    return lookup.then(function (p) {
       if (p) { return p; }
       var ask = !stored ? Promise.resolve(true) : ui.confirm({ title: 'Parent page deleted', ok: 'Create a new parent page',
-        message: 'The parent page “' + title + '” that earlier plans were published under was deleted.\n\nCreate a new parent page?' });
+        message: 'The parent page “' + title + '” that earlier plans of ' + team + ' were published under was deleted.\n\nCreate a new parent page?' });
       return ask.then(function (yes) {
         if (!yes) { throw new Error('stopped: the parent page was deleted and no new one was created'); }
         return SCP.store.findPage(here.space, title);
@@ -353,13 +364,16 @@
         var under = here.ancestors.length ? here.ancestors[here.ancestors.length - 1].id : null;
         step('Creating the parent page “' + title + '”…');
         return SCP.store.createPage(here.space, title, under,
-          '<p>Published sprint plans of ' + ui.esc(publish.squad()) + '. Each child page is one sprint, published from the planning page.</p>');
+          '<p>Published sprint plans of ' + ui.esc(team) + '. Each child page is one sprint, published from the planning page.</p>');
       });
     }).then(function (p) {
-      if (cfg.publish && cfg.publish.parentId === p.id) { return p; }
-      // Remember the parent by ID, so a rename or move does not lose it (Edge Cases).
-      cfg.publish = { parentId: p.id };
-      return SCP.store.save('scp-config.json', cfg, S().configMeta ? S().configMeta.version : 0, { comment: 'Parent page of published sprint plans' })
+      var id = String(p.id);
+      var dropLegacy = cfg.publish.parentId && cfg.publish.parentId === id;
+      if (cfg.publish.parents[team] === id && !dropLegacy) { return p; }
+      // Remember each team's parent by ID, so a rename or move does not lose it (Edge Cases).
+      cfg.publish.parents[team] = id;
+      if (dropLegacy) { delete cfg.publish.parentId; }
+      return SCP.store.save('scp-config.json', cfg, S().configMeta ? S().configMeta.version : 0, { comment: 'Parent page of ' + team + '’s published sprint plans' })
         .then(function (meta) { S().configMeta = meta; return p; }, function () { return p; });
     });
   }

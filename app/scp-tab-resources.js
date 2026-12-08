@@ -415,7 +415,7 @@
       var v = ui.num(el.value);
       // A member's availability stays within their allocation to the team (FR-18).
       r.availability = v === null ? 0 : Math.max(0, Math.min(tab.maxAvailability(r.id), v));
-      var cell = S().root.querySelector('[data-net="' + r.id + '"]');
+      var cell = S().root.querySelector('[data-net="' + ui.sel(r.id) + '"]');
       if (cell) { cell.textContent = netText(r); }
       SCP.app.markDirty();
     } else if (act === 'note') {
