@@ -10,14 +10,14 @@ Scrum Masters commit sprints without knowing whether the people named on the tic
 
 ### Solution Summary
 
-A Sprint Capacity Planner embedded in a Confluence page, fed live from Jira. It has six tabs:
+A Sprint Capacity Planner embedded in a Confluence page, fed live from Jira. It has six tabs, numbered from 0:
 
-1. **Config**: define the Story Point to Man-Day (MD) bands, the team rules (BA/Dev split, working week, ceremony %, load thresholds) and the locations with their office holidays.
-2. **JIRA Mapping**: connect to Jira and test the connection, type the project key and fetch its project name, issue types, releases, teams and boards, choose the issue types and the release to plan, map fields, map team members with their allocation %, and map boards to teams.
-3. **Sprint Tickets**: pick a team and one of its boards' future sprints; the sprint's tickets and the team's backlog for the chosen release, with Dev, BA, Story Points and the derived Total, Dev and BA MD. Tickets move between sprint and backlog by drag and drop, and every sprint ticket's Dev, BA and Story Points can be set in the plan.
-4. **Resources & Leave**: the people on the sprint with role, location and availability %, a day-by-person leave grid, and the office holidays that fall in this sprint.
-5. **Capacity**: read-only calculation of gross capacity from sprint dates and resources, minus office holidays, personal leave, ceremonies and availability, giving net capacity per person and per role.
-6. **Planning Calendar**: a day-by-resource calendar where the SM places and drags work, sees each person's load against capacity, and gets a feasible / at-risk / not-feasible verdict for the sprint.
+- **0 · Config**: define the Story Point to Man-Day (MD) bands, the team rules (BA/Dev split, working week, ceremony %, load thresholds) and the locations with their office holidays.
+- **1 · JIRA Mapping**: connect to Jira and test the connection, type the project key and fetch its project name, issue types, releases, teams and boards, choose the issue types and the release to plan, map fields, map team members with their allocation %, and map boards to teams.
+- **2 · Sprint Tickets**: pick a team and one of its boards' future sprints; the sprint's tickets and the team's backlog for the chosen release, with Dev, BA, Story Points and the derived Total, Dev and BA MD. Tickets move between sprint and backlog by drag and drop, and every sprint ticket's Dev, BA and Story Points can be set in the plan.
+- **3 · Resources & Leave**: the people on the sprint with role, location and availability %, a day-by-person leave grid, and the office holidays that fall in this sprint.
+- **4 · Capacity Planning**: read-only calculation of gross capacity from sprint dates and resources, minus office holidays, personal leave, ceremonies and availability, giving net capacity per person and per role.
+- **5 · Planning Calendar**: a day-by-resource calendar where the SM places and drags work, sees each person's load against capacity, and gets a feasible / at-risk / not-feasible verdict for the sprint.
 
 The reference for look and behaviour is Bloompeak's [Sprint Capacity Planner for Jira](https://bloompeak.atlassian.net/wiki/spaces/DOC/pages/2651619334/Sprint+Capacity+Planner+for+jira). The difference: this one lives on Confluence and models the BA/Dev split of every ticket. It is built like the Release Impact Dashboard: an HTML macro on a planning page restricted to the SM and PO, reading Jira through the Confluence-Jira application link, and a read-only page per sprint that everyone can view.
 
@@ -258,7 +258,7 @@ Worked example: a sprint from 3 Aug to 21 Aug has 15 working days. With 5 resour
 
 ### User Experience
 
-All six screens are in the [screens folder](screens/), built with the sample Sprint 26 (4-22 Jan 2027, Squad Orion) whose numbers follow the Calculation Rules: [Config](screens/screen-0-config.png), [Sprint Tickets](screens/screen-1-sprint-tickets.png), [Resources & Leave](screens/screen-2-resources-leave.png), [Capacity](screens/screen-3-capacity.png), [Planning Calendar](screens/screen-4-planning-calendar.png), [Published sprint page](screens/screen-5-published-page.png). Where a screen and this PRD disagree, the PRD wins. The JIRA Mapping tab and the backlog table (v0.11) have no screen yet; they are to be added to the canvas in the existing style, and the Config and Sprint Tickets screens redrawn.
+All six screens are in the [screens folder](screens/), built with the sample Sprint 26 (4-22 Jan 2027, Squad Orion) whose numbers follow the Calculation Rules: [Config](screens/screen-0-config.png), [Sprint Tickets](screens/screen-1-sprint-tickets.png), [Resources & Leave](screens/screen-2-resources-leave.png), [Capacity Planning](screens/screen-3-capacity.png), [Planning Calendar](screens/screen-4-planning-calendar.png), [Published sprint page](screens/screen-5-published-page.png). Where a screen and this PRD disagree, the PRD wins. The JIRA Mapping tab and the backlog table (v0.11) have no screen yet; they are to be added to the canvas in the existing style, and the Config and Sprint Tickets screens redrawn.
 
 - The tabs run in working order and are numbered from 0: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar. Tabs 2-5 are disabled until JIRA Mapping passes the connection test. Inputs are edited in Config, JIRA Mapping, Tab 2 (moves and missing values) and Tab 3; Tab 4 only shows the result.
 - The sprint table and the backlog table use the same columns, so a dragged ticket keeps its row as it moves; while dragging, the table it can be dropped on is outlined.
