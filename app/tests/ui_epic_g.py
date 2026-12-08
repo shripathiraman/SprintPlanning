@@ -477,7 +477,7 @@ def _(app):
 def _(app):
     app.open("ok", attachments=att("scp-config.json", no_release()))
     fetched(app)
-    check(app.state("S.config.teams") == [{"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board"}], "members": []}],
+    check(app.state("S.config.teams") == [{"name": "Squad Orion", "jiraId": "10100", "boards": [{"id": 41, "name": "NWD Scrum board"}], "members": []}],
           app.state("S.config.teams"))
     row = app.text("[data-test=board-row][data-team='Squad Orion']")
     check("NWD Scrum board" in row, row)

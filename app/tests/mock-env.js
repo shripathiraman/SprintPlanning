@@ -263,19 +263,25 @@
     }
     var start = Number(params.get('startAt') || 0);
     var max = Number(params.get('maxResults') || 50);
-    var issues = all.slice(start, start + max).map(function (i) { return { key: i.key, fields: { customfield_11200: { value: i.team } } }; });
+    var issues = all.slice(start, start + max).map(function (i) { return { key: i.key, fields: { customfield_11200: teamValue(i.team) } }; });
     return { startAt: start, maxResults: max, total: all.length, issues: issues };
   }
+
+  /* Jira's IDs of the Team field's options (PRD v0.16: the JQL uses the ID). */
+  var TEAM_IDS = { 'Squad Orion': '10100', 'Squad Vega': '10101', 'Squad Lyra': '10102' };
+  function teamValue(name) { return TEAM_IDS[name] ? { value: name, id: TEAM_IDS[name] } : { value: name }; }
 
   /** Which tickets the JQL the planner sends keeps: issue types, team, release, not done. */
   function jqlFilter(jql) {
     var types = /issuetype in \(([^)]*)\)/.exec(jql);
     var typeList = types ? types[1].split(',').map(function (t) { return t.trim().replace(/^"|"$/g, ''); }) : null;
-    var team = /cf\[11200\] = "([^"]*)"/.exec(jql);
+    // Team by Jira's ID (cf[11200] = 10100) or, for a team Jira gave no ID, by name in quotes.
+    var team = /cf\[11200\] = (?:"([^"]*)"|(\d+))/.exec(jql);
+    var teamName = team ? (team[1] !== undefined ? team[1] : Object.keys(TEAM_IDS).filter(function (n) { return TEAM_IDS[n] === team[2]; })[0]) : null;
     var fix = /fixVersion = "?(\w+)"?/.exec(jql);
     var open = /statusCategory != Done/.test(jql);
     return function (i) {
-      return (!typeList || typeList.indexOf(i.type) !== -1) && (!team || i.team === team[1]) &&
+      return (!typeList || typeList.indexOf(i.type) !== -1) && (!team || i.team === teamName) &&
         (!fix || releaseOf(i) === fix[1]) && (!open || !i.done);
     };
   }
@@ -291,7 +297,7 @@
     if (fields.indexOf('customfield_10412') !== -1) { f.customfield_10412 = i.dev.length ? i.dev.map(user) : null; }
     if (fields.indexOf('customfield_10413') !== -1) { f.customfield_10413 = i.ba.length ? user(i.ba[0]) : null; }
     if (fields.indexOf('customfield_10002') !== -1) { f.customfield_10002 = i.sp; }
-    if (fields.indexOf('customfield_11200') !== -1) { f.customfield_11200 = { value: i.team }; }
+    if (fields.indexOf('customfield_11200') !== -1) { f.customfield_11200 = teamValue(i.team); }
     if (fields.indexOf('fixVersions') !== -1) {
       var r = releaseOf(i);
       f.fixVersions = r ? [{ id: r, name: FIX.versionNames[r] || r }] : [];

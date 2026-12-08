@@ -112,7 +112,7 @@
   function teamEntry(name) {
     var t = SCP.app.team(name);
     if (!t) {
-      t = { name: name, boards: [], members: [] };
+      t = { name: name, jiraId: SCP.jira.teamIds[name] || '', boards: [], members: [] };
       cfg().teams.push(t);
     }
     return t;
@@ -241,6 +241,11 @@
     if (!f || !key) { J().teams = []; return Promise.resolve([]); }
     return SCP.jira.teamValues(f.id, key).then(function (teams) {
       J().teams = teams;
+      // Keep Jira's ID with each mapped team, so the JQL uses the ID (PRD v0.16).
+      (cfg().teams || []).forEach(function (t) {
+        var id = SCP.jira.teamIds[t.name];
+        if (id) { t.jiraId = id; }
+      });
       return teams;
     });
   };

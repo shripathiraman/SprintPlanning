@@ -145,6 +145,7 @@
   function normaliseTeam(t) {
     return {
       name: String(t.name || ''),
+      jiraId: t.jiraId ? String(t.jiraId) : '',   // Jira's ID of the team, used in JQL (PRD v0.16)
       boards: (t.boards || []).map(function (b) { return { id: b.id, name: b.name || '' }; }),
       members: (t.members || []).map(function (m) { return { id: m.id, name: m.name || m.id, alloc: Number(m.alloc) || 0 }; })
     };

@@ -1078,6 +1078,20 @@
   jira.teamText = teamText;
 
   /**
+   * Jira's own ID of a Team field value (PRD v0.16): the option ID of a select
+   * list, or the team ID of a Team field. '' when Jira gives only text.
+   */
+  function teamId(v) {
+    if (v === null || v === undefined || typeof v !== 'object') { return ''; }
+    if (Array.isArray(v)) { return v.length ? teamId(v[0]) : ''; }
+    return v.id !== undefined && v.id !== null ? String(v.id) : '';
+  }
+  jira.teamId = teamId;
+
+  /** Names to Jira IDs of the teams found by the last teamValues call. */
+  jira.teamIds = {};
+
+  /**
    * Teams of a project (FR-34): the distinct values of the Team field on the
    * project's open tickets. The field's own list holds every team in Jira, so
    * it is not used. Reads at most 2,000 tickets, the Team field only.
@@ -1088,12 +1102,15 @@
     var base = '/rest/api/2/search?jql=' + encodeURIComponent(jql) + '&fields=' + encodeURIComponent(teamFieldId);
     var seen = {};
     var teams = [];
+    jira.teamIds = {};
     function next(startAt, guard) {
       return jira.get(base + '&startAt=' + startAt + '&maxResults=100').then(function (r) {
         var issues = (r && r.issues) || [];
         issues.forEach(function (i) {
-          var t = teamText((i.fields || {})[teamFieldId]).trim();
+          var v = (i.fields || {})[teamFieldId];
+          var t = teamText(v).trim();
           if (t && !seen[t]) { seen[t] = true; teams.push(t); }
+          if (t && !jira.teamIds[t] && teamId(v)) { jira.teamIds[t] = teamId(v); }
         });
         var done = startAt + issues.length;
         if (issues.length && done < ((r && r.total) || 0) && guard < 19) { return next(done, guard + 1); }
@@ -1148,8 +1165,20 @@
   jira.sprintJql = function (config, team) {
     var f = config.fields;
     var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
-    if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
+    if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + jira.teamJqlValue(config, team); }
     return jql;
+  };
+
+  /**
+   * The Team value in JQL (PRD v0.16): Jira's ID of the team, as saved with the
+   * team in the config or found by the last fetch; the name in quotes only
+   * when Jira has given no ID.
+   */
+  jira.teamJqlValue = function (config, team) {
+    var saved = (config.teams || []).filter(function (t) { return t.name === team; })[0];
+    var id = (saved && saved.jiraId) || jira.teamIds[team] || '';
+    if (!id) { return q(team); }
+    return /^\d+$/.test(id) ? id : q(id);
   };
 
   jira.sprintIssues = function (sprintId, config, team) {
@@ -2092,7 +2121,7 @@
   function teamEntry(name) {
     var t = SCP.app.team(name);
     if (!t) {
-      t = { name: name, boards: [], members: [] };
+      t = { name: name, jiraId: SCP.jira.teamIds[name] || '', boards: [], members: [] };
       cfg().teams.push(t);
     }
     return t;
@@ -2221,6 +2250,11 @@
     if (!f || !key) { J().teams = []; return Promise.resolve([]); }
     return SCP.jira.teamValues(f.id, key).then(function (teams) {
       J().teams = teams;
+      // Keep Jira's ID with each mapped team, so the JQL uses the ID (PRD v0.16).
+      (cfg().teams || []).forEach(function (t) {
+        var id = SCP.jira.teamIds[t.name];
+        if (id) { t.jiraId = id; }
+      });
       return teams;
     });
   };
@@ -5490,6 +5524,7 @@
   function normaliseTeam(t) {
     return {
       name: String(t.name || ''),
+      jiraId: t.jiraId ? String(t.jiraId) : '',   // Jira's ID of the team, used in JQL (PRD v0.16)
       boards: (t.boards || []).map(function (b) { return { id: b.id, name: b.name || '' }; }),
       members: (t.members || []).map(function (m) { return { id: m.id, name: m.name || m.id, alloc: Number(m.alloc) || 0 }; })
     };

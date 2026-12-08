@@ -116,7 +116,7 @@ def _(app):
     row = app.text("[data-test=sprint-jql-row]")
     n = app.state("S.plan.tickets.length")
     check("Sprint 26 (sprint 2600)" in row, row)
-    check('sprint = 2600 AND issuetype in ("Story","Bug") AND cf[11200] = "Squad Orion"' in row, row)
+    check('sprint = 2600 AND issuetype in ("Story","Bug") AND cf[11200] = 10100' in row, row)
     check(("%d ticket" % n) in row and "returned" in row, row)
 
 
@@ -129,7 +129,7 @@ def _(app):
     check(len(rows) == len(boards) and len(rows) > 0, rows)
     for b, r in zip(boards, rows):
         check(("(board %s)" % b) in r, r)
-        check('issuetype in ("Story","Bug") AND cf[11200] = "Squad Orion" AND fixVersion = 10012 AND statusCategory != Done' in r, r)
+        check('issuetype in ("Story","Bug") AND cf[11200] = 10100 AND fixVersion = 10012 AND statusCategory != Done' in r, r)
         check("returned" in r, r)
     rec = app.state("S.plan.jql.boards.map(b => b.count)")
     check(sum(rec) >= app.state("S.plan.backlog.length"), (rec, app.state("S.plan.backlog.length")))
@@ -157,6 +157,30 @@ def _(app):
     app.page.click("[data-act=reload]")
     app.page.wait_for_selector("[data-test=backlog-jql]")
     check(app.page.locator("[data-test=sprint-jql-row]").count() == 1, "back after Reload")
+
+
+@test("PRD v0.16 Team by Jira's ID: Fetch keeps each mapped team's ID and Save config stores it")
+def _(app):
+    start(app)
+    check(app.state("S.config.teams.map(t => [t.name, t.jiraId])") == [["Squad Orion", "10100"]], app.state("S.config.teams.map(t => [t.name, t.jiraId])"))
+    app.page.click("[data-act=save-config]")
+    app.page.wait_for_selector(".scp-notice >> text=Config saved")
+    saved = app.attachment("scp-config.json")
+    check([t.get("jiraId") for t in saved["teams"]] == ["10100"], saved["teams"])
+
+
+@test("PRD v0.16 The saved ID is used even before Fetch; a team Jira gave no ID falls back to its name in quotes")
+def _(app):
+    start(app)
+    got = app.page.evaluate("""() => {
+      const J = window.SCP.jira, c = window.SCP.state.config;
+      J.teamIds = {};
+      const saved = J.teamJqlValue(c, 'Squad Orion');
+      const noId = J.teamJqlValue({ teams: [{ name: 'Squad Lyra', jiraId: '' }] }, 'Squad Lyra');
+      const quoted = J.teamJqlValue({ teams: [{ name: 'X', jiraId: 'team-7' }] }, 'X');
+      return [saved, noId, quoted];
+    }""")
+    check(got == ["10100", '"Squad Lyra"', '"team-7"'], got)
 
 
 if __name__ == "__main__":
