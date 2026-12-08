@@ -19,7 +19,7 @@ def tabs_disabled(app):
 
 # ---------------------------------------------------------------- US-01
 
-@test("US-01 AC-1 Success: 'Connected as <name>' and Tabs 1-4 available")
+@test("US-01 AC-1 Success: 'Connected as <name>' and Tabs 2-5 available")
 def _(app):
     app.open("ok")
     app.mapping()
@@ -32,7 +32,7 @@ def _(app):
     app.page.wait_for_selector("[data-test=conn-status] >> text=Connected as")
 
 
-@test("US-01 AC-2 Not authorised: message with the step to authorise, Tabs 1-4 disabled")
+@test("US-01 AC-2 Not authorised: message with the step to authorise, Tabs 2-5 disabled")
 def _(app):
     app.open("unauthorised", wait_connected=False)
     app.mapping()
@@ -41,7 +41,7 @@ def _(app):
     href = app.page.get_attribute("[data-test=authorise]", "href")
     check("login-dance/authorize" in href, href)
     check(tabs_disabled(app), "tabs should stay disabled")
-    app.page.click(".scp-tab >> text=1 · Sprint Tickets", force=True)
+    app.page.click(".scp-tab >> text=2 · Sprint Tickets", force=True)
     check(app.state("S.tab") == "mapping", "a disabled tab must not open")
 
 
@@ -180,7 +180,7 @@ def _(app):
     app.page.uncheck("[data-act=issuetype][value=Bug]")
     app.settle()
     check(app.state("S.config.jira.issueTypes") == ["Story"], app.state("S.config.jira.issueTypes"))
-    # The Tab 1 half (no Bug ticket listed) is tested in ui_epic_b.py.
+    # The Tab 2 half (no Bug ticket listed) is tested in ui_epic_b.py.
 
 
 @test("US-02 The key is upper-cased as typed; Enter fetches too")

@@ -1,5 +1,5 @@
 """
-tests/ui_epic_c.py — TEST ONLY. Browser tests for Epic C · Tab 2 Resources & Leave (US-12 to US-14).
+tests/ui_epic_c.py — TEST ONLY. Browser tests for Epic C · Tab 3 Resources & Leave (US-12 to US-14).
 Run: python3 tests/ui_epic_c.py
 """
 import sys
@@ -7,13 +7,13 @@ import sys
 from fixtures import att, last_plan, saved_config
 from uitest import check, run, test
 
-TICKETS = "1 · Sprint Tickets"
-RESOURCES = "2 · Resources & Leave"
-CAPACITY = "3 · Capacity"
+TICKETS = "2 · Sprint Tickets"
+RESOURCES = "3 · Resources & Leave"
+CAPACITY = "4 · Capacity Planning"
 
 
 def start(app, with_last_plan=True, config=None, issues_change=None):
-    """Saved config (+ a saved Sprint 25 plan), then New Sprint Planning for Sprint 26, then Tab 2."""
+    """Saved config (+ a saved Sprint 25 plan), then New Sprint Planning for Sprint 26, then Tab 3."""
     a = att("scp-config.json", config or saved_config())
     if with_last_plan:
         a.update(att("scp-plan.json", last_plan()))
@@ -123,7 +123,7 @@ def _(app):
     check("Chloe" not in [x["name"] for x in rows(app)], "stays removed after Reload")
 
 
-@test("US-12 AC-2 A person new on the tickets after Reload joins Tab 2 with the tag")
+@test("US-12 AC-2 A person new on the tickets after Reload joins Tab 3 with the tag")
 def _(app):
     start(app)
     issues = app.fixture("issues")
@@ -139,7 +139,7 @@ def _(app):
     check(chloe and chloe[0]["tag"] and chloe[0]["role"] == "Dev", rows(app))
 
 
-@test("US-12 AC-3 A resource with no location blocks Tab 3 until one is set")
+@test("US-12 AC-3 A resource with no location blocks Tab 4 until one is set")
 def _(app):
     start(app, with_last_plan=False)
     check("Set a location for Lorenzo" in app.text("[data-test=location-missing]"), app.text("[data-test=resources]"))
@@ -148,13 +148,13 @@ def _(app):
     check("location for every resource" in t and "Lorenzo" in t and "Karthik" in t, t)
     app.page.click("[data-goto=resources]")
     app.settle()
-    check(app.state("S.tab") == "resources", "button opens Tab 2")
+    check(app.state("S.tab") == "resources", "button opens Tab 3")
     for pid, loc in [("lorenzo", "lu"), ("marc", "lu"), ("priya", "ch"), ("gabriela", "lu"), ("karthik", "ch")]:
         app.page.select_option("[data-act=location][data-id=%s]" % pid, loc)
         app.settle()
     check(app.page.locator("[data-test=location-missing]").count() == 0, "message gone")
     app.tab(CAPACITY)
-    check(app.page.locator("[data-test=blocked]").count() == 0, "Tab 3 no longer blocked")
+    check(app.page.locator("[data-test=blocked]").count() == 0, "Tab 4 no longer blocked")
 
 
 @test("US-12 AC-4 Marc set to 80%: his net MD updates on the row while typing")

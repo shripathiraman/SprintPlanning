@@ -1,13 +1,13 @@
 /*
- * scp-tab-capacity.js — Sprint Capacity Planner · Tab 3 Capacity (US-15)
+ * scp-tab-capacity.js — Sprint Capacity Planner · Tab 4 Capacity Planning (US-15)
  *
  * Read-only: shows how gross capacity becomes net capacity per person, per
  * role and for the sprint (FR-14, FR-16, FR-19). Every figure comes from
- * SCP.calc.capacitySummary; every input is edited in Config or Tab 2, so this
- * tab has no field of its own. "Edit resources & leave" opens Tab 2.
+ * SCP.calc.capacitySummary; every input is edited in Config or Tab 3, so this
+ * tab has no field of its own. "Edit resources & leave" opens Tab 3.
  *
- * Planned MD per person is the ticket load from Tab 1 (Dev MD on the
- * Contributor, BA MD on the Backup Assignee); Tab 4 drags will change it.
+ * Planned MD per person is the ticket load from Tab 2 (Dev MD on the
+ * Contributor, BA MD on the Backup Assignee); Tab 5 drags will change it.
  */
 (function (SCP) {
   'use strict';
@@ -175,7 +175,7 @@
     if (!p) {
       SCP.app.planHead(head, { lead: lead });
       body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2>' +
-        '<p class="scp-muted">Open a plan in 1 · Sprint Tickets first.</p></div>';
+        '<p class="scp-muted">Open a plan in 2 · Sprint Tickets first.</p></div>';
     } else {
       if (SCP.tabs.resources && SCP.tabs.resources.sync(p, null)) { SCP.app.markDirty(); }
       var sum = calc.capacitySummary(p, cfg());
@@ -190,7 +190,7 @@
       body.innerHTML = sum.rows.length
         ? renderStrip(sum) + renderTable(sum) + renderRoles(sum)
         : '<div class="scp-card scp-empty" data-test="no-resources"><h2>No resources yet</h2>' +
-          '<p class="scp-muted">Add the people on this sprint in 2 · Resources &amp; Leave.</p></div>';
+          '<p class="scp-muted">Add the people on this sprint in 3 · Resources &amp; Leave.</p></div>';
     }
     head.querySelector('[data-act="edit-resources"]').addEventListener('click', function () { SCP.app.setTab('resources'); });
   };

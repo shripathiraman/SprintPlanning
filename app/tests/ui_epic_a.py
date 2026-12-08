@@ -111,11 +111,11 @@ def _(app):
 
 # ---------------------------------------------------------------- US-05
 
-@test("US-05 AC-1 Ceremony % empty: Tabs 3 and 4 blocked with a message pointing to Config")
+@test("US-05 AC-1 Ceremony % empty: Tabs 4 and 5 blocked with a message pointing to Config")
 def _(app):
     app.open("ok")
     check("Required" in app.text("[data-test=ceremony-msg]"), "required hint")
-    for label in ["3 · Capacity", "4 · Planning Calendar"]:
+    for label in ["4 · Capacity Planning", "5 · Planning Calendar"]:
         app.tab(label)
         t = app.text("[data-test=blocked]")
         check("ceremony %" in t and "Config" in t, t)
@@ -125,7 +125,7 @@ def _(app):
     app.page.fill("[data-act=ceremony]", "15")
     app.page.press("[data-act=ceremony]", "Tab")
     app.settle()
-    app.tab("3 · Capacity")
+    app.tab("4 · Capacity Planning")
     check(app.page.locator("[data-test=blocked]").count() == 0, "no longer blocked")
 
 
@@ -137,7 +137,7 @@ def _(app):
     app.settle()
     check("OK 80–110%" in app.text("[data-test=ok-band]"), app.text("[data-test=ok-band]"))
     check(app.state("S.config.thresholds.over") == 110, "threshold in config")
-    # Row badges recolouring in Tab 4 is tested with US-16; the colour rule is unit-tested.
+    # Row badges recolouring in Tab 5 is tested with US-16; the colour rule is unit-tested.
 
 
 @test("US-05 AC-3 Save config, reload: values persist and show last editor and date")

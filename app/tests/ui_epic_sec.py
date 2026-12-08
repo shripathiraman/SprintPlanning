@@ -59,22 +59,22 @@ def _(app):
     app.page.evaluate("v => localStorage.setItem('scp-mock-user', v)", "Tester " + EVIL)
     app.reload()
     app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
-    for label in ("Config", "JIRA Mapping"):
+    for label in ("0 · Config", "1 · JIRA Mapping"):
         app.tab(label)
     # Open the Sprint 26 plan (a dialog shows the old plan's sprint name)
-    app.tab("1 · Sprint Tickets")
+    app.tab("2 · Sprint Tickets")
     app.on_dialog(accept=True)
     app.page.select_option("[data-act=sprint]", "2600")
     app.page.wait_for_selector("[data-test=tickets]")
     # A note typed by the user
-    app.tab("2 · Resources & Leave")
+    app.tab("3 · Resources & Leave")
     app.page.fill("[data-act=note][data-id=marc]", "Support " + EVIL)
     app.page.press("[data-act=note][data-id=marc]", "Tab")
     app.settle()
-    for label in ("3 · Capacity", "4 · Planning Calendar", "1 · Sprint Tickets", "Config", "JIRA Mapping"):
+    for label in ("4 · Capacity Planning", "5 · Planning Calendar", "2 · Sprint Tickets", "0 · Config", "1 · JIRA Mapping"):
         app.tab(label)
         app.settle(200)
-    app.tab("4 · Planning Calendar")
+    app.tab("5 · Planning Calendar")
     app.page.click("[data-card]")              # selected-ticket panel
     app.settle(200)
     app.page.click("[data-act=save-plan]")
@@ -111,7 +111,7 @@ def publish_saved(app):
     a.update(att("scp-plan.json", last_plan()))
     app.open("ok", attachments=a)
     app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
-    app.tab("1 · Sprint Tickets")
+    app.tab("2 · Sprint Tickets")
     app.on_dialog(accept=True)
     app.page.select_option("[data-act=sprint]", "2600")
     app.page.wait_for_selector("[data-test=tickets]")
@@ -181,7 +181,7 @@ def _(app):
     app.set_fixture("backlog", b)
     app.reload()
     app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
-    app.tab("1 · Sprint Tickets")
+    app.tab("2 · Sprint Tickets")
     app.page.select_option("[data-act=sprint]", "2600")
     app.settle()
     app.page.click("[data-act=new-plan]")
@@ -210,7 +210,7 @@ def _(app):
     app.set_fixture("issues", issues)
     app.page.click("[data-act=reload]")
     app.page.wait_for_selector("[data-test=replaced]")
-    for label in ("2 · Resources & Leave", "3 · Capacity", "4 · Planning Calendar", "1 · Sprint Tickets", "JIRA Mapping"):
+    for label in ("3 · Resources & Leave", "4 · Capacity Planning", "5 · Planning Calendar", "2 · Sprint Tickets", "1 · JIRA Mapping"):
         app.tab(label)
         app.settle(200)
     check(xss_count(app) == 0, "code ran in the planner %d time(s)" % xss_count(app))

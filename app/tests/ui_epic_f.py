@@ -12,10 +12,10 @@ import sys
 from fixtures import att, last_plan, saved_config
 from uitest import check, run, test
 
-TICKETS = "1 · Sprint Tickets"
-RESOURCES = "2 · Resources & Leave"
-CAPACITY = "3 · Capacity"
-CALENDAR = "4 · Planning Calendar"
+TICKETS = "2 · Sprint Tickets"
+RESOURCES = "3 · Resources & Leave"
+CAPACITY = "4 · Capacity Planning"
+CALENDAR = "5 · Planning Calendar"
 TABS = [TICKETS, RESOURCES, CAPACITY, CALENDAR]
 
 
@@ -92,7 +92,7 @@ def set_sprint_state(app, sprint_id, state):
 
 # ---------------------------------------------------------------- US-20
 
-@test("US-20 AC-1 One save keeps a Tab 1 dropdown choice, Tab 2 leave and a Tab 4 move after a page reload")
+@test("US-20 AC-1 One save keeps a Tab 2 dropdown choice, Tab 3 leave and a Tab 5 move after a page reload")
 def _(app):
     design_sprint(app, save=False)
     app.tab(TICKETS)
@@ -111,7 +111,7 @@ def _(app):
     check({"key": "NWD-441", "role": "dev", "person": "lorenzo", "start": 11.5} in p["cards"], p["cards"])
 
 
-@test("US-20 AC-2 Save plan and Publish sit in the same place on Tabs 1 to 4")
+@test("US-20 AC-2 Save plan and Publish sit in the same place on Tabs 2 to 5")
 def _(app):
     design_sprint(app)
     boxes = []

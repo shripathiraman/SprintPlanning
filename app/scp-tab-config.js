@@ -37,7 +37,7 @@
   /* Links from other tabs                                               */
   /* ------------------------------------------------------------------ */
 
-  /** Bring the Locations & office holidays card into view (link from Tab 2, US-14 AC-3). */
+  /** Bring the Locations & office holidays card into view (link from Tab 3, US-14 AC-3). */
   tab.showLocations = function () {
     setTimeout(function () {
       var el = SCP.state.root && SCP.state.root.querySelector('#scp-locations');

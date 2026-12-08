@@ -361,7 +361,7 @@
       return { cls: 'ok', title: 'Connected as ' + ui.esc(conn.user), detail: ui.esc(SCP.jira.hostName()) + ' · via Confluence application link · no API token stored' };
     }
     if (conn.status === 'idle' || !e) {
-      return { cls: 'neutral', title: 'Not tested yet', detail: 'Tabs 1–4 open once the connection test passes.' };
+      return { cls: 'neutral', title: 'Not tested yet', detail: 'Tabs 2–5 open once the connection test passes.' };
     }
     if (e.kind === 'notAuthorised') {
       return {

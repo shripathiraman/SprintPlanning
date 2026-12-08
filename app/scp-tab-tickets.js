@@ -1,5 +1,5 @@
 /*
- * scp-tab-tickets.js — Sprint Capacity Planner · Tab 1 Sprint Tickets (US-07 to US-11, US-28, US-29)
+ * scp-tab-tickets.js — Sprint Capacity Planner · Tab 2 Sprint Tickets (US-07 to US-11, US-28, US-29)
  *
  * Team picker, then the future sprints of that team's boards and New Sprint
  * Planning (FR-9), sprint header (FR-10), sprint table with Release and MD
@@ -474,7 +474,7 @@
       p.changes = changes;
       if (!p.squad) { p.squad = team; }
       p.sprint = sprint;
-      // People new on the tickets join Tab 2, tagged when outside the team (US-12 AC-2).
+      // People new on the tickets join Tab 3, tagged when outside the team (US-12 AC-2).
       if (SCP.tabs.resources) { SCP.tabs.resources.sync(p, null); }
       if (SCP.tabs.calendar && SCP.tabs.calendar.afterReload) { SCP.tabs.calendar.afterReload(p, oldSprint); }
       view.busy = false;

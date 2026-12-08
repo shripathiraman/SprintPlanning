@@ -1,5 +1,5 @@
 """
-tests/ui_epic_b.py — TEST ONLY. Browser tests for Epic B · Tab 1 Sprint Tickets (US-07 to US-11).
+tests/ui_epic_b.py — TEST ONLY. Browser tests for Epic B · Tab 2 Sprint Tickets (US-07 to US-11).
 Run: python3 tests/ui_epic_b.py
 """
 import sys
@@ -7,11 +7,11 @@ import sys
 from uitest import check, run, test
 from fixtures import att, saved_config
 
-TICKETS = "1 · Sprint Tickets"
+TICKETS = "2 · Sprint Tickets"
 
 
 def start(app, config=None, **kw):
-    """Open the page with a saved Squad Orion config and go to Tab 1."""
+    """Open the page with a saved Squad Orion config and go to Tab 2."""
     app.open("ok", attachments=att("scp-config.json", config or saved_config()), **kw)
     app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
     app.tab(TICKETS)
@@ -166,7 +166,7 @@ def _(app):
     check(a.get_attribute("target") == "_blank", "opens in a new tab")
 
 
-@test("US-02 AC-3 / FR-3 Unticking Bug: no Bug tickets in Tab 1; Task and other squads never load")
+@test("US-02 AC-3 / FR-3 Unticking Bug: no Bug tickets in Tab 2; Task and other squads never load")
 def _(app):
     start(app)
     open_plan(app)
@@ -328,7 +328,7 @@ def _(app):
     check("NWD-438" not in app.text("[data-test=tickets]"), "row gone")
 
 
-@test("US-11 AC-3 (Tab 1 part) Sprint end moved earlier: change listed, working days recalculated")
+@test("US-11 AC-3 (Tab 2 part) Sprint end moved earlier: change listed, working days recalculated")
 def _(app):
     start(app)
     open_plan(app)

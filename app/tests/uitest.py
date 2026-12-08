@@ -137,7 +137,7 @@ class App:
 
     def mapping(self):
         """Open the JIRA Mapping tab (connection, project, fields, members, boards)."""
-        self.tab("JIRA Mapping")
+        self.tab("1 · JIRA Mapping")
 
     def settle(self, ms=150):
         self.page.wait_for_timeout(ms)

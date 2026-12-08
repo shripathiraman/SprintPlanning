@@ -2,7 +2,7 @@
 
 Nov 19, 2026 · @Shripathi Raman R
 
-Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.12](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
+Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.13](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
 
 ## Story index
 
@@ -85,8 +85,8 @@ Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The scr
 
 **Acceptance criteria**
 
-- **AC-1 Ceremony required** — **Given** ceremony % is empty, **when** I open Tab 3 or 4, **then** they are blocked with a message pointing to Config.
-- **AC-2 Thresholds recolour** — **Given** I change "overloaded" from 100% to 110%, **when** I return to Tab 4, **then** row badges recolour.
+- **AC-1 Ceremony required** — **Given** ceremony % is empty, **when** I open Tab 4 or 5, **then** they are blocked with a message pointing to Config.
+- **AC-2 Thresholds recolour** — **Given** I change "overloaded" from 100% to 110%, **when** I return to Tab 5, **then** row badges recolour.
 - **AC-3 Saved** — **Given** I click Save config, **when** I reload the page, **then** values persist and show last editor and date.
 
 **Dependencies.** US-01.
@@ -99,7 +99,7 @@ Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The scr
 
 **As a** Scrum Master, **I want** each location's yearly office holidays kept in one place, **so that** people in Luxembourg and Chennai lose only their own holidays.
 
-**Context.** FR-27. Edited only in Config; Tab 2 shows the ones that fall in the sprint (US-14).
+**Context.** FR-27. Edited only in Config; Tab 3 shows the ones that fall in the sprint (US-14).
 
 **Acceptance criteria**
 
@@ -113,7 +113,7 @@ Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The scr
 
 ## Epic G — JIRA Mapping
 
-The JIRA Mapping tab sits between Config and Sprint Tickets (PRD v0.11). Its five cards, in order: Jira connection (US-01), Project & team (US-02, US-25), Field mapping (US-03), Team members (US-26), Team & board mapping (US-27). Saved with Save config. Tabs 1-4 stay disabled until US-01 passes.
+The JIRA Mapping tab sits between Config and Sprint Tickets (PRD v0.11). Its five cards, in order: Jira connection (US-01), Project & team (US-02, US-25), Field mapping (US-03), Team members (US-26), Team & board mapping (US-27). Saved with Save config. Tabs 2-5 stay disabled until US-01 passes.
 
 Screen design: none yet; to be added to the design canvas in the existing style. Until then the PRD is the reference.
 
@@ -129,10 +129,10 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 
 **Acceptance criteria**
 
-- **AC-1 Success** — **Given** Confluence is linked to Jira and I am authorised on the link, **when** I click Test connection, **then** I see "Connected as \<my name>" and Tabs 1-4 become available.
-- **AC-2 Not authorised** — **Given** I have not yet authorised the link, **when** I test, **then** I see a message saying so with an Allow access link (or the step to authorise), and Tabs 1-4 stay disabled.
-- **AC-3 Link missing** — **Given** Confluence is not linked to any Jira, **when** I test, **then** the message says the link is not configured and whom to contact, and Tabs 1-4 stay disabled.
-- **AC-4 Proxy blocked** — **Given** Confluence refuses to pass calls to Jira, **when** I test, **then** the message says so and whom to contact, and Tabs 1-4 stay disabled.
+- **AC-1 Success** — **Given** Confluence is linked to Jira and I am authorised on the link, **when** I click Test connection, **then** I see "Connected as \<my name>" and Tabs 2-5 become available.
+- **AC-2 Not authorised** — **Given** I have not yet authorised the link, **when** I test, **then** I see a message saying so with an Allow access link (or the step to authorise), and Tabs 2-5 stay disabled.
+- **AC-3 Link missing** — **Given** Confluence is not linked to any Jira, **when** I test, **then** the message says the link is not configured and whom to contact, and Tabs 2-5 stay disabled.
+- **AC-4 Proxy blocked** — **Given** Confluence refuses to pass calls to Jira, **when** I test, **then** the message says so and whom to contact, and Tabs 2-5 stay disabled.
 
 **Design notes.** Green status box with the user's name; red box with the reason (see the Config screen on the design canvas).
 
@@ -273,13 +273,13 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 
 **Out of scope.** Boards of other projects.
 
-## Epic B — Tab 1 Sprint Tickets
+## Epic B — Tab 2 Sprint Tickets
 
-Tab 1 turns the chosen team's future sprint into man-days per role, beside the team's backlog for the release (PRD v0.11). Moves and values set here live in the plan only; nothing here writes to Jira (write-back is the next MVP).
+Tab 2 turns the chosen team's future sprint into man-days per role, beside the team's backlog for the release (PRD v0.11). Moves and values set here live in the plan only; nothing here writes to Jira (write-back is the next MVP).
 
-Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) — sprint header (US-07), ticket table (US-08), flag panel (US-09), Contributor dropdown on NWD-418 (US-10), change list and Reload (US-11). The team picker, the backlog table (US-28), highlights (US-29), drag between tables (US-30) and editable cells (US-31) are not drawn yet; the screen is to be redrawn in the existing style.
+Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) — sprint header (US-07), ticket table (US-08), flag panel (US-09), Contributor dropdown on NWD-418 (US-10), change list and Reload (US-11). The team picker, the backlog table (US-28), highlights (US-29), drag between tables (US-30) and editable cells (US-31) are not drawn yet; the screen is to be redrawn in the existing style.
 
-![Tab 1 Sprint Tickets screen](screens/screen-1-sprint-tickets.png)
+![Tab 2 Sprint Tickets screen](screens/screen-1-sprint-tickets.png)
 
 ### US-07 · Pick a team and open a plan for a future sprint of its boards
 
@@ -296,7 +296,7 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 - **AC-1 Team first** — **Given** Orion and Vega are mapped and only Orion has a board, **when** I open Sprint Tickets, **then** I can pick Orion only, and the sprint selector stays empty until I do.
 - **AC-2 Future only** — **Given** Orion's boards have active, future and closed sprints, **when** I open the sprint selector, **then** only future sprints are listed; the active sprint never appears.
 - **AC-3 Shared sprint** — **Given** two of Orion's boards share Sprint 26, **when** I open the selector, **then** Sprint 26 appears once.
-- **AC-4 Header** — **Given** I open a plan for 3-21 Aug, **when** Tab 1 loads, **then** the header shows name, goal, dates and 15 working days.
+- **AC-4 Header** — **Given** I open a plan for 3-21 Aug, **when** Tab 2 loads, **then** the header shows name, goal, dates and 15 working days.
 - **AC-5 One open plan** — **Given** a plan is already open, **when** I start another, **then** I am asked to close the current plan first.
 
 **Dependencies.** US-05, US-27.
@@ -335,12 +335,12 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **Acceptance criteria**
 
-- **AC-1 No SP** — **Given** a ticket has no Story Points, **when** Tab 1 loads, **then** it is flagged, counts 0 MD and its card sits greyed in Unassigned.
+- **AC-1 No SP** — **Given** a ticket has no Story Points, **when** Tab 2 loads, **then** it is flagged, counts 0 MD and its card sits greyed in Unassigned.
 - **AC-2 No BA** — **Given** a 2 SP ticket has a Dev but no BA, **when** it loads, **then** Dev 1.8 MD stays on the Dev and BA 1.2 MD goes to Unassigned.
 - **AC-3 Outside bands** — **Given** SP 13 with bands only up to 8, **when** it loads, **then** it is flagged "SP outside bands" and counts 0 MD.
 - **AC-4 Count** — **Given** flags exist, **when** I view the tab, **then** a summary states how many tickets are flagged and why.
 
-**Design notes.** SM convention (agreed 20 Nov 2026): when one person does both the Dev and the BA work on a ticket, name them in both Contributor and Backup Assignee. Leaving Backup Assignee blank flags the ticket "no BA" and sends its BA MD to Unassigned (AC-2), so that person's load would be understated. With the same person in both fields, both cards sit on their row and their load counts both (PRD Edge Cases). Set that person's role to Both in Tab 2, so their net capacity counts half toward Dev and half toward BA (Calculation Rules, default 50 / 50).
+**Design notes.** SM convention (agreed 20 Nov 2026): when one person does both the Dev and the BA work on a ticket, name them in both Contributor and Backup Assignee. Leaving Backup Assignee blank flags the ticket "no BA" and sends its BA MD to Unassigned (AC-2), so that person's load would be understated. With the same person in both fields, both cards sit on their row and their load counts both (PRD Edge Cases). Set that person's role to Both in Tab 3, so their net capacity counts half toward Dev and half toward BA (Calculation Rules, default 50 / 50).
 
 **Dependencies.** US-08.
 
@@ -352,14 +352,14 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **As a** Scrum Master, **I want** to choose which listed person a multi-person ticket is planned on, **so that** the load lands on whoever actually does the work.
 
-**Context.** FR-32. Default is the first name listed; a drag in Tab 4 always wins over the dropdown. Since v0.8 the dropdown is the US-31 cell: it lists the ticket's people first, then the team's members; picking another listed person is this story's choice, picking a member not on the ticket is a change in the plan (US-31).
+**Context.** FR-32. Default is the first name listed; a drag in Tab 5 always wins over the dropdown. Since v0.8 the dropdown is the US-31 cell: it lists the ticket's people first, then the team's members; picking another listed person is this story's choice, picking a member not on the ticket is a change in the plan (US-31).
 
 **Acceptance criteria**
 
-- **AC-1 Default** — **Given** Contributor holds A and B, **when** Tab 1 loads, **then** a dropdown shows A selected and the ticket is planned on A.
+- **AC-1 Default** — **Given** Contributor holds A and B, **when** Tab 2 loads, **then** a dropdown shows A selected and the ticket is planned on A.
 - **AC-2 Pick** — **Given** I pick B and save the plan, **when** I reload, **then** the ticket is still planned on B.
 - **AC-3 Removed in Jira** — **Given** B is removed from the field in Jira, **when** I reload, **then** the ticket returns to A and Reload lists the change.
-- **AC-4 Calendar wins** — **Given** I drag the Dev card to C in Tab 4, **when** I return to Tab 1, **then** the cell shows C, marked "moved in calendar".
+- **AC-4 Calendar wins** — **Given** I drag the Dev card to C in Tab 5, **when** I return to Tab 2, **then** the cell shows C, marked "moved in calendar".
 
 **Dependencies.** US-03, US-17 for AC-4.
 
@@ -486,13 +486,13 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **Out of scope.** Writing values to Jira (next MVP); searching for any Jira user in the cell (only the team and the ticket's people are offered).
 
-## Epic C — Tab 2 Resources & Leave
+## Epic C — Tab 3 Resources & Leave
 
-Tab 2 holds every per-sprint input about people. Leave is personal data and stays on the restricted planning page (US-22).
+Tab 3 holds every per-sprint input about people. Leave is personal data and stays on the restricted planning page (US-22).
 
-Screen design: [Tab 2 · Resources & Leave](screens/screen-2-resources-leave.png) — resource table (US-12), clickable leave grid (US-13), holidays in this sprint and one-off form (US-14).
+Screen design: [Tab 3 · Resources & Leave](screens/screen-2-resources-leave.png) — resource table (US-12), clickable leave grid (US-13), holidays in this sprint and one-off form (US-14).
 
-![Tab 2 Resources and Leave screen](screens/screen-2-resources-leave.png)
+![Tab 3 Resources and Leave screen](screens/screen-2-resources-leave.png)
 
 ### US-12 · Manage resources, role, location and availability
 
@@ -506,12 +506,12 @@ Screen design: [Tab 2 · Resources & Leave](screens/screen-2-resources-leave.png
 
 **Acceptance criteria**
 
-- **AC-1 Pre-filled** — **Given** the sprint's tickets name five people, **when** Tab 2 opens, **then** each appears once with role and location from the last plan.
-- **AC-2 Not in team** — **Given** a ticket names someone outside the team, **when** Tab 2 opens, **then** that person shows a "not in team" tag to confirm or remove.
-- **AC-3 Members with no ticket** — **Given** Gabriela is an Orion member with no sprint ticket, **when** Tab 2 opens, **then** she is listed.
-- **AC-4 Allocation** — **Given** Marc is 50% in Orion, **when** Tab 2 opens, **then** his availability starts at 50% and cannot be set above 50%; someone who is not a member starts at 100%.
-- **AC-5 Follows moves** — **Given** I moved Lorenzo's only ticket to the backlog (US-30), **when** Tab 2 opens, **then** Lorenzo is listed only if he is an Orion member.
-- **AC-6 Location required** — **Given** a resource has no location, **when** I open Tab 3, **then** capacity is blocked until one is set.
+- **AC-1 Pre-filled** — **Given** the sprint's tickets name five people, **when** Tab 3 opens, **then** each appears once with role and location from the last plan.
+- **AC-2 Not in team** — **Given** a ticket names someone outside the team, **when** Tab 3 opens, **then** that person shows a "not in team" tag to confirm or remove.
+- **AC-3 Members with no ticket** — **Given** Gabriela is an Orion member with no sprint ticket, **when** Tab 3 opens, **then** she is listed.
+- **AC-4 Allocation** — **Given** Marc is 50% in Orion, **when** Tab 3 opens, **then** his availability starts at 50% and cannot be set above 50%; someone who is not a member starts at 100%.
+- **AC-5 Follows moves** — **Given** I moved Lorenzo's only ticket to the backlog (US-30), **when** Tab 3 opens, **then** Lorenzo is listed only if he is an Orion member.
+- **AC-6 Location required** — **Given** a resource has no location, **when** I open Tab 4, **then** capacity is blocked until one is set.
 - **AC-7 Live net** — **Given** I set Marc to 80%, **when** the value changes, **then** his net MD updates on the row.
 
 **Design notes.** Resources & Leave screen on the design canvas.
@@ -536,7 +536,7 @@ Screen design: [Tab 2 · Resources & Leave](screens/screen-2-resources-leave.png
 - **AC-2 Holiday locked** — **Given** a day is an office holiday for that person's location, **when** I click it, **then** nothing changes.
 - **AC-3 Totals** — **Given** Marc has two full days of leave, **when** I look at his row, **then** his leave total reads 2.0 and his net reads 8.8 MD (80%, 15% ceremonies).
 - **AC-4 Keyboard** — **Given** I use the keyboard, **when** I tab to a day and press Enter, **then** it cycles as with a click.
-- **AC-5 Afternoon off** — **Given** Gabriela takes the afternoon of Wed 13 Jan off, **when** Tab 4 places her cards, **then** a card that reaches that day runs through the morning, stops at midday and continues the next morning; her leave total counts 0.5, the same as a morning off.
+- **AC-5 Afternoon off** — **Given** Gabriela takes the afternoon of Wed 13 Jan off, **when** Tab 5 places her cards, **then** a card that reaches that day runs through the morning, stops at midday and continues the next morning; her leave total counts 0.5, the same as a morning off.
 
 **Technical notes.** Leave stored per person per day in `scp-plan.json` as full day, morning or afternoon; never copied to the snapshot. Plans saved before PRD v0.7 hold a half day without its half: it loads as a Morning, so totals and capacity do not change.
 
@@ -556,19 +556,19 @@ Screen design: [Tab 2 · Resources & Leave](screens/screen-2-resources-leave.png
 
 **Acceptance criteria**
 
-- **AC-1 List** — **Given** Pongal falls on 14 Jan, **when** Tab 2 opens, **then** it shows date, name, Chennai, source "Location calendar" and -2.0 days.
+- **AC-1 List** — **Given** Pongal falls on 14 Jan, **when** Tab 3 opens, **then** it shows date, name, Chennai, source "Location calendar" and -2.0 days.
 - **AC-2 One-off** — **Given** I add an office closure for Luxembourg only, **when** I add it, **then** only Luxembourg resources lose the day and the source reads "One-off".
 - **AC-3 Link** — **Given** I want to change a yearly holiday, **when** I click the link, **then** Config opens at the locations section.
 
 **Dependencies.** US-06, US-12.
 
-## Epic D — Tab 3 Capacity
+## Epic D — Tab 4 Capacity Planning
 
-Tab 3 is read-only: it calculates and shows, and every input is edited in Config or Tab 2.
+Tab 4 is read-only: it calculates and shows, and every input is edited in Config or Tab 3.
 
-Screen design: [Tab 3 · Capacity](screens/screen-3-capacity.png) — gross-to-net strip and per-resource table (US-15).
+Screen design: [Tab 4 · Capacity Planning](screens/screen-3-capacity.png) — gross-to-net strip and per-resource table (US-15).
 
-![Tab 3 Capacity screen](screens/screen-3-capacity.png)
+![Tab 4 Capacity Planning screen](screens/screen-3-capacity.png)
 
 ### US-15 · See gross-to-net capacity
 
@@ -582,10 +582,10 @@ Screen design: [Tab 3 · Capacity](screens/screen-3-capacity.png) — gross-to-n
 
 **Acceptance criteria**
 
-- **AC-1 Gross** — **Given** 15 working days and 5 resources, **when** Tab 3 opens, **then** gross reads 75.0 MD.
-- **AC-2 Worked example** — **Given** a Luxembourg Dev at 80% with 2 days' leave, 1 Luxembourg holiday and 15% ceremonies, **when** Tab 3 opens, **then** that person's net reads 8.2 MD (8.16).
+- **AC-1 Gross** — **Given** 15 working days and 5 resources, **when** Tab 4 opens, **then** gross reads 75.0 MD.
+- **AC-2 Worked example** — **Given** a Luxembourg Dev at 80% with 2 days' leave, 1 Luxembourg holiday and 15% ceremonies, **when** Tab 4 opens, **then** that person's net reads 8.2 MD (8.16).
 - **AC-3 Steps add up** — **Given** any resource, **when** I read the row, **then** gross minus holidays minus leave, times ceremonies and availability, equals the net shown, per person and per role.
-- **AC-4 Read-only** — **Given** I am on Tab 3, **when** I look for inputs, **then** there are none, and "Edit resources & leave" opens Tab 2.
+- **AC-4 Read-only** — **Given** I am on Tab 4, **when** I look for inputs, **then** there are none, and "Edit resources & leave" opens Tab 3.
 
 **Design notes.** Gross-to-net strip of six figures, then a per-resource table (Capacity screen on the design canvas).
 
@@ -593,13 +593,13 @@ Screen design: [Tab 3 · Capacity](screens/screen-3-capacity.png) — gross-to-n
 
 **Dependencies.** US-05, US-06, US-12, US-13.
 
-## Epic E — Tab 4 Planning Calendar
+## Epic E — Tab 5 Planning Calendar
 
-Tab 4 answers the planning question: can this team finish this sprint? Cards are drawn in days at each person's net rate, so overload shows as work running past the sprint end.
+Tab 5 answers the planning question: can this team finish this sprint? Cards are drawn in days at each person's net rate, so overload shows as work running past the sprint end.
 
-Screen design: [Tab 4 · Planning Calendar](screens/screen-4-planning-calendar.png) — cards in days with the After sprint end zone (US-16), verdict banner (US-18), suggested rebalance panel (US-19). Drag and drop (US-17) is described in its acceptance criteria; the static screen shows the result, not the gesture.
+Screen design: [Tab 5 · Planning Calendar](screens/screen-4-planning-calendar.png) — cards in days with the After sprint end zone (US-16), verdict banner (US-18), suggested rebalance panel (US-19). Drag and drop (US-17) is described in its acceptance criteria; the static screen shows the result, not the gesture.
 
-![Tab 4 Planning Calendar screen](screens/screen-4-planning-calendar.png)
+![Tab 5 Planning Calendar screen](screens/screen-4-planning-calendar.png)
 
 ### US-16 · See auto-placed cards drawn in days
 
@@ -613,10 +613,10 @@ Screen design: [Tab 4 · Planning Calendar](screens/screen-4-planning-calendar.p
 
 **Acceptance criteria**
 
-- **AC-1 Two cards per ticket** — **Given** a ticket with a Dev and a BA, **when** Tab 4 opens, **then** a Dev card sits on the Dev's row and a BA card on the BA's row, same key, different colour and tag.
+- **AC-1 Two cards per ticket** — **Given** a ticket with a Dev and a BA, **when** Tab 5 opens, **then** a Dev card sits on the Dev's row and a BA card on the BA's row, same key, different colour and tag.
 - **AC-2 Length in days** — **Given** Marc does 0.68 MD a day, **when** his 7.2 MD card is placed, **then** it spans 10.6 days and his load still counts 7.2 MD.
 - **AC-3 Around absences** — **Given** a card reaches a leave or holiday day, **when** it is placed, **then** it splits around the shaded day and keeps its total MD.
-- **AC-4 Past sprint end** — **Given** a row's work runs beyond the last sprint day, **when** Tab 4 opens, **then** the overflow shows in the red "After sprint end" zone and the row header shows its Done date.
+- **AC-4 Past sprint end** — **Given** a row's work runs beyond the last sprint day, **when** Tab 5 opens, **then** the overflow shows in the red "After sprint end" zone and the row header shows its Done date.
 - **AC-5 Unassigned** — **Given** a card has no person, **when** placed, **then** it goes to the Unassigned lane.
 
 **Design notes.** Planning Calendar screen on the design canvas; header badge "load / net" coloured by the FR-7 thresholds; hover shows the breakdown.
@@ -659,9 +659,9 @@ Screen design: [Tab 4 · Planning Calendar](screens/screen-4-planning-calendar.p
 
 **Acceptance criteria**
 
-- **AC-1 Feasible** — **Given** both roles fit and nobody is above 100%, **when** Tab 4 opens, **then** the banner reads Feasible.
-- **AC-2 At risk** — **Given** role totals fit but Marc is at 122%, **when** Tab 4 opens, **then** the banner reads At risk and names Marc, his overrun and his finish date.
-- **AC-3 Not feasible** — **Given** BA load exceeds BA net, **when** Tab 4 opens, **then** the banner reads Not feasible and names the biggest gap.
+- **AC-1 Feasible** — **Given** both roles fit and nobody is above 100%, **when** Tab 5 opens, **then** the banner reads Feasible.
+- **AC-2 At risk** — **Given** role totals fit but Marc is at 122%, **when** Tab 5 opens, **then** the banner reads At risk and names Marc, his overrun and his finish date.
+- **AC-3 Not feasible** — **Given** BA load exceeds BA net, **when** Tab 5 opens, **then** the banner reads Not feasible and names the biggest gap.
 - **AC-4 Card on absence** — **Given** a card sits on a leave day, **when** the verdict is computed, **then** it is at least At risk.
 
 **Dependencies.** US-15, US-16.
@@ -701,12 +701,12 @@ Screen design: Save plan and Publish to team in the header of [every tab](screen
 
 **As a** Scrum Master, **I want** one Save plan button that saves every tab, **so that** I never lose changes made in another tab.
 
-**Context.** FR-25 (v0.4: single save for Tabs 1-4; v0.9: read-only users, in-page questions) and the concurrent-edit edge case.
+**Context.** FR-25 (v0.4: single save for Tabs 2-5; v0.9: read-only users, in-page questions) and the concurrent-edit edge case.
 
 **Acceptance criteria**
 
-- **AC-1 One save** — **Given** I changed a dropdown in Tab 1, leave in Tab 2 and a card in Tab 4, **when** I click Save plan once and reload, **then** all three changes are kept.
-- **AC-2 Same place** — **Given** I am on any of Tabs 1-4, **when** I look at the header, **then** Save plan is in the same position.
+- **AC-1 One save** — **Given** I changed a dropdown in Tab 2, leave in Tab 3 and a card in Tab 5, **when** I click Save plan once and reload, **then** all three changes are kept.
+- **AC-2 Same place** — **Given** I am on any of Tabs 2-5, **when** I look at the header, **then** Save plan is in the same position.
 - **AC-3 Unsaved warning** — **Given** I have unsaved changes, **when** I leave the page, **then** I am asked to confirm.
 - **AC-4 Concurrent edit** — **Given** the PO saved after I opened the plan, **when** I save, **then** I am warned the plan changed since I opened it before anything is overwritten.
 - **AC-5 Jira untouched** — **Given** I save, **when** I check Jira history, **then** no change was made by the tool.
@@ -931,5 +931,5 @@ US-30 scores low on Ease for the same reason as US-17 (drag and drop with keyboa
 
 - **The scores are one person's judgment.** Impact and Confidence come from reading the PRD, not from SMs; Ease is a guess until the vendor sizes the stories.
 - **ICE and Weighted Scoring favour small, self-contained stories** and under-rate enablers whose value appears only through other stories (US-03, US-16).
-- **Privacy is scored per story,** but the real exposure comes from how stories combine (leave in Tab 2, the snapshot in US-23). Review it across stories, not one at a time.
+- **Privacy is scored per story,** but the real exposure comes from how stories combine (leave in Tab 3, the snapshot in US-23). Review it across stories, not one at a time.
 - **No framework here measures adoption,** the PRD goal "SMs stop using their spreadsheet". A Kano run with pilot SMs would show which stories they treat as must-haves.

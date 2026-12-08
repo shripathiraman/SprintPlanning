@@ -280,7 +280,7 @@
     };
   };
 
-  /** Totals row of Tab 1 (FR-11). */
+  /** Totals row of Tab 2 (FR-11). */
   calc.ticketTotals = function (tickets, config) {
     var out = { tickets: tickets.length, flagged: 0, sp: 0, total: 0, dev: 0, ba: 0 };
     tickets.forEach(function (t) {
@@ -350,7 +350,7 @@
     return k === 'full' ? 1 : (k ? 0.5 : 0);
   };
 
-  /** Label of a leave day, as the grid, Tab 3 and Tab 4 show it. */
+  /** Label of a leave day, as the grid, Tab 4 and Tab 5 show it. */
   calc.LEAVE_LABEL = { full: 'Full day', am: 'Morning', pm: 'Afternoon' };
 
   /**
@@ -385,7 +385,7 @@
   };
 
   /* ------------------------------------------------------------------ */
-  /* Tab 3 · Capacity (FR-14, FR-16, FR-19)                              */
+  /* Tab 4 · Capacity Planning (FR-14, FR-16, FR-19)                              */
   /* ------------------------------------------------------------------ */
 
   /** Share of a "Both" resource counted toward Dev; the rest is BA (PRD: default 50 / 50). */
@@ -454,7 +454,7 @@
    */
   calc.capacitySummary = function (plan, config) {
     var days = calc.sprintDays(plan, config);
-    // Planned MD per person follows the calendar: Tab 1 picks, then any calendar move (FR-22).
+    // Planned MD per person follows the calendar: Tab 2 picks, then any calendar move (FR-22).
     var load = { byPerson: {}, unassigned: 0, total: 0 };
     calc.calendarCards(plan, config).forEach(function (k) {
       if (k.person) { load.byPerson[k.person] = (load.byPerson[k.person] || 0) + k.md; } else { load.unassigned += k.md; }
@@ -488,7 +488,7 @@
   };
 
   /* ------------------------------------------------------------------ */
-  /* Tab 4 · Planning Calendar (FR-20 to FR-24)                          */
+  /* Tab 5 · Planning Calendar (FR-20 to FR-24)                          */
   /*                                                                     */
   /* Time is measured in working days from the sprint start: day 0 is    */
   /* the first working day, day W the first working day after the end.   */
@@ -574,7 +574,7 @@
    * Every card of the plan. A ticket with MD gives a Dev card on its Contributor
    * and a BA card on its Backup Assignee (FR-21); a ticket with 0 MD (no SP or SP
    * outside the bands) gives one grey card in Unassigned (FR-13). A calendar move
-   * in plan.cards ({ key, role, person, start }) wins over the Tab 1 pick (FR-32).
+   * in plan.cards ({ key, role, person, start }) wins over the Tab 2 pick (FR-32).
    * A person who is not a resource of the plan counts as Unassigned.
    */
   calc.calendarCards = function (plan, config) {

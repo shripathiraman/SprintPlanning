@@ -50,7 +50,7 @@
   /* ------------------------------------------------------------------ */
 
   /**
-   * What the sprint page shows. Built from the same calendar as Tab 4, so the
+   * What the sprint page shows. Built from the same calendar as Tab 5, so the
    * published numbers are the planner's numbers.
    */
   publish.snapshot = function (plan, config, who, when) {

@@ -1,5 +1,5 @@
 /*
- * scp-tab-calendar.js — Sprint Capacity Planner · Tab 4 Planning Calendar (US-16 to US-19)
+ * scp-tab-calendar.js — Sprint Capacity Planner · Tab 5 Planning Calendar (US-16 to US-19)
  *
  * One row per resource and one column per working day, plus an After sprint
  * end zone (FR-20). Every ticket gives a Dev card and a BA card, drawn in days
@@ -94,7 +94,7 @@
       var k = f.flags[0];
       if (kinds.indexOf(names[k]) === -1) { kinds.push(names[k]); }
     });
-    return flagged.length + (flagged.length === 1 ? ' ticket' : ' tickets') + ' flagged in Tab 1 (' + kinds.join(', ') + ')';
+    return flagged.length + (flagged.length === 1 ? ' ticket' : ' tickets') + ' flagged in Tab 2 (' + kinds.join(', ') + ')';
   }
 
   /* ------------------------------------------------------------------ */
@@ -423,7 +423,7 @@
 
   /**
    * When the sprint end moves earlier, a card that would now start after the
-   * new end goes to Unassigned. Called by Tab 1 after Reload.
+   * new end goes to Unassigned. Called by Tab 2 after Reload.
    */
   tab.afterReload = function (p, oldSprint) {
     if (!p || !oldSprint || !(p.sprint.end < oldSprint.end)) { return; }
@@ -438,7 +438,7 @@
     });
   };
 
-  /** Who a card was moved to in the calendar, for Tab 1 (US-10 AC-4); null when not moved. */
+  /** Who a card was moved to in the calendar, for Tab 2 (US-10 AC-4); null when not moved. */
   tab.movedTo = function (key, role) {
     var p = plan();
     if (!p || !Array.isArray(p.cards)) { return null; }
@@ -527,7 +527,7 @@
     if (!p) {
       SCP.app.planHead(head, {});
       body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2>' +
-        '<p class="scp-muted">Open a plan in 1 · Sprint Tickets first.</p></div>';
+        '<p class="scp-muted">Open a plan in 2 · Sprint Tickets first.</p></div>';
       return;
     }
     if (SCP.tabs.resources && SCP.tabs.resources.sync(p, null)) { SCP.app.markDirty(); }

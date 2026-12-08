@@ -18,13 +18,13 @@ import urllib.parse
 from fixtures import att, last_plan, saved_config
 from uitest import check, run, test
 
-TICKETS = "1 · Sprint Tickets"
-CALENDAR = "4 · Planning Calendar"
+TICKETS = "2 · Sprint Tickets"
+CALENDAR = "5 · Planning Calendar"
 CONFLUENCE = "harness-confluence.html"
 
 
 def saved(app):
-    """A saved Sprint 26 plan (the design sprint), opened on Tab 1."""
+    """A saved Sprint 26 plan (the design sprint), opened on Tab 2."""
     a = att("scp-config.json", saved_config())
     a.update(att("scp-plan.json", last_plan()))      # the Sprint 25 plan, closed when Sprint 26 opens
     app.open("ok", attachments=a)
@@ -158,7 +158,7 @@ def with_rules(app, css):
 @test("RI-3 Inside Confluence's #main-content.wiki-content, page rules (element, class, ID, !important fonts) do not change the planner")
 def _(app):
     saved(app)
-    app.tab("2 · Resources & Leave")
+    app.tab("3 · Resources & Leave")
     app.page.evaluate(WRAP)
     clean = looks(app)
     check("missing" not in clean.values(), clean)
@@ -287,7 +287,7 @@ def _(app):
 @test("RI-7 OK in the dialog carries on: the location still in use is deleted")
 def _(app):
     saved(app)
-    app.tab("Config")
+    app.tab("0 · Config")
     n = app.state("S.config.locations.length")
     app.page.click("[data-act=loc-open][data-loc=lu]")
     app.on_dialog(accept=True)

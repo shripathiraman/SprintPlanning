@@ -1,5 +1,5 @@
 /*
- * scp-planner.css — Sprint Capacity Planner · styles for Config, JIRA Mapping and Tabs 1-4
+ * scp-planner.css — Sprint Capacity Planner · styles for Config, JIRA Mapping and Tabs 2-5
  *
  * Scoped as the Release Impact main.css is (#ri-admin-root ...): every rule starts with the
  * planner's root ID, #scp-root (and #scp-modal for the confirmation dialog), so nothing leaks
@@ -246,7 +246,7 @@
 #scp-root [data-test="field-mapping"] tbody th, #scp-modal [data-test="field-mapping"] tbody th { white-space: nowrap; font-size: 13.5px; }
 #scp-root [data-test="field-mapping"] select, #scp-modal [data-test="field-mapping"] select { font-size: 13px; padding: 6px 8px; }
 
-/* ---- Plan header and banners (Tabs 1-4) --------------------------------- */
+/* ---- Plan header and banners (Tabs 2-5) --------------------------------- */
 
 #scp-root .scp-unsaved, #scp-modal .scp-unsaved { display: inline-flex; align-items: center; gap: 6px; color: var(--scp-warn); font-size: 13px; font-weight: 500; }
 #scp-root .scp-unsaved::before, #scp-modal .scp-unsaved::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #a16207; }
@@ -255,7 +255,7 @@
 #scp-root .scp-banner--warn, #scp-modal .scp-banner--warn { background: var(--scp-warn-bg); color: var(--scp-warn); border: 1px solid #f5d98b; }
 #scp-root .scp-empty h2, #scp-modal .scp-empty h2 { font-size: 17px; margin-bottom: 6px; }
 
-/* ---- Tab 1 Sprint Tickets ----------------------------------------------- */
+/* ---- Tab 2 Sprint Tickets ----------------------------------------------- */
 
 #scp-root .scp-facts, #scp-modal .scp-facts { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 16px; }
 #scp-root .scp-fact, #scp-modal .scp-fact { background: #fff; border: 1px solid var(--scp-line); border-radius: 10px; padding: 12px 16px; }
@@ -287,7 +287,7 @@
 #scp-root .scp-grid2--tight, #scp-modal .scp-grid2--tight { gap: 12px; margin: 12px 0; }
 #scp-root .scp-card.is-stale select, #scp-modal .scp-card.is-stale select, #scp-root .scp-card.is-stale .scp-chip, #scp-modal .scp-card.is-stale .scp-chip, #scp-root .scp-card.is-stale .scp-sprints, #scp-modal .scp-card.is-stale .scp-sprints { opacity: .5; }
 
-/* ---- Tab 2 Resources & Leave -------------------------------------------- */
+/* ---- Tab 3 Resources & Leave -------------------------------------------- */
 
 #scp-root .scp-sr, #scp-modal .scp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #scp-root.scp select.is-invalid, #scp-modal.scp select.is-invalid { border-color: var(--scp-bad); }
@@ -323,7 +323,7 @@
 #scp-root .scp-oneoff, #scp-modal .scp-oneoff { margin-top: 14px; background: var(--scp-bg); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 #scp-root .scp-oneoff .scp-inline, #scp-modal .scp-oneoff .scp-inline { align-items: flex-end; gap: 12px; }
 
-/* ---------------- Tab 3 · Capacity (US-15) ---------------- */
+/* ---------------- Tab 4 · Capacity Planning (US-15) ---------------- */
 #scp-root .scp-readonly, #scp-modal .scp-readonly { font-size: 12px; align-self: center; }
 #scp-root .scp-strip, #scp-modal .scp-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 #scp-root .scp-stat, #scp-modal .scp-stat { background: var(--scp-bg); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
@@ -347,7 +347,7 @@
 @media (max-width: 1100px) { #scp-root .scp-strip, #scp-modal .scp-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 #scp-root .scp-captable tbody th, #scp-modal .scp-captable tbody th { border-bottom-color: #eef0f3; }
 
-/* ---------------- Tab 4 · Planning Calendar (US-16 to US-19) ---------------- */
+/* ---------------- Tab 5 · Planning Calendar (US-16 to US-19) ---------------- */
 #scp-root .scp-verdict, #scp-modal .scp-verdict { border-radius: 12px; padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; border: 1px solid; }
 #scp-root .scp-verdict--warn, #scp-modal .scp-verdict--warn { background: #fff4db; border-color: #f0d39a; color: #5c3a00; }
 #scp-root .scp-verdict--bad, #scp-modal .scp-verdict--bad { background: #fdecea; border-color: #f3b8b1; color: #7a1a12; }

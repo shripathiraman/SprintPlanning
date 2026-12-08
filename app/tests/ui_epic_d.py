@@ -1,6 +1,6 @@
 """
-tests/ui_epic_d.py — TEST ONLY. Browser tests for Epic D · Tab 3 Capacity (US-15),
-plus the end of US-12 AC-3 (a resource with no location blocks Tab 3).
+tests/ui_epic_d.py — TEST ONLY. Browser tests for Epic D · Tab 4 Capacity Planning (US-15),
+plus the end of US-12 AC-3 (a resource with no location blocks Tab 4).
 Run: python3 tests/ui_epic_d.py
 """
 import sys
@@ -8,14 +8,14 @@ import sys
 from fixtures import att, last_plan, saved_config
 from uitest import check, run, test
 
-TICKETS = "1 · Sprint Tickets"
-RESOURCES = "2 · Resources & Leave"
-CAPACITY = "3 · Capacity"
+TICKETS = "2 · Sprint Tickets"
+RESOURCES = "3 · Resources & Leave"
+CAPACITY = "4 · Capacity Planning"
 MINUS = "−"
 
 
 def start(app, with_last_plan=True, config=None):
-    """Saved config (+ saved Sprint 25 plan), New Sprint Planning for Sprint 26, then Tab 2."""
+    """Saved config (+ saved Sprint 25 plan), New Sprint Planning for Sprint 26, then Tab 3."""
     a = att("scp-config.json", config or saved_config())
     if with_last_plan:
         a.update(att("scp-plan.json", last_plan()))
@@ -40,7 +40,7 @@ def leave(app, pid, date):
 
 
 def design_sprint(app):
-    """Tab 2 as on the Resources & Leave screen: Marc 80% with 7-8 Jan off, Gabriela 19 Jan, Karthik half of 21 Jan."""
+    """Tab 3 as on the Resources & Leave screen: Marc 80% with 7-8 Jan off, Gabriela 19 Jan, Karthik half of 21 Jan."""
     start(app)
     app.page.fill("[data-act=availability][data-id=marc]", "80")
     app.page.press("[data-act=availability][data-id=marc]", "Tab")
@@ -142,11 +142,11 @@ def _(app):
     check(app.page.inner_text("[data-role=BA] [data-names]") == "Gabriela 11.9 · Karthik 11.5", "BA names")
 
 
-@test("US-15 AC-4 Read-only: no inputs on Tab 3, and 'Edit resources & leave' opens Tab 2")
+@test("US-15 AC-4 Read-only: no inputs on Tab 4, and 'Edit resources & leave' opens Tab 3")
 def _(app):
     design_sprint(app)
     n = app.page.locator(".scp-body input, .scp-body select, .scp-body textarea, .scp-body [contenteditable]").count()
-    check(n == 0, "%d editable fields on Tab 3" % n)
+    check(n == 0, "%d editable fields on Tab 4" % n)
     check("Calculated · read-only" in app.text(".scp-head"), "read-only marker")
     app.page.click("[data-act=edit-resources]")
     app.settle()
@@ -166,7 +166,7 @@ def _(app):
           "sprint total includes the 1.2 MD unassigned BA half of NWD-441")
 
 
-@test("US-15 Changes in Tab 2 recalculate Tab 3 straight away")
+@test("US-15 Changes in Tab 3 recalculate Tab 4 straight away")
 def _(app):
     design_sprint(app)
     app.tab(RESOURCES)
@@ -189,7 +189,7 @@ def _(app):
     check("Lorenzo 6.4" in app.page.inner_text("[data-role=BA] [data-names]"), "Lorenzo's half in BA")
 
 
-@test("US-12 AC-3 / US-15 Tab 3 is blocked until every resource has a location, then shows capacity")
+@test("US-12 AC-3 / US-15 Tab 4 is blocked until every resource has a location, then shows capacity")
 def _(app):
     start(app, with_last_plan=False)
     app.tab(CAPACITY)
@@ -202,14 +202,14 @@ def _(app):
     check(app.page.locator("[data-test=strip]").count() == 1 and stat(app, "net")[0] == "62.1 MD", stat(app, "net"))   # 3 x 12.75 + 2 x 11.9
 
 
-@test("US-05 AC-1 / US-15 Tab 3 is blocked while the ceremony % is not set")
+@test("US-05 AC-1 / US-15 Tab 4 is blocked while the ceremony % is not set")
 def _(app):
     start(app, config=saved_config(ceremonyPct=None))
     app.tab(CAPACITY)
     check("ceremony %" in app.text("[data-test=blocked]"), app.text("[data-test=blocked]"))
 
 
-@test("US-15 No plan open: Tab 3 says so")
+@test("US-15 No plan open: Tab 4 says so")
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     app.tab(CAPACITY)

@@ -111,12 +111,12 @@
   /* ------------------------------------------------------------------ */
 
   var TABS = [
-    { id: 'config', label: 'Config' },
-    { id: 'mapping', label: 'JIRA Mapping' },
-    { id: 'tickets', label: '1 · Sprint Tickets' },
-    { id: 'resources', label: '2 · Resources & Leave' },
-    { id: 'capacity', label: '3 · Capacity' },
-    { id: 'calendar', label: '4 · Planning Calendar' }
+    { id: 'config', label: '0 · Config' },
+    { id: 'mapping', label: '1 · JIRA Mapping' },
+    { id: 'tickets', label: '2 · Sprint Tickets' },
+    { id: 'resources', label: '3 · Resources & Leave' },
+    { id: 'capacity', label: '4 · Capacity Planning' },
+    { id: 'calendar', label: '5 · Planning Calendar' }
   ];
   app.TABS = TABS;
 
@@ -221,7 +221,7 @@
   };
 
   /**
-   * Tabs 1-4 open once the connection test passes (FR-1). When Jira cannot be
+   * Tabs 2-5 open once the connection test passes (FR-1). When Jira cannot be
    * reached but a plan was loaded before, they stay open on the last loaded
    * data with a banner and Reload disabled (US-11 AC-4, Edge Cases).
    */
@@ -280,7 +280,7 @@
     var missing = SCP.tabs.resources && SCP.tabs.resources.missingLocation ? SCP.tabs.resources.missingLocation() : [];
     if (missing.length) {
       return { msg: 'Capacity needs a location for every resource. Set it for ' + missing.map(function (r) { return r.name; }).join(', ') +
-        ' in 2 \u00b7 Resources & Leave.', tab: 'resources', label: 'Open Resources & Leave' };
+        ' in 3 \u00b7 Resources & Leave.', tab: 'resources', label: 'Open Resources & Leave' };
     }
     return null;
   };
@@ -403,7 +403,7 @@
     body.insertAdjacentHTML('afterbegin', '<div class="scp-banner scp-banner--lock" data-test="locked-banner" role="status">' +
       '<b>This plan is locked.</b> ' + ui.esc(p.sprint.name) + (p.sprint.state === 'closed' ? ' has closed' : ' has started') +
       ' in Jira, so this plan is the commitment record and can no longer be changed. Publish still works. ' +
-      'To plan the next sprint, pick it in 1 \u00b7 Sprint Tickets.</div>');
+      'To plan the next sprint, pick it in 2 \u00b7 Sprint Tickets.</div>');
     body.querySelectorAll('input, select, textarea, button').forEach(function (el) {
       if (!el.hasAttribute('data-ro-ok')) { el.disabled = true; }
     });
@@ -429,7 +429,7 @@
   };
 
   /**
-   * Header shared by Tabs 1-4: title, optional sub line, the tab's own
+   * Header shared by Tabs 2-5: title, optional sub line, the tab's own
    * controls (opts.lead), then Save plan and Publish in the same place on
    * every tab (US-20 AC-2).
    */
@@ -458,7 +458,7 @@
     head.querySelector('[data-act="publish"]').addEventListener('click', function () { SCP.publish.run(); });
   };
 
-  /** Save plan: one save for Tabs 1-4, with the concurrent-edit check (FR-25). */
+  /** Save plan: one save for Tabs 2-5, with the concurrent-edit check (FR-25). */
   app.savePlan = function (force) {
     if (!state.plan) { return Promise.resolve(false); }
     state.saving = true;
@@ -546,7 +546,7 @@
       app.render();
       app.checkAccess();
       app.checkWrite();
-      // Test the Jira connection straight away so Tabs 1-4 open without a click (FR-1).
+      // Test the Jira connection straight away so Tabs 2-5 open without a click (FR-1).
       return SCP.tabs.mapping.testConnection().then(function () { return app.checkSprintState(); });
     }).catch(function (err) {
       state.config = state.config || app.normaliseConfig(null);

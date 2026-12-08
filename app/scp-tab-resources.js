@@ -1,5 +1,5 @@
 /*
- * scp-tab-resources.js — Sprint Capacity Planner · Tab 2 Resources & Leave (US-12 to US-14)
+ * scp-tab-resources.js — Sprint Capacity Planner · Tab 3 Resources & Leave (US-12 to US-14)
  *
  * Resource list pre-filled from the sprint's Dev and BA people, after moves
  * and values set in the plan, plus the team's members mapped in JIRA Mapping
@@ -306,7 +306,7 @@
     if (p && tab.sync(p, null)) { SCP.app.markDirty(); }
     SCP.app.planHead(head, { sub: 'Who is on the sprint, where they work, and when they are away · changes recalculate Capacity and the Calendar' });
     if (!p) {
-      body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2><p class="scp-muted">Open a plan in 1 · Sprint Tickets first.</p></div>';
+      body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2><p class="scp-muted">Open a plan in 2 · Sprint Tickets first.</p></div>';
       return;
     }
     body.innerHTML = renderResources(p) + renderLeave(p) + renderHolidays(p);

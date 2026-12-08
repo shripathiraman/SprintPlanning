@@ -302,7 +302,7 @@
     };
   };
 
-  /** Totals row of Tab 1 (FR-11). */
+  /** Totals row of Tab 2 (FR-11). */
   calc.ticketTotals = function (tickets, config) {
     var out = { tickets: tickets.length, flagged: 0, sp: 0, total: 0, dev: 0, ba: 0 };
     tickets.forEach(function (t) {
@@ -372,7 +372,7 @@
     return k === 'full' ? 1 : (k ? 0.5 : 0);
   };
 
-  /** Label of a leave day, as the grid, Tab 3 and Tab 4 show it. */
+  /** Label of a leave day, as the grid, Tab 4 and Tab 5 show it. */
   calc.LEAVE_LABEL = { full: 'Full day', am: 'Morning', pm: 'Afternoon' };
 
   /**
@@ -407,7 +407,7 @@
   };
 
   /* ------------------------------------------------------------------ */
-  /* Tab 3 · Capacity (FR-14, FR-16, FR-19)                              */
+  /* Tab 4 · Capacity Planning (FR-14, FR-16, FR-19)                              */
   /* ------------------------------------------------------------------ */
 
   /** Share of a "Both" resource counted toward Dev; the rest is BA (PRD: default 50 / 50). */
@@ -476,7 +476,7 @@
    */
   calc.capacitySummary = function (plan, config) {
     var days = calc.sprintDays(plan, config);
-    // Planned MD per person follows the calendar: Tab 1 picks, then any calendar move (FR-22).
+    // Planned MD per person follows the calendar: Tab 2 picks, then any calendar move (FR-22).
     var load = { byPerson: {}, unassigned: 0, total: 0 };
     calc.calendarCards(plan, config).forEach(function (k) {
       if (k.person) { load.byPerson[k.person] = (load.byPerson[k.person] || 0) + k.md; } else { load.unassigned += k.md; }
@@ -510,7 +510,7 @@
   };
 
   /* ------------------------------------------------------------------ */
-  /* Tab 4 · Planning Calendar (FR-20 to FR-24)                          */
+  /* Tab 5 · Planning Calendar (FR-20 to FR-24)                          */
   /*                                                                     */
   /* Time is measured in working days from the sprint start: day 0 is    */
   /* the first working day, day W the first working day after the end.   */
@@ -596,7 +596,7 @@
    * Every card of the plan. A ticket with MD gives a Dev card on its Contributor
    * and a BA card on its Backup Assignee (FR-21); a ticket with 0 MD (no SP or SP
    * outside the bands) gives one grey card in Unassigned (FR-13). A calendar move
-   * in plan.cards ({ key, role, person, start }) wins over the Tab 1 pick (FR-32).
+   * in plan.cards ({ key, role, person, start }) wins over the Tab 2 pick (FR-32).
    * A person who is not a resource of the plan counts as Unassigned.
    */
   calc.calendarCards = function (plan, config) {
@@ -1546,7 +1546,7 @@
   /* Links from other tabs                                               */
   /* ------------------------------------------------------------------ */
 
-  /** Bring the Locations & office holidays card into view (link from Tab 2, US-14 AC-3). */
+  /** Bring the Locations & office holidays card into view (link from Tab 3, US-14 AC-3). */
   tab.showLocations = function () {
     setTimeout(function () {
       var el = SCP.state.root && SCP.state.root.querySelector('#scp-locations');
@@ -2299,7 +2299,7 @@
       return { cls: 'ok', title: 'Connected as ' + ui.esc(conn.user), detail: ui.esc(SCP.jira.hostName()) + ' · via Confluence application link · no API token stored' };
     }
     if (conn.status === 'idle' || !e) {
-      return { cls: 'neutral', title: 'Not tested yet', detail: 'Tabs 1–4 open once the connection test passes.' };
+      return { cls: 'neutral', title: 'Not tested yet', detail: 'Tabs 2–5 open once the connection test passes.' };
     }
     if (e.kind === 'notAuthorised') {
       return {
@@ -2706,7 +2706,7 @@
 /* ==================== scp-tab-tickets.js ==================== */
 
 /*
- * scp-tab-tickets.js — Sprint Capacity Planner · Tab 1 Sprint Tickets (US-07 to US-11, US-28, US-29)
+ * scp-tab-tickets.js — Sprint Capacity Planner · Tab 2 Sprint Tickets (US-07 to US-11, US-28, US-29)
  *
  * Team picker, then the future sprints of that team's boards and New Sprint
  * Planning (FR-9), sprint header (FR-10), sprint table with Release and MD
@@ -3181,7 +3181,7 @@
       p.changes = changes;
       if (!p.squad) { p.squad = team; }
       p.sprint = sprint;
-      // People new on the tickets join Tab 2, tagged when outside the team (US-12 AC-2).
+      // People new on the tickets join Tab 3, tagged when outside the team (US-12 AC-2).
       if (SCP.tabs.resources) { SCP.tabs.resources.sync(p, null); }
       if (SCP.tabs.calendar && SCP.tabs.calendar.afterReload) { SCP.tabs.calendar.afterReload(p, oldSprint); }
       view.busy = false;
@@ -3598,7 +3598,7 @@
 /* ==================== scp-tab-resources.js ==================== */
 
 /*
- * scp-tab-resources.js — Sprint Capacity Planner · Tab 2 Resources & Leave (US-12 to US-14)
+ * scp-tab-resources.js — Sprint Capacity Planner · Tab 3 Resources & Leave (US-12 to US-14)
  *
  * Resource list pre-filled from the sprint's Dev and BA people, after moves
  * and values set in the plan, plus the team's members mapped in JIRA Mapping
@@ -3905,7 +3905,7 @@
     if (p && tab.sync(p, null)) { SCP.app.markDirty(); }
     SCP.app.planHead(head, { sub: 'Who is on the sprint, where they work, and when they are away · changes recalculate Capacity and the Calendar' });
     if (!p) {
-      body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2><p class="scp-muted">Open a plan in 1 · Sprint Tickets first.</p></div>';
+      body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2><p class="scp-muted">Open a plan in 2 · Sprint Tickets first.</p></div>';
       return;
     }
     body.innerHTML = renderResources(p) + renderLeave(p) + renderHolidays(p);
@@ -4043,15 +4043,15 @@
 /* ==================== scp-tab-capacity.js ==================== */
 
 /*
- * scp-tab-capacity.js — Sprint Capacity Planner · Tab 3 Capacity (US-15)
+ * scp-tab-capacity.js — Sprint Capacity Planner · Tab 4 Capacity Planning (US-15)
  *
  * Read-only: shows how gross capacity becomes net capacity per person, per
  * role and for the sprint (FR-14, FR-16, FR-19). Every figure comes from
- * SCP.calc.capacitySummary; every input is edited in Config or Tab 2, so this
- * tab has no field of its own. "Edit resources & leave" opens Tab 2.
+ * SCP.calc.capacitySummary; every input is edited in Config or Tab 3, so this
+ * tab has no field of its own. "Edit resources & leave" opens Tab 3.
  *
- * Planned MD per person is the ticket load from Tab 1 (Dev MD on the
- * Contributor, BA MD on the Backup Assignee); Tab 4 drags will change it.
+ * Planned MD per person is the ticket load from Tab 2 (Dev MD on the
+ * Contributor, BA MD on the Backup Assignee); Tab 5 drags will change it.
  */
 (function (SCP) {
   'use strict';
@@ -4219,7 +4219,7 @@
     if (!p) {
       SCP.app.planHead(head, { lead: lead });
       body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2>' +
-        '<p class="scp-muted">Open a plan in 1 · Sprint Tickets first.</p></div>';
+        '<p class="scp-muted">Open a plan in 2 · Sprint Tickets first.</p></div>';
     } else {
       if (SCP.tabs.resources && SCP.tabs.resources.sync(p, null)) { SCP.app.markDirty(); }
       var sum = calc.capacitySummary(p, cfg());
@@ -4234,7 +4234,7 @@
       body.innerHTML = sum.rows.length
         ? renderStrip(sum) + renderTable(sum) + renderRoles(sum)
         : '<div class="scp-card scp-empty" data-test="no-resources"><h2>No resources yet</h2>' +
-          '<p class="scp-muted">Add the people on this sprint in 2 · Resources &amp; Leave.</p></div>';
+          '<p class="scp-muted">Add the people on this sprint in 3 · Resources &amp; Leave.</p></div>';
     }
     head.querySelector('[data-act="edit-resources"]').addEventListener('click', function () { SCP.app.setTab('resources'); });
   };
@@ -4243,7 +4243,7 @@
 /* ==================== scp-tab-calendar.js ==================== */
 
 /*
- * scp-tab-calendar.js — Sprint Capacity Planner · Tab 4 Planning Calendar (US-16 to US-19)
+ * scp-tab-calendar.js — Sprint Capacity Planner · Tab 5 Planning Calendar (US-16 to US-19)
  *
  * One row per resource and one column per working day, plus an After sprint
  * end zone (FR-20). Every ticket gives a Dev card and a BA card, drawn in days
@@ -4338,7 +4338,7 @@
       var k = f.flags[0];
       if (kinds.indexOf(names[k]) === -1) { kinds.push(names[k]); }
     });
-    return flagged.length + (flagged.length === 1 ? ' ticket' : ' tickets') + ' flagged in Tab 1 (' + kinds.join(', ') + ')';
+    return flagged.length + (flagged.length === 1 ? ' ticket' : ' tickets') + ' flagged in Tab 2 (' + kinds.join(', ') + ')';
   }
 
   /* ------------------------------------------------------------------ */
@@ -4667,7 +4667,7 @@
 
   /**
    * When the sprint end moves earlier, a card that would now start after the
-   * new end goes to Unassigned. Called by Tab 1 after Reload.
+   * new end goes to Unassigned. Called by Tab 2 after Reload.
    */
   tab.afterReload = function (p, oldSprint) {
     if (!p || !oldSprint || !(p.sprint.end < oldSprint.end)) { return; }
@@ -4682,7 +4682,7 @@
     });
   };
 
-  /** Who a card was moved to in the calendar, for Tab 1 (US-10 AC-4); null when not moved. */
+  /** Who a card was moved to in the calendar, for Tab 2 (US-10 AC-4); null when not moved. */
   tab.movedTo = function (key, role) {
     var p = plan();
     if (!p || !Array.isArray(p.cards)) { return null; }
@@ -4771,7 +4771,7 @@
     if (!p) {
       SCP.app.planHead(head, {});
       body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2>' +
-        '<p class="scp-muted">Open a plan in 1 · Sprint Tickets first.</p></div>';
+        '<p class="scp-muted">Open a plan in 2 · Sprint Tickets first.</p></div>';
       return;
     }
     if (SCP.tabs.resources && SCP.tabs.resources.sync(p, null)) { SCP.app.markDirty(); }
@@ -4846,7 +4846,7 @@
   /* ------------------------------------------------------------------ */
 
   /**
-   * What the sprint page shows. Built from the same calendar as Tab 4, so the
+   * What the sprint page shows. Built from the same calendar as Tab 5, so the
    * published numbers are the planner's numbers.
    */
   publish.snapshot = function (plan, config, who, when) {
@@ -5374,12 +5374,12 @@
   /* ------------------------------------------------------------------ */
 
   var TABS = [
-    { id: 'config', label: 'Config' },
-    { id: 'mapping', label: 'JIRA Mapping' },
-    { id: 'tickets', label: '1 · Sprint Tickets' },
-    { id: 'resources', label: '2 · Resources & Leave' },
-    { id: 'capacity', label: '3 · Capacity' },
-    { id: 'calendar', label: '4 · Planning Calendar' }
+    { id: 'config', label: '0 · Config' },
+    { id: 'mapping', label: '1 · JIRA Mapping' },
+    { id: 'tickets', label: '2 · Sprint Tickets' },
+    { id: 'resources', label: '3 · Resources & Leave' },
+    { id: 'capacity', label: '4 · Capacity Planning' },
+    { id: 'calendar', label: '5 · Planning Calendar' }
   ];
   app.TABS = TABS;
 
@@ -5484,7 +5484,7 @@
   };
 
   /**
-   * Tabs 1-4 open once the connection test passes (FR-1). When Jira cannot be
+   * Tabs 2-5 open once the connection test passes (FR-1). When Jira cannot be
    * reached but a plan was loaded before, they stay open on the last loaded
    * data with a banner and Reload disabled (US-11 AC-4, Edge Cases).
    */
@@ -5543,7 +5543,7 @@
     var missing = SCP.tabs.resources && SCP.tabs.resources.missingLocation ? SCP.tabs.resources.missingLocation() : [];
     if (missing.length) {
       return { msg: 'Capacity needs a location for every resource. Set it for ' + missing.map(function (r) { return r.name; }).join(', ') +
-        ' in 2 \u00b7 Resources & Leave.', tab: 'resources', label: 'Open Resources & Leave' };
+        ' in 3 \u00b7 Resources & Leave.', tab: 'resources', label: 'Open Resources & Leave' };
     }
     return null;
   };
@@ -5666,7 +5666,7 @@
     body.insertAdjacentHTML('afterbegin', '<div class="scp-banner scp-banner--lock" data-test="locked-banner" role="status">' +
       '<b>This plan is locked.</b> ' + ui.esc(p.sprint.name) + (p.sprint.state === 'closed' ? ' has closed' : ' has started') +
       ' in Jira, so this plan is the commitment record and can no longer be changed. Publish still works. ' +
-      'To plan the next sprint, pick it in 1 \u00b7 Sprint Tickets.</div>');
+      'To plan the next sprint, pick it in 2 \u00b7 Sprint Tickets.</div>');
     body.querySelectorAll('input, select, textarea, button').forEach(function (el) {
       if (!el.hasAttribute('data-ro-ok')) { el.disabled = true; }
     });
@@ -5692,7 +5692,7 @@
   };
 
   /**
-   * Header shared by Tabs 1-4: title, optional sub line, the tab's own
+   * Header shared by Tabs 2-5: title, optional sub line, the tab's own
    * controls (opts.lead), then Save plan and Publish in the same place on
    * every tab (US-20 AC-2).
    */
@@ -5721,7 +5721,7 @@
     head.querySelector('[data-act="publish"]').addEventListener('click', function () { SCP.publish.run(); });
   };
 
-  /** Save plan: one save for Tabs 1-4, with the concurrent-edit check (FR-25). */
+  /** Save plan: one save for Tabs 2-5, with the concurrent-edit check (FR-25). */
   app.savePlan = function (force) {
     if (!state.plan) { return Promise.resolve(false); }
     state.saving = true;
@@ -5809,7 +5809,7 @@
       app.render();
       app.checkAccess();
       app.checkWrite();
-      // Test the Jira connection straight away so Tabs 1-4 open without a click (FR-1).
+      // Test the Jira connection straight away so Tabs 2-5 open without a click (FR-1).
       return SCP.tabs.mapping.testConnection().then(function () { return app.checkSprintState(); });
     }).catch(function (err) {
       state.config = state.config || app.normaliseConfig(null);
