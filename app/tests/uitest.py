@@ -108,6 +108,7 @@ class App:
 
     def open(self, scenario="ok", attachments=None, fixtures=None, user=None, wait_connected=True):
         """Fresh start: clear the fake Confluence, set the scenario, open the page."""
+        self.leave_quietly()
         self.page.goto(self.base + "/tests/blank.html")
         self.page.evaluate(
             """([sc, att, fix, user]) => {
@@ -126,7 +127,16 @@ class App:
         """How the test server answers /download/attachments/: 'ok', 'nosniff' or 'missing:<file>'."""
         self.page.request.get(self.base + "/__serve/" + urllib.parse.quote(mode))
 
+    def leave_quietly(self):
+        """Before navigating away in a test: no 'unsaved changes' question from the page.
+        The planner asks when the plan or the config holds unsaved changes (FR-25, PRD v0.17)."""
+        try:
+            self.page.evaluate("() => { if (window.SCP && SCP.state) { SCP.state.planDirty = false; SCP.state.configSavedJson = undefined; } }")
+        except Exception:
+            pass
+
     def reload(self, wait_connected=True, page="harness.html"):
+        self.leave_quietly()
         self.page.goto(self.base + "/tests/" + page)
         # The connection status sits on JIRA Mapping, not on the first tab, so wait on the state.
         self.page.wait_for_function(

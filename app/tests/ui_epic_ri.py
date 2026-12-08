@@ -45,7 +45,7 @@ def posts(app, part):
 def as_attachments(app, settings=None, wait=True):
     """Re-open the page with the planner's files served as attachments of the page, as on Confluence."""
     q = "" if settings is None else "?settings=" + urllib.parse.quote(settings)
-    app.reload(wait_connected=wait, page=CONFLUENCE + q) if wait else app.page.goto(app.base + "/tests/" + CONFLUENCE + q)
+    app.reload(wait_connected=wait, page=CONFLUENCE + q) if wait else (app.leave_quietly(), app.page.goto(app.base + "/tests/" + CONFLUENCE + q))
 
 
 # ---- 1. XSRF header ------------------------------------------------------------------

@@ -371,10 +371,21 @@
       var dropLegacy = cfg.publish.parentId && cfg.publish.parentId === id;
       if (cfg.publish.parents[team] === id && !dropLegacy) { return p; }
       // Remember each team's parent by ID, so a rename or move does not lose it (Edge Cases).
-      cfg.publish.parents[team] = id;
-      if (dropLegacy) { delete cfg.publish.parentId; }
-      return SCP.store.save('scp-config.json', cfg, S().configMeta ? S().configMeta.version : 0, { comment: 'Parent page of ' + team + '’s published sprint plans' })
-        .then(function (meta) { S().configMeta = meta; return p; }, function () { return p; });
+      // Only that ID is written, on top of the config as saved on the page: unsaved
+      // changes in Config or JIRA Mapping stay unsaved until Save config (PRD v0.17).
+      function remember(c) {
+        c.publish = c.publish || { parents: {} };
+        c.publish.parents = c.publish.parents || {};
+        c.publish.parents[team] = id;
+        if (dropLegacy && c.publish.parentId === id) { delete c.publish.parentId; }
+      }
+      remember(cfg);
+      return SCP.store.load('scp-config.json').then(function (saved) {
+        var base = SCP.app.normaliseConfig(saved.data);
+        remember(base);
+        return SCP.store.save('scp-config.json', base, saved.meta ? saved.meta.version : 0, { comment: 'Parent page of ' + team + '’s published sprint plans' })
+          .then(function (meta) { S().configMeta = meta; SCP.app.configSaved(base); return p; });
+      }).then(null, function () { return p; });
     });
   }
 
@@ -448,7 +459,8 @@
       // Keep the sprint page's ID with the plan, so the next Publish updates the same page (US-23 AC-2).
       plan.published = { pageId: page.id, title: page.title, parentId: parent.id, at: when, by: who };
       s.publishing = false;
-      return SCP.app.savePlan(false).then(function () {
+      // The plan only: unsaved Config changes are not saved by Publish (PRD v0.17).
+      return SCP.app.savePlan(false, { planOnly: true }).then(function () {
         SCP.app.notice('ok', 'Published to <a href="' + ui.esc(ui.safeUrl(page.url)) + '" target="_blank" rel="noopener" data-test="published-link">' +
           ui.esc(page.title) + '</a>, readable by everyone who can view it. Leave and availability are not on it.');
         return page;

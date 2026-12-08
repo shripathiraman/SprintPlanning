@@ -1668,6 +1668,7 @@
     return SCP.store.save('scp-config.json', cfg(), meta ? meta.version : 0, { force: force, comment: 'Config saved' })
       .then(function (newMeta) {
         S().configMeta = newMeta;
+        SCP.app.configSaved(cfg());
         view.saving = false;
         SCP.app.render();
         SCP.app.notice('ok', 'Config saved.');
@@ -1716,7 +1717,7 @@
       '<h1 class="scp-title">Configuration</h1>' +
       '<div class="scp-sub" data-test="config-saved">' + sub + '</div>' +
       '</div>' +
-      '<div class="scp-head__actions">' + tab.saveButton() + '</div>';
+      '<div class="scp-head__actions">' + SCP.app.configUnsavedTag() + tab.saveButton() + '</div>';
     tab.bindSave(head);
   }
 
@@ -2360,7 +2361,7 @@
       '<h1 class="scp-title">JIRA Mapping</h1>' +
       '<div class="scp-sub" data-test="config-saved">' + sub + '</div>' +
       '</div>' +
-      '<div class="scp-head__actions">' + SCP.tabs.config.saveButton() + '</div>';
+      '<div class="scp-head__actions">' + SCP.app.configUnsavedTag() + SCP.tabs.config.saveButton() + '</div>';
     SCP.tabs.config.bindSave(head);
   }
 
@@ -5283,10 +5284,21 @@
       var dropLegacy = cfg.publish.parentId && cfg.publish.parentId === id;
       if (cfg.publish.parents[team] === id && !dropLegacy) { return p; }
       // Remember each team's parent by ID, so a rename or move does not lose it (Edge Cases).
-      cfg.publish.parents[team] = id;
-      if (dropLegacy) { delete cfg.publish.parentId; }
-      return SCP.store.save('scp-config.json', cfg, S().configMeta ? S().configMeta.version : 0, { comment: 'Parent page of ' + team + '’s published sprint plans' })
-        .then(function (meta) { S().configMeta = meta; return p; }, function () { return p; });
+      // Only that ID is written, on top of the config as saved on the page: unsaved
+      // changes in Config or JIRA Mapping stay unsaved until Save config (PRD v0.17).
+      function remember(c) {
+        c.publish = c.publish || { parents: {} };
+        c.publish.parents = c.publish.parents || {};
+        c.publish.parents[team] = id;
+        if (dropLegacy && c.publish.parentId === id) { delete c.publish.parentId; }
+      }
+      remember(cfg);
+      return SCP.store.load('scp-config.json').then(function (saved) {
+        var base = SCP.app.normaliseConfig(saved.data);
+        remember(base);
+        return SCP.store.save('scp-config.json', base, saved.meta ? saved.meta.version : 0, { comment: 'Parent page of ' + team + '’s published sprint plans' })
+          .then(function (meta) { S().configMeta = meta; SCP.app.configSaved(base); return p; });
+      }).then(null, function () { return p; });
     });
   }
 
@@ -5360,7 +5372,8 @@
       // Keep the sprint page's ID with the plan, so the next Publish updates the same page (US-23 AC-2).
       plan.published = { pageId: page.id, title: page.title, parentId: parent.id, at: when, by: who };
       s.publishing = false;
-      return SCP.app.savePlan(false).then(function () {
+      // The plan only: unsaved Config changes are not saved by Publish (PRD v0.17).
+      return SCP.app.savePlan(false, { planOnly: true }).then(function () {
         SCP.app.notice('ok', 'Published to <a href="' + ui.esc(ui.safeUrl(page.url)) + '" target="_blank" rel="noopener" data-test="published-link">' +
           ui.esc(page.title) + '</a>, readable by everyone who can view it. Leave and availability are not on it.');
         return page;
@@ -5810,6 +5823,36 @@
   };
 
   /**
+   * The config as last loaded from or saved to scp-config.json (PRD v0.17).
+   * Config and JIRA Mapping change the config in place; comparing with this
+   * tells whether anything there is still unsaved, whichever control changed it.
+   */
+  app.configSaved = function (data) {
+    state.configSavedJson = comparable(data);
+  };
+
+  /**
+   * The config as compared for unsaved changes. Jira's team IDs are left out:
+   * Fetch fills them in on its own (PRD v0.16), and that alone is not a change
+   * the user made; they are saved with the next Save config or Save plan.
+   */
+  function comparable(c) {
+    var n = app.normaliseConfig(c);
+    n.teams.forEach(function (t) { delete t.jiraId; });
+    return JSON.stringify(n);
+  }
+
+  /** Config or JIRA Mapping holds changes not yet in scp-config.json. */
+  app.configDirty = function () {
+    return !!state.config && state.configSavedJson !== undefined && comparable(state.config) !== state.configSavedJson;
+  };
+
+  /** "Unsaved config changes", shown beside Save config and Save plan. */
+  app.configUnsavedTag = function () {
+    return app.configDirty() ? '<span class="scp-unsaved" data-test="config-unsaved">Unsaved config changes</span>' : '';
+  };
+
+  /**
    * Header shared by Tabs 2-5: title, optional sub line, the tab's own
    * controls (opts.lead), then Save plan and Publish in the same place on
    * every tab (US-20 AC-2).
@@ -5827,6 +5870,7 @@
       // The tab's own controls sit on a row above Save plan and Publish, so those two never move (US-20 AC-2).
       '<div class="scp-head__actions scp-head__actions--plan">' + (opts.lead ? '<div class="scp-head__lead">' + opts.lead + '</div>' : '') +
       '<div class="scp-head__save">' +
+      app.configUnsavedTag() +
       (state.planDirty ? '<span class="scp-unsaved" data-test="unsaved">Unsaved changes</span>' : '') +
       '<button type="button" class="scp-btn" data-act="save-plan"' + (plan && !state.saving && !app.readOnly() && !app.noWrite() ? '' : ' disabled') +
       (app.noWrite() ? ' title="' + ui.esc(app.NO_WRITE) + '"' : '') + '>' +
@@ -5839,9 +5883,27 @@
     head.querySelector('[data-act="publish"]').addEventListener('click', function () { SCP.publish.run(); });
   };
 
-  /** Save plan: one save for Tabs 2-5, with the concurrent-edit check (FR-25). */
-  app.savePlan = function (force) {
+  /**
+   * Save plan: one save for Tabs 2-5, with the concurrent-edit check (FR-25).
+   * Unsaved changes in Config or JIRA Mapping are saved first, by Save config
+   * with its own checks; if that cannot save, the plan is not saved either,
+   * so the two files never disagree (PRD v0.17).
+   * opts.planOnly: write scp-plan.json alone (Publish recording its page),
+   * leaving unsaved config changes unsaved.
+   */
+  app.savePlan = function (force, opts) {
+    opts = opts || {};
     if (!state.plan) { return Promise.resolve(false); }
+    if (!opts.planOnly && !opts.withConfig && app.configDirty()) {
+      return SCP.tabs.config.save(false).then(function (ok) {
+        if (!ok) {
+          app.notice('error', 'Plan not saved: Config or JIRA Mapping has changes that could not be saved. Fix them in 0 \u00b7 Config or 1 \u00b7 JIRA Mapping, then click Save plan again.');
+          return false;
+        }
+        return app.savePlan(false, { withConfig: true });
+      });
+    }
+    var withConfig = !!opts.withConfig;
     state.saving = true;
     app.render();
     var expected = state.planMeta ? state.planMeta.version : 0;
@@ -5850,7 +5912,7 @@
       state.planDirty = false;
       state.saving = false;
       app.render();
-      app.notice('ok', 'Plan saved.');
+      app.notice('ok', withConfig ? 'Config and plan saved.' : 'Plan saved.');
       return true;
     }, function (err) {
       state.saving = false;
@@ -5859,7 +5921,7 @@
         var who = err.current ? ' by ' + (err.current.by || 'someone') + ' on ' + ui.fmtWhen(err.current.when) : '';
         return ui.confirm({ title: 'The plan was changed', ok: 'Save anyway',
           message: 'The plan was changed' + who + ' since you opened it.\n\nSave anyway and overwrite that version?' }).then(function (yes) {
-          if (yes) { return app.savePlan(true); }
+          if (yes) { return app.savePlan(true, opts); }
           app.notice('warn', 'Not saved: the plan changed since you opened it. Reload the page to see the latest version (your changes will be lost).');
           return false;
         });
@@ -5908,9 +5970,9 @@
 
   app.start = function (root) {
     state.root = root;
-    // Leaving the page with unsaved plan changes asks for confirmation (FR-25, US-20 AC-3).
+    // Leaving the page with unsaved plan or config changes asks for confirmation (FR-25, US-20 AC-3).
     window.addEventListener('beforeunload', function (e) {
-      if (state.planDirty) {
+      if (state.planDirty || app.configDirty()) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -5920,6 +5982,7 @@
     return SCP.store.load('scp-config.json').then(function (cfg) {
       state.config = app.normaliseConfig(cfg.data);
       state.configMeta = cfg.meta;
+      app.configSaved(cfg.data);
       return SCP.store.load('scp-plan.json').catch(function () { return { data: null, meta: null }; });
     }).then(function (plan) {
       state.plan = plan.data;
@@ -5931,6 +5994,7 @@
       return SCP.tabs.mapping.testConnection().then(function () { return app.checkSprintState(); });
     }).catch(function (err) {
       state.config = state.config || app.normaliseConfig(null);
+      if (state.configSavedJson === undefined) { app.configSaved(null); }
       app.render();
       app.notice('error', 'Could not read the page attachments: ' + ui.esc(err.message));
     });

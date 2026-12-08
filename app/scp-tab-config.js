@@ -105,6 +105,7 @@
     return SCP.store.save('scp-config.json', cfg(), meta ? meta.version : 0, { force: force, comment: 'Config saved' })
       .then(function (newMeta) {
         S().configMeta = newMeta;
+        SCP.app.configSaved(cfg());
         view.saving = false;
         SCP.app.render();
         SCP.app.notice('ok', 'Config saved.');
@@ -153,7 +154,7 @@
       '<h1 class="scp-title">Configuration</h1>' +
       '<div class="scp-sub" data-test="config-saved">' + sub + '</div>' +
       '</div>' +
-      '<div class="scp-head__actions">' + tab.saveButton() + '</div>';
+      '<div class="scp-head__actions">' + SCP.app.configUnsavedTag() + tab.saveButton() + '</div>';
     tab.bindSave(head);
   }
 

@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.16
+Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.17
 
 ## Overview
 
@@ -126,7 +126,7 @@ Config holds three cards only: Story Points to Man-days, Team rules and Location
 - FR-6: The SM sets BA % and Dev %, default 40 / 60. Save is blocked unless they sum to 100.
 - FR-7: The SM sets the working week (default Mon-Fri), the team ceremony % (share of every working day spent in stand-up, refinement, review and retro; required, no default) and load thresholds (default: under-loaded below 80%, overloaded above 100%). Ceremony % is a number field with up and down arrows (spin control), stepping by 1 between 10 and 20; a typed value that is not a whole number from 10 to 20 is not counted, is shown with the rule, and blocks Save config. The under-loaded threshold is from 75% to 90%, the overloaded threshold cannot be above 110%, and under-loaded stays below overloaded; a value outside these limits blocks Save config with the limit named. A config saved earlier with a ceremony % outside 10-20 opens with the field empty, so Capacity and the Planning Calendar stay blocked until a value is picked.
 - FR-27: The SM maintains locations (e.g. Luxembourg, Chennai), each with its own office holiday calendar for the year.
-- FR-8: Config and JIRA Mapping are saved together by **Save config** as one JSON attachment on the planning page, with last-changed by and date shown.
+- FR-8: Config and JIRA Mapping are saved together by **Save config** as one JSON attachment on the planning page, with last-changed by and date shown. While Config or JIRA Mapping holds changes not yet saved, "Unsaved config changes" shows beside Save config and beside Save plan. Jira's team IDs filled in by Fetch (FR-34) do not count as a change on their own; they are saved with the next save.
 
 #### JIRA Mapping tab
 
@@ -193,7 +193,7 @@ Screen design: [Tab 5 · Planning Calendar](screens/screen-4-planning-calendar.p
 - FR-22: The SM drags a card to another resource or day. Loads and the verdict update immediately. Dropping a Dev card on a BA-only resource asks for confirmation. A dropped card's start snaps to the nearest half day. If it then overlaps another card on that row, the later cards move right to make room. A gap left by snapping stays empty, counts no load and moves the row's Done date. Auto-placed cards (FR-21) stay packed at their exact lengths.
 - FR-23: Card length is the number of days the work takes for that person: MD divided by the person's daily rate, (1 - ceremony %) x availability %, drawn at its exact length with no rounding per card. Cards on a row follow one another; only the row's finish point is rounded up to the next half day and shown as a Done date in the row header. A card can be split across non-adjacent days and skips leave and holidays; on a half day it skips only the half that is off (a morning off blocks the first half of the day, an afternoon off the second half). Load still counts MD, not days. Cards that run past the sprint end show in an After sprint end zone at the right of the calendar.
 - FR-24: A verdict banner shows **Feasible**, **At risk** or **Not feasible**, with load vs net capacity per role (see rules below).
-- FR-25: **Save plan** stores the plan as a JSON attachment on the planning page. It is the single save for Tabs 2-5 and sits in the same place in every tab's header: one click saves the Tab 2 dropdown choices (FR-32), Tab 3 resources, leave and one-off holidays, and the Tab 5 card placements together. Leaving the page with unsaved changes asks for confirmation. Config keeps its own Save config (FR-8). Nothing is written back to Jira; reassignments made in the calendar live only in the plan. When Confluence reports that the user may not add attachments on the planning page, Save plan, Save config and Publish are disabled and the top bar says so ("Read-only - you do not have Add Attachment permission on this page"); when Confluence does not report it, the buttons stay enabled and the save itself gives the answer. Every question the planner asks (save over someone else's version, close the open plan, publish under another title) appears in a dialog inside the page, never in a browser pop-up.
+- FR-25: **Save plan** stores the plan as a JSON attachment on the planning page. It is the single save for Tabs 2-5 and sits in the same place in every tab's header: one click saves the Tab 2 dropdown choices (FR-32), Tab 3 resources, leave and one-off holidays, and the Tab 5 card placements together. Leaving the page with unsaved plan or config changes asks for confirmation. Config keeps its own Save config (FR-8); when Config or JIRA Mapping has unsaved changes, Save plan saves them first, with Save config's checks, then the plan; if the config cannot be saved (a check fails or the SM declines to overwrite a newer version), the plan is not saved either and the message says what to fix. The config and the plan stay two attachments, so an SM saving a plan and a PO saving the config never overwrite each other's file. Nothing is written back to Jira; reassignments made in the calendar live only in the plan. When Confluence reports that the user may not add attachments on the planning page, Save plan, Save config and Publish are disabled and the top bar says so ("Read-only - you do not have Add Attachment permission on this page"); when Confluence does not report it, the buttons stay enabled and the save itself gives the answer. Every question the planner asks (save over someone else's version, close the open plan, publish under another title) appears in a dialog inside the page, never in a browser pop-up.
 - FR-26: Once the sprint becomes active in Jira, the plan turns read-only and stays on the page as the commitment record. The sprint's state is read from Jira each time the page loads; a locked plan shows a banner saying why, every input and drag is disabled, Save plan and Reload are disabled, and Publish still works.
 
 #### Access and publishing
@@ -203,7 +203,7 @@ Screen design: [Published sprint page](screens/screen-5-published-page.png); Sav
 ![Published sprint page: verdict and load per person, no leave detail](screens/screen-5-published-page.png)
 
 - FR-28: The planning page is restricted to the SM and PO through Confluence page restrictions. Only they can edit the plan and see leave dates and availability. The planner's top bar shows whether the page has view restrictions of its own (who can view it, on hover) and warns when it has none, since leave would then be visible to everyone who can view the page.
-- FR-29: **Publish** creates, on first use, a new Confluence page titled "\<Sprint name> - \<Squad name>" (squad = the plan's team, FR-9), readable by everyone. It holds a snapshot: tickets, cards, load and net capacity per resource, verdict. Publishing again updates the same page and never creates a second one. Sprint pages sit under a parent page "Sprint plans - \<Squad name>" in the same space, one parent per team; the first Publish for a team creates that parent if it does not exist. Leave dates, availability % and holidays per person are left out of the snapshot. Every Publish also writes the viewer files (scp-view.css, scp-view.js) to the parent page, so a parent page created by Publish works at once and the viewer is never kept on the planning page. Publish needs a saved plan: it is disabled, with the reason shown, while there are unsaved changes or while the user may not add attachments on the planning page (FR-25).
+- FR-29: **Publish** creates, on first use, a new Confluence page titled "\<Sprint name> - \<Squad name>" (squad = the plan's team, FR-9), readable by everyone. It holds a snapshot: tickets, cards, load and net capacity per resource, verdict. Publishing again updates the same page and never creates a second one. Sprint pages sit under a parent page "Sprint plans - \<Squad name>" in the same space, one parent per team; the first Publish for a team creates that parent if it does not exist. Leave dates, availability % and holidays per person are left out of the snapshot. The first Publish for a team writes only that parent page's ID into `scp-config.json`, on top of the config as saved on the page; unsaved Config or JIRA Mapping changes stay unsaved until Save config or Save plan. Every Publish also writes the viewer files (scp-view.css, scp-view.js) to the parent page, so a parent page created by Publish works at once and the viewer is never kept on the planning page. Publish needs a saved plan: it is disabled, with the reason shown, while there are unsaved changes or while the user may not add attachments on the planning page (FR-25).
 
 ### Calculation Rules
 
@@ -302,6 +302,9 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | The settings block in the macro has a typo | The planner does not start; the message says the block is not valid JSON and what to check (a missing comma or quote, or a comma after the last item) |
 | The user can view the planning page but may not add attachments | Save config, Save plan and Publish are disabled, with a note at the top saying why (FR-25) |
 | This Confluence expects the XSRF header spelled "nocheck" rather than "no-check" | The write is retried once with the other spelling; the one that works is kept for the rest of the visit |
+| Config changed and only Save plan clicked | Save plan saves the config first, then the plan; both survive a page reload |
+| Config changes that fail a check when Save plan is clicked | Neither file is written; the message points to Config or JIRA Mapping |
+| Publish while Config has unsaved changes | Publish writes only the parent page ID to the saved config; the changes stay marked unsaved |
 | No issue type toggled on, or no release chosen | Save config is blocked with the reason shown (FR-3, FR-33) |
 | The project has no unreleased release with a date today or later, and none without a date | The Release dropdown is empty with a message; Sprint Tickets cannot open a plan until a release exists in Jira |
 | An allocation would take a person above 100% across teams | Refused; the message names the person's other teams and allocations (FR-34) |
@@ -493,6 +496,7 @@ Added in v0.14 (FR-7 row as revised in v0.15):
 | Requirement | How it is verified | Who verifies |
 | --- | --- | --- |
 | FR-7 (v0.15) | Ceremony % is a spin field from 10 to 20 in steps of 1, its arrows stop at 10 and 20; a typed 25, 9 or 12.5 is not counted and blocks Save config with the rule; a saved 25 opens empty; under-loaded 70 or 95, or overloaded 120, blocks Save config naming the limit; under-loaded 75 and 90 and overloaded 110 save | Automated |
+| FR-8 / FR-25 / FR-29 (v0.17) | A Config change shows "Unsaved config changes" on Config, JIRA Mapping and beside Save plan; Save plan then writes both files and a reload keeps the change; with an under-loaded of 70 Save plan writes neither; Publish with an unsaved ceremony % writes the parent ID but not the ceremony; leaving with unsaved config asks; Fetch-filled team IDs alone are not unsaved | Automated |
 | FR-34 (v0.16) | After Fetch from Jira each mapped team carries Jira's ID and Save config stores it; sprint and backlog JQL read `cf[<team field>] = <ID>`; a team Jira gave no ID is filtered by its name in quotes | Automated |
 | FR-40 | After Reload, the sprint JQL names the sprint and starts with `sprint = <ID>`; the backlog shows one JQL line per mapped board with that board's ticket count; the JQL holds the chosen issue types, the team, the release ID and statusCategory != Done; before the backlog is fetched no backlog JQL shows | Automated |
 
@@ -544,12 +548,13 @@ The platform is settled, so Gate 1 is now about data: the Team field mapped and 
 
 ## Open Questions
 
-No questions open at v0.16. New ones from the pilot SM or the Confluence admin go here.
+No questions open at v0.17. New ones from the pilot SM or the Confluence admin go here.
 
 ### Resolved on 8 Dec 2026
 
 | Question | Decision |
 | --- | --- |
+| One JSON file instead of scp-config.json and scp-plan.json? | No: kept as two, so the SM's plan saves and the PO's config saves never conflict. The lost-value problem came from config changes not being saved: Save plan now saves unsaved config changes first, Publish no longer writes unsaved config, and unsaved config changes are shown (v0.17) |
 | Can a value Jira already holds be changed in the plan? | Yes: Contributor, Backup Assignee and Story Points are editable on every sprint row, marked "changed in plan" with Jira's value struck through (FR-39) |
 | Who can be picked | The team's members plus the people Jira names on the ticket (FR-39) |
 | A person picked from the ticket who is outside the team | Highlighted "not in team" while the ticket is planned on them (FR-37) |
@@ -634,6 +639,7 @@ No questions open at v0.16. New ones from the pilot SM or the Confluence admin g
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.17 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-8 unsaved Config / JIRA Mapping changes shown beside Save config and Save plan; FR-25 Save plan saves unsaved config changes first and saves nothing if they fail, leaving the page asks for unsaved config too; FR-29 Publish writes only the parent page ID on top of the saved config; three edge cases, a verification row, resolved decision to keep two JSON files (approved 2026-12-08) |
 | 0.16 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-34 each team keeps Jira's ID of its Team value, saved in the config, and every JQL filters the Team field by that ID rather than the name; File Structure, two edge cases and a verification row (approved 2026-12-08) |
 | 0.15 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-7 ceremony % entered in a spin field (whole steps, 10-20) instead of a dropdown, a typed value outside the rule blocks Save config; under-loaded threshold from 75% to 90%; edge case and verification row aligned (approved 2026-12-08) |
 | 0.14 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-7 ceremony % picked from whole numbers 10-20 only; under-loaded threshold at least 75%, overloaded at most 110%; new FR-40 the JQL sent to Jira shown under the sprint and backlog tables, per board with its ticket count; two edge cases; verification rows (approved 2026-12-08) |

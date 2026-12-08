@@ -351,7 +351,7 @@
       '<h1 class="scp-title">JIRA Mapping</h1>' +
       '<div class="scp-sub" data-test="config-saved">' + sub + '</div>' +
       '</div>' +
-      '<div class="scp-head__actions">' + SCP.tabs.config.saveButton() + '</div>';
+      '<div class="scp-head__actions">' + SCP.app.configUnsavedTag() + SCP.tabs.config.saveButton() + '</div>';
     SCP.tabs.config.bindSave(head);
   }
 
