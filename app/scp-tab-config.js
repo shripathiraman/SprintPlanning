@@ -232,7 +232,7 @@
     return '<section class="scp-card">' +
       '<div class="scp-card__head"><h2>Story Points → Man-Days</h2><span class="scp-muted">Upper bound is used ' +
       '<button type="button" class="scp-link" data-act="bands-edit">' + (view.editBands ? 'Done' : 'Edit') + '</button></span></div>' +
-      '<table class="scp-table" data-test="bands"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="scp-scroll"><table class="scp-table" data-test="bands"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
       (view.editBands ? '<button type="button" class="scp-link" data-act="band-add">+ Add band</button>' : '') +
       '<div class="scp-hint ' + (v.ok ? 'scp-good' : 'scp-bad') + '" data-test="bands-msg">' + ui.esc(v.message) + (v.ok ? ' ✓' : '') + '</div>' +
       '</section>';
@@ -273,8 +273,8 @@
     return '<div class="scp-loc__editor" data-test="loc-editor">' +
       '<div class="scp-inline"><label class="scp-field scp-field--inline"><span>Name</span><input class="scp-input" data-act="loc-name" data-loc="' + ui.esc(loc.id) + '" data-focus="loc-name-' + ui.esc(loc.id) + '" value="' + ui.esc(loc.name) + '"></label>' +
       '<button type="button" class="scp-link scp-link--danger" data-act="loc-del" data-loc="' + ui.esc(loc.id) + '">Delete location</button></div>' +
-      '<table class="scp-table scp-table--compact"><thead><tr><th>Date</th><th>Office holiday</th><th></th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="3" class="scp-muted">No holidays yet</td></tr>') + '</tbody></table>' +
+      '<div class="scp-scroll"><table class="scp-table scp-table--compact"><thead><tr><th>Date</th><th>Office holiday</th><th></th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="3" class="scp-muted">No holidays yet</td></tr>') + '</tbody></table></div>' +
       '<div class="scp-inline scp-addhol">' +
       '<input class="scp-input" type="date" data-hol-date="' + ui.esc(loc.id) + '" aria-label="Holiday date">' +
       '<input class="scp-input" placeholder="Holiday name" data-hol-name="' + ui.esc(loc.id) + '" aria-label="Holiday name">' +

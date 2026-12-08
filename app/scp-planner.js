@@ -1795,7 +1795,7 @@
     return '<section class="scp-card">' +
       '<div class="scp-card__head"><h2>Story Points → Man-Days</h2><span class="scp-muted">Upper bound is used ' +
       '<button type="button" class="scp-link" data-act="bands-edit">' + (view.editBands ? 'Done' : 'Edit') + '</button></span></div>' +
-      '<table class="scp-table" data-test="bands"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="scp-scroll"><table class="scp-table" data-test="bands"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
       (view.editBands ? '<button type="button" class="scp-link" data-act="band-add">+ Add band</button>' : '') +
       '<div class="scp-hint ' + (v.ok ? 'scp-good' : 'scp-bad') + '" data-test="bands-msg">' + ui.esc(v.message) + (v.ok ? ' ✓' : '') + '</div>' +
       '</section>';
@@ -1836,8 +1836,8 @@
     return '<div class="scp-loc__editor" data-test="loc-editor">' +
       '<div class="scp-inline"><label class="scp-field scp-field--inline"><span>Name</span><input class="scp-input" data-act="loc-name" data-loc="' + ui.esc(loc.id) + '" data-focus="loc-name-' + ui.esc(loc.id) + '" value="' + ui.esc(loc.name) + '"></label>' +
       '<button type="button" class="scp-link scp-link--danger" data-act="loc-del" data-loc="' + ui.esc(loc.id) + '">Delete location</button></div>' +
-      '<table class="scp-table scp-table--compact"><thead><tr><th>Date</th><th>Office holiday</th><th></th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="3" class="scp-muted">No holidays yet</td></tr>') + '</tbody></table>' +
+      '<div class="scp-scroll"><table class="scp-table scp-table--compact"><thead><tr><th>Date</th><th>Office holiday</th><th></th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="3" class="scp-muted">No holidays yet</td></tr>') + '</tbody></table></div>' +
       '<div class="scp-inline scp-addhol">' +
       '<input class="scp-input" type="date" data-hol-date="' + ui.esc(loc.id) + '" aria-label="Holiday date">' +
       '<input class="scp-input" placeholder="Holiday name" data-hol-name="' + ui.esc(loc.id) + '" aria-label="Holiday name">' +
@@ -3915,9 +3915,9 @@
     var missing = tab.missingLocation();
     return '<section class="scp-card" data-test="resources">' +
       '<div class="scp-card__head"><div><h2>Resources</h2><div class="scp-muted">Pre-filled from the Dev and BA on this sprint’s tickets plus team members</div></div></div>' +
-      '<table class="scp-table"><thead><tr><th>Name</th><th>Source</th><th>Role</th><th>Location</th><th>Availability</th><th>Availability note</th>' +
+      '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Name</th><th>Source</th><th>Role</th><th>Location</th><th>Availability</th><th>Availability note</th>' +
       '<th class="num">Net MD</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
-      '<tbody>' + (rows || '<tr><td colspan="8" class="scp-muted">No people yet: the sprint’s tickets name no Dev or BA.</td></tr>') + '</tbody></table>' +
+      '<tbody>' + (rows || '<tr><td colspan="8" class="scp-muted">No people yet: the sprint’s tickets name no Dev or BA.</td></tr>') + '</tbody></table></div>' +
       (missing.length ? '<div class="scp-hint scp-bad" data-test="location-missing">Set a location for ' + ui.esc(missing.map(function (r) { return r.name; }).join(', ')) +
         ': Capacity and the Planning Calendar stay blocked until every resource has one.</div>' : '') +
       (noCer ? '<div class="scp-hint scp-muted">Net MD shows once Team ceremony % is set in Config.</div>' : '') +
@@ -4005,8 +4005,8 @@
     return '<section class="scp-card" data-test="holidays">' +
       '<div class="scp-card__head"><div><h2>Office holidays in this sprint</h2><div class="scp-muted">From each location’s yearly calendar · ' +
       '<button type="button" class="scp-link scp-link--inline" data-act="edit-calendars">edit yearly calendars in Config</button></div></div></div>' +
-      '<table class="scp-table"><thead><tr><th>Date</th><th>Holiday</th><th>Applies to</th><th>Source</th><th class="num">Capacity effect</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
-      '<tbody>' + (rows || '<tr><td colspan="6" class="scp-muted">No office holiday falls in this sprint.</td></tr>') + '</tbody></table>' +
+      '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Date</th><th>Holiday</th><th>Applies to</th><th>Source</th><th class="num">Capacity effect</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="6" class="scp-muted">No office holiday falls in this sprint.</td></tr>') + '</tbody></table></div>' +
       '<div class="scp-oneoff"><b>Add a one-off holiday for this sprint only</b>' +
       '<div class="scp-inline">' +
       '<label class="scp-field"><span>Date</span><input class="scp-input" type="date" data-oneoff-date min="' + (days[0] || '') + '" max="' + (days[days.length - 1] || '') + '"></label>' +

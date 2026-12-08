@@ -199,9 +199,9 @@
     var missing = tab.missingLocation();
     return '<section class="scp-card" data-test="resources">' +
       '<div class="scp-card__head"><div><h2>Resources</h2><div class="scp-muted">Pre-filled from the Dev and BA on this sprint’s tickets plus team members</div></div></div>' +
-      '<table class="scp-table"><thead><tr><th>Name</th><th>Source</th><th>Role</th><th>Location</th><th>Availability</th><th>Availability note</th>' +
+      '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Name</th><th>Source</th><th>Role</th><th>Location</th><th>Availability</th><th>Availability note</th>' +
       '<th class="num">Net MD</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
-      '<tbody>' + (rows || '<tr><td colspan="8" class="scp-muted">No people yet: the sprint’s tickets name no Dev or BA.</td></tr>') + '</tbody></table>' +
+      '<tbody>' + (rows || '<tr><td colspan="8" class="scp-muted">No people yet: the sprint’s tickets name no Dev or BA.</td></tr>') + '</tbody></table></div>' +
       (missing.length ? '<div class="scp-hint scp-bad" data-test="location-missing">Set a location for ' + ui.esc(missing.map(function (r) { return r.name; }).join(', ')) +
         ': Capacity and the Planning Calendar stay blocked until every resource has one.</div>' : '') +
       (noCer ? '<div class="scp-hint scp-muted">Net MD shows once Team ceremony % is set in Config.</div>' : '') +
@@ -289,8 +289,8 @@
     return '<section class="scp-card" data-test="holidays">' +
       '<div class="scp-card__head"><div><h2>Office holidays in this sprint</h2><div class="scp-muted">From each location’s yearly calendar · ' +
       '<button type="button" class="scp-link scp-link--inline" data-act="edit-calendars">edit yearly calendars in Config</button></div></div></div>' +
-      '<table class="scp-table"><thead><tr><th>Date</th><th>Holiday</th><th>Applies to</th><th>Source</th><th class="num">Capacity effect</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
-      '<tbody>' + (rows || '<tr><td colspan="6" class="scp-muted">No office holiday falls in this sprint.</td></tr>') + '</tbody></table>' +
+      '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Date</th><th>Holiday</th><th>Applies to</th><th>Source</th><th class="num">Capacity effect</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="6" class="scp-muted">No office holiday falls in this sprint.</td></tr>') + '</tbody></table></div>' +
       '<div class="scp-oneoff"><b>Add a one-off holiday for this sprint only</b>' +
       '<div class="scp-inline">' +
       '<label class="scp-field"><span>Date</span><input class="scp-input" type="date" data-oneoff-date min="' + (days[0] || '') + '" max="' + (days[days.length - 1] || '') + '"></label>' +

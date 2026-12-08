@@ -102,10 +102,11 @@
 #scp-root .scp-card__head, #scp-modal .scp-card__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 #scp-root .scp-card__head h2, #scp-modal .scp-card__head h2 { font-size: 17px; font-weight: 600; }
 #scp-root .scp-cols, #scp-modal .scp-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-#scp-root .scp-grid2, #scp-modal .scp-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; }
+/* Two columns while each gets 260px, else one: follows the card's own width, not the screen's. */
+#scp-root .scp-grid2, #scp-modal .scp-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px 24px; }
 #scp-root .scp-grid3, #scp-modal .scp-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
-@media (max-width: 1000px) {
-  #scp-root .scp-cols, #scp-modal .scp-cols, #scp-root .scp-grid2, #scp-modal .scp-grid2 { grid-template-columns: 1fr; }
+@container scp (max-width: 1100px) {
+  #scp-root .scp-cols, #scp-modal .scp-cols { grid-template-columns: 1fr; }
 }
 #scp-root .scp-blocked, #scp-modal .scp-blocked { color: var(--scp-text); }
 #scp-root .scp-blocked p, #scp-modal .scp-blocked p { margin-bottom: 12px; }
@@ -278,7 +279,7 @@
 #scp-root .scp-tickets tfoot th, #scp-modal .scp-tickets tfoot th, #scp-root .scp-tickets tfoot td, #scp-modal .scp-tickets tfoot td { border-bottom: 0; background: #f9fafb; }
 #scp-root .scp-person, #scp-modal .scp-person { width: auto !important; border-color: var(--scp-primary); }
 #scp-root .scp-moved, #scp-modal .scp-moved { font-size: 12px; color: var(--scp-primary-dark); }
-@media (max-width: 1000px) {
+@container scp (max-width: 1000px) {
   #scp-root .scp-facts, #scp-modal .scp-facts, #scp-root .scp-panels, #scp-modal .scp-panels { grid-template-columns: 1fr 1fr; }
 }
 
@@ -344,7 +345,7 @@
 #scp-root .scp-rolecard, #scp-modal .scp-rolecard { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; }
 #scp-root .scp-rolecard__text, #scp-modal .scp-rolecard__text { display: flex; flex-direction: column; gap: 2px; }
 #scp-root .scp-rolecard__value, #scp-modal .scp-rolecard__value { font-weight: 700; font-size: 18px; }
-@media (max-width: 1100px) { #scp-root .scp-strip, #scp-modal .scp-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container scp (max-width: 1100px) { #scp-root .scp-strip, #scp-modal .scp-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 #scp-root .scp-captable tbody th, #scp-modal .scp-captable tbody th { border-bottom-color: #eef0f3; }
 
 /* ---------------- Tab 5 · Planning Calendar (US-16 to US-19) ---------------- */
@@ -497,7 +498,7 @@
   background: #eef3ff; border-radius: 20px; font-weight: 500; }
 #scp-root .scp-boardchip__x, #scp-modal .scp-boardchip__x { width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #1d3f91; font: inherit; cursor: pointer; }
 #scp-root .scp-boardchip__x:hover, #scp-modal .scp-boardchip__x:hover { background: #dbe6fd; }
-@media (max-width: 700px) {
+@container scp (max-width: 700px) {
   #scp-root .scp-toggles, #scp-modal .scp-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #scp-root .scp-memberform, #scp-modal .scp-memberform { grid-template-columns: 1fr; }
   #scp-root .scp-memberform__add, #scp-modal .scp-memberform__add { margin-top: 0; }
@@ -547,3 +548,75 @@
 #scp-root .scp-jql__label, #scp-modal .scp-jql__label { font-weight: 600; color: #101828; }
 #scp-root .scp-jql__code, #scp-modal .scp-jql__code { font-family: Consolas, "Courier New", monospace !important; background: #fff; border: 1px solid #e4e7ec; border-radius: 6px; padding: 2px 8px; color: #101828; word-break: break-all; user-select: all; }
 #scp-root .scp-jql__count, #scp-modal .scp-jql__count { color: #475467; }
+
+
+/* ---------------- v0.18 · Layout that follows the planner's own width (laptop in Confluence, tablet, phone) ----------------
+   The breakpoints above and below are container queries on #scp-root, not the screen: inside Confluence the
+   sidebar and page margins leave the planner far less room than the browser window. */
+#scp-root.scp { container: scp / inline-size; min-width: 0; }
+#scp-root .scp-wrap, #scp-root .scp-card, #scp-root .scp-cols > *, #scp-root .scp-grid2 > * { min-width: 0; }
+#scp-root .scp-scroll, #scp-modal .scp-scroll { max-width: 100%; -webkit-overflow-scrolling: touch; }
+#scp-root .scp-head, #scp-modal .scp-head { flex-wrap: wrap; }
+#scp-root .scp-head__text, #scp-modal .scp-head__text { min-width: 0; flex: 1 1 320px; }
+#scp-root .scp-card__head, #scp-modal .scp-card__head { flex-wrap: wrap; }
+/* Tabs stay on one line each; when they do not fit, the row scrolls sideways. */
+#scp-root .scp-tabs, #scp-modal .scp-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+#scp-root .scp-tab, #scp-modal .scp-tab { white-space: nowrap; flex: 0 0 auto; }
+/* Inputs with their label and unit stay together (e.g. "BA [40] %"). */
+#scp-root .scp-inline > input, #scp-root .scp-inline > select { flex: 0 0 auto; }
+/* Ticket summaries keep a readable width; the table scrolls instead of squeezing them. */
+#scp-root .scp-tickets td:nth-child(2), #scp-root .scp-tickets th:nth-child(2) { min-width: 220px; }
+#scp-root .scp-tickets td:nth-child(1) { white-space: nowrap; }
+
+@container scp (max-width: 760px) {
+  #scp-root .scp-head__text, #scp-modal .scp-head__text { flex: none; }
+  #scp-root .scp-head, #scp-modal .scp-head { flex-direction: column; align-items: stretch; }
+  #scp-root .scp-head__actions, #scp-modal .scp-head__actions { justify-content: flex-start; }
+  #scp-root .scp-head__actions--plan, #scp-modal .scp-head__actions--plan { align-items: flex-start; }
+  #scp-root .scp-head__lead, #scp-modal .scp-head__lead, #scp-root .scp-head__save, #scp-modal .scp-head__save { justify-content: flex-start; }
+  #scp-root .scp-head__lead .scp-inline, #scp-modal .scp-head__lead .scp-inline { flex-wrap: wrap; white-space: normal; }
+  #scp-root .scp-head--plan, #scp-modal .scp-head--plan { min-height: 0; }
+}
+@container scp (max-width: 900px) {
+  #scp-root .scp-facts, #scp-modal .scp-facts { grid-template-columns: 1fr 1fr; }
+}
+@container scp (max-width: 700px) {
+  #scp-root .scp-topbar, #scp-modal .scp-topbar { padding: 10px 16px; }
+  #scp-root .scp-wrap, #scp-modal .scp-wrap { padding: 16px 16px 24px; }
+  #scp-root .scp-title, #scp-modal .scp-title { font-size: 24px; }
+  #scp-root .scp-panels, #scp-modal .scp-panels { grid-template-columns: 1fr; }
+  #scp-root .scp-head__lead .scp-sprint-select, #scp-modal .scp-head__lead .scp-sprint-select { max-width: 100%; min-width: 0; }
+}
+@container scp (max-width: 480px) {
+  #scp-root .scp-facts, #scp-modal .scp-facts { grid-template-columns: 1fr; }
+  #scp-root .scp-strip, #scp-modal .scp-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #scp-root .scp-roles, #scp-modal .scp-roles { grid-template-columns: 1fr; }
+  #scp-root .scp-toggles, #scp-modal .scp-toggles { grid-template-columns: 1fr; }
+  #scp-root .scp-grid3, #scp-modal .scp-grid3 { grid-template-columns: 1fr; }
+}
+/* Tabs: tighter on a laptop inside Confluence; a grid of 3, then 2, per row when narrower, so every tab stays visible. */
+@container scp (max-width: 1000px) {
+  #scp-root.scp .scp-tab, #scp-modal.scp .scp-tab { padding: 10px 8px; font-size: 13px; }
+  #scp-root .scp-tabs, #scp-modal .scp-tabs { gap: 0; }
+}
+@container scp (max-width: 820px) {
+  #scp-root .scp-tabs, #scp-modal .scp-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 4px; overflow: visible; }
+  #scp-root .scp-tab, #scp-modal .scp-tab { text-align: left; }
+}
+@container scp (max-width: 520px) {
+  #scp-root .scp-tabs, #scp-modal .scp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Dropdowns in table cells keep a usable width; the table scrolls sideways instead. */
+#scp-root .scp-table select, #scp-modal .scp-table select { min-width: 96px; }
+#scp-root .scp-table .scp-input, #scp-modal .scp-table .scp-input { min-width: 64px; }
+/* Team and sprint pickers in the plan header size to their content and wrap as a group, never overlapping. */
+#scp-root .scp-head__lead select, #scp-modal .scp-head__lead select { width: auto !important; max-width: 100%; }
+@container scp (max-width: 1100px) {
+  #scp-root .scp-head__lead, #scp-modal .scp-head__lead { flex-wrap: wrap; }
+}
+@container scp (max-width: 760px) {
+  #scp-root .scp-head__lead .scp-inline, #scp-modal .scp-head__lead .scp-inline { flex-wrap: wrap; white-space: normal; }
+  #scp-root .scp-head__lead, #scp-modal .scp-head__lead, #scp-root .scp-head__lead .scp-inline, #scp-modal .scp-head__lead .scp-inline { width: 100%; }
+  #scp-root .scp-head__lead select, #scp-modal .scp-head__lead select { width: 100% !important; min-width: 0 !important; }
+}
+#scp-root .scp-week, #scp-modal .scp-week { flex-wrap: wrap; }

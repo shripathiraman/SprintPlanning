@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.17
+Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.18
 
 ## Overview
 
@@ -268,6 +268,7 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 - Hovering a resource's badge shows the breakdown: working days, holidays, leave, availability, net, load.
 - The verdict banner sits above the calendar and names the biggest gap (e.g. "BA overloaded by 3.2 MD; Gabriela +1.0, Lorenzo +2.2").
 - Every number in Tabs 4-5 is in MD, labelled, with one decimal.
+- The layout follows the width the planner is given, not the browser window's: inside Confluence a laptop leaves it far less room than the window. It is checked at a laptop inside Confluence (900px planner in a 1366px window), a 1024px laptop, a 768px tablet and 390px and 360px phones: nothing runs past the planner's edge, every tab label is whole and visible (one row while they fit, then three and two to a row), header controls never overlap, two-column cards become one column when a column would be narrower than 260px, and wide tables and the calendar scroll sideways inside their card instead of squeezing their columns.
 
 ### Edge Cases
 
@@ -496,6 +497,7 @@ Added in v0.14 (FR-7 row as revised in v0.15):
 | Requirement | How it is verified | Who verifies |
 | --- | --- | --- |
 | FR-7 (v0.15) | Ceremony % is a spin field from 10 to 20 in steps of 1, its arrows stop at 10 and 20; a typed 25, 9 or 12.5 is not counted and blocks Save config with the rule; a saved 25 opens empty; under-loaded 70 or 95, or overloaded 120, blocks Save config naming the limit; under-loaded 75 and 90 and overloaded 110 save | Automated |
+| User Experience (v0.18) | At the five widths above, on every tab: no element past the planner's edge outside the scrolling tables and calendar, every tab whole and visible, no overlapping header controls; Config is one column at 900px and two at 1366px | Automated |
 | FR-8 / FR-25 / FR-29 (v0.17) | A Config change shows "Unsaved config changes" on Config, JIRA Mapping and beside Save plan; Save plan then writes both files and a reload keeps the change; with an under-loaded of 70 Save plan writes neither; Publish with an unsaved ceremony % writes the parent ID but not the ceremony; leaving with unsaved config asks; Fetch-filled team IDs alone are not unsaved | Automated |
 | FR-34 (v0.16) | After Fetch from Jira each mapped team carries Jira's ID and Save config stores it; sprint and backlog JQL read `cf[<team field>] = <ID>`; a team Jira gave no ID is filtered by its name in quotes | Automated |
 | FR-40 | After Reload, the sprint JQL names the sprint and starts with `sprint = <ID>`; the backlog shows one JQL line per mapped board with that board's ticket count; the JQL holds the chosen issue types, the team, the release ID and statusCategory != Done; before the backlog is fetched no backlog JQL shows | Automated |
@@ -548,7 +550,7 @@ The platform is settled, so Gate 1 is now about data: the Team field mapped and 
 
 ## Open Questions
 
-No questions open at v0.17. New ones from the pilot SM or the Confluence admin go here.
+No questions open at v0.18. New ones from the pilot SM or the Confluence admin go here.
 
 ### Resolved on 8 Dec 2026
 
@@ -639,6 +641,7 @@ No questions open at v0.17. New ones from the pilot SM or the Confluence admin g
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.18 | 2026-12-08 | Shripathi Raman Radhakrishnan | User Experience: layout follows the planner's own width (laptop inside Confluence, tablet, phone), with the widths it is checked at; verification row (approved 2026-12-08) |
 | 0.17 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-8 unsaved Config / JIRA Mapping changes shown beside Save config and Save plan; FR-25 Save plan saves unsaved config changes first and saves nothing if they fail, leaving the page asks for unsaved config too; FR-29 Publish writes only the parent page ID on top of the saved config; three edge cases, a verification row, resolved decision to keep two JSON files (approved 2026-12-08) |
 | 0.16 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-34 each team keeps Jira's ID of its Team value, saved in the config, and every JQL filters the Team field by that ID rather than the name; File Structure, two edge cases and a verification row (approved 2026-12-08) |
 | 0.15 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-7 ceremony % entered in a spin field (whole steps, 10-20) instead of a dropdown, a typed value outside the rule blocks Save config; under-loaded threshold from 75% to 90%; edge case and verification row aligned (approved 2026-12-08) |
