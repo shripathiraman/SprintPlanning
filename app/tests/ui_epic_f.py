@@ -292,10 +292,20 @@ def _(app):
         elif isinstance(o, list):
             for v in o:
                 yield from keys(v)
+    # Team totals in the Capacity footer are allowed (PRD v0.23); nothing per person, anywhere else.
+    excl = snap.get("capacity", {}).pop("excludes", None)
+    check(excl is None or set(excl) == {"holidays", "leave", "ceremonyPct", "ceremonies", "availability"}, excl)
+    check(excl is None or all(not isinstance(v, (dict, list)) for v in excl.values()), "footer holds team totals only")
     found = {k for k in keys(snap) if re.search(r"leave|availab|holiday|absen", k, re.I)}
     check(found == set(), found)
-    for leak in ["2027-01-07", "2027-01-08", "2027-01-19", "2027-01-21", "2027-01-14", "Pongal", "Full day", "Morning", "Afternoon"]:
+    for leak in ["Full day", "Morning", "Afternoon", "L2 support rota"]:
         check(leak not in raw, "snapshot contains " + leak)
+    # The calendar (v0.23) lists the sprint's days, but an absence holds only where it is and "Away",
+    # or an office holiday's name: never the kind of leave.
+    for r in snap.get("calendar", {}).get("rows", []):
+        for a in r["away"]:
+            check(set(a) == {"s", "e", "kind", "label"} and (a["kind"], a["label"]) in {("away", "Away")} | {("hol", a["label"])}, a)
+            check(a["kind"] == "hol" or a["label"] == "Away", a)
     check(sorted(snap["people"][1]) == ["cards", "load", "name", "net", "pct", "role"], sorted(snap["people"][1]))
     check(snap["people"][1]["name"] == "Marc" and snap["people"][1]["net"] == 8.8, snap["people"][1])
 
@@ -370,15 +380,19 @@ def _(app):
     check("Snapshot published by Shripathi Raman Radhakrishnan" in app.text("[data-test=view-published]"), app.text("[data-test=view-published]"))
 
 
-@test("US-24 AC-2 No leave dates or availability % appear anywhere on the published page")
+@test("US-24 AC-2 (v0.23) No leave type, availability % or note on the published page; a day off shows only as 'Away'")
 def _(app):
     design_sprint(app)
     publish(app)
     open_sprint_page(app)
     body = app.text(".scpv")
-    for leak in ["Thu 7", "Fri 8", "Tue 19", "Thu 21", "Pongal", "Full day", "Morning", "Afternoon", "80%", "Leave days"]:
+    for leak in ["Full day", "Morning", "Afternoon", "80%", "Leave days", "L2 support rota", "Availability note"]:
         check(leak not in body, "page shows " + leak)
-    check("Leave dates, availability and personal holidays stay on the restricted planning page" in body, "note")
+    check("a day off shows as “Away”, without the reason" in body, "note")
+    pid = page_by_title(app, "Sprint 26 - Squad Orion")[0]["id"]
+    raw = json.dumps(snapshot(app, pid))
+    for leak in ["Full day", "Morning", "Afternoon", "\"leave\": {", "availability\": 80", "note"]:
+        check(leak not in raw, "snapshot holds " + leak)
 
 
 @test("US-24 A sprint page whose snapshot is missing says so instead of failing silently")

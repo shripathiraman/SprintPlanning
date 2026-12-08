@@ -18,7 +18,17 @@
   var tab = SCP.tabs.mapping = {};
   var ui = SCP.ui = SCP.ui || {};   // helpers are filled in by scp-app.js, used at run time
 
-  var ALLOCATIONS = [25, 50, 75, 100];
+  /* Allocation is a spin field (PRD v0.23): any whole number from 5 to 100, default 100, arrows step 5. */
+  var ALLOC = { min: 5, max: 100, step: 5, dflt: 100 };
+
+  /** The allocation as a number when it is a whole number from 5 to 100; otherwise null. */
+  tab.allocOk = function (v) {
+    var s = String(v === null || v === undefined ? '' : v).trim();
+    if (!/^\d+$/.test(s)) { return null; }
+    var n = Number(s);
+    return n >= ALLOC.min && n <= ALLOC.max ? n : null;
+  };
+  var ALLOC_RULE = 'a whole number from 5 to 100';
   var MEMBER_ROLES = ['Dev', 'BA', 'Both'];
 
   /* Local, unsaved UI state of this tab. */
@@ -32,6 +42,7 @@
     searching: false,
     picked: null,            // { id, name } chosen from the results
     alloc: 100,
+    allocRaw: '100',         // allocation as typed (PRD v0.23)
     role: 'Dev',             // role of the member being added (PRD v0.21)
     location: '',            // location id of the member being added, required (PRD v0.21)
     memberError: null        // why the last Add was refused (US-26 AC-4)
@@ -567,7 +578,8 @@
     var dis = on && names.length ? '' : ' disabled';
     var locs = cfg().locations || [];
     if (view.location && !locs.some(function (l) { return l.id === view.location; })) { view.location = ''; }
-    var canAdd = on && view.memberTeam && view.picked && view.location;
+    var allocBad = tab.allocOk(view.allocRaw) === null;
+    var canAdd = on && view.memberTeam && view.picked && view.location && !allocBad;
     var form =
       '<div class="scp-memberform">' +
       '<label class="scp-field"><span>Team</span><select data-act="member-team" data-focus="member-team"' + dis + '>' +
@@ -584,9 +596,11 @@
       '<option value="">' + (locs.length ? 'Choose…' : 'Add locations in Config') + '</option>' +
       locs.map(function (l) { return '<option value="' + ui.esc(l.id) + '"' + (l.id === view.location ? ' selected' : '') + '>' + ui.esc(l.name) + '</option>'; }).join('') +
       '</select></label>' +
-      '<label class="scp-field"><span>Allocation</span><select data-act="member-alloc" data-focus="member-alloc"' + dis + '>' +
-      ALLOCATIONS.map(function (a) { return '<option value="' + a + '"' + (a === view.alloc ? ' selected' : '') + '>' + a + '%</option>'; }).join('') +
-      '</select></label>' +
+      '<div class="scp-field"><label for="scp-member-alloc">Allocation</label>' +
+      '<span class="scp-inline scp-alloc"><input id="scp-member-alloc" class="scp-input scp-input--num' + (allocBad ? ' is-invalid' : '') + '" type="number"' +
+      ' min="' + ALLOC.min + '" max="' + ALLOC.max + '" step="' + ALLOC.step + '" inputmode="numeric" data-act="member-alloc" data-focus="member-alloc"' +
+      ' value="' + ui.esc(view.allocRaw) + '"' + dis + '> %</span>' +
+      (allocBad ? '<div class="scp-hint scp-bad" data-test="alloc-msg">Must be ' + ALLOC_RULE + '</div>' : '') + '</div>' +
       '<button type="button" class="scp-btn scp-btn--primary scp-memberform__add" data-act="member-add"' + (canAdd ? '' : ' disabled') + '>Add</button>' +
       '</div>' +
       (view.memberError ? '<div class="scp-alert" role="alert" data-test="member-error">' + ui.esc(view.memberError) + '</div>' : '');
@@ -662,7 +676,7 @@
   function addMember() {
     var team = view.memberTeam;
     var user = view.picked;
-    if (!team || !user) { return; }
+    if (!team || !user || view.alloc === null) { return; }
     var problem = tab.allocationProblem(user, team, view.alloc);
     view.memberError = problem;
     if (!problem) {
@@ -673,6 +687,8 @@
       view.picked = null;
       view.query = '';
       view.results = null;
+      view.alloc = ALLOC.dflt;        // the next member starts at 100% again
+      view.allocRaw = String(ALLOC.dflt);
       edited();
     }
     redraw();
@@ -735,7 +751,8 @@
       view.memberError = null;
       redraw();
     } else if (act === 'member-alloc') {
-      view.alloc = Number(el.value);
+      view.allocRaw = el.value;
+      view.alloc = tab.allocOk(el.value);
       view.memberError = null;
       redraw();
     } else if (act === 'board-add') {
@@ -782,6 +799,13 @@
       view.projectError = null;
       var fetchBtn = SCP.state.root.querySelector('[data-act="fetch"]');
       if (fetchBtn) { fetchBtn.disabled = !view.keyInput || !SCP.app.connected(); }
+    } else if (act === 'member-alloc') {
+      // Live typing: Add follows the value without re-drawing the form (PRD v0.23).
+      view.allocRaw = el.value;
+      view.alloc = tab.allocOk(el.value);
+      el.classList.toggle('is-invalid', view.alloc === null);
+      var add = SCP.state.root.querySelector('[data-act="member-add"]');
+      if (add) { add.disabled = !(SCP.app.connected() && !tab.isStale() && view.memberTeam && view.picked && view.location && view.alloc !== null); }
     } else if (act === 'member-q') {
       view.query = el.value;
       view.picked = null;

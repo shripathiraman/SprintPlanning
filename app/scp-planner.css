@@ -666,3 +666,7 @@
   #scp-root .scp-strip--3, #scp-modal .scp-strip--3 { grid-template-columns: 1fr; }
 }
 
+/* ---------------- v0.23 · allocation spin field in Team members ---------------- */
+#scp-root .scp-alloc, #scp-modal .scp-alloc { flex-wrap: nowrap; white-space: nowrap; }
+#scp-root .scp-alloc .scp-input--num, #scp-modal .scp-alloc .scp-input--num { width: 84px; min-width: 0; }
+
