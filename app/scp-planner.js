@@ -233,9 +233,24 @@
 
   calc.DEFAULT_THRESHOLDS = { under: 80, over: 100 };
 
+  /** Limits of the thresholds (PRD v0.14). */
+  calc.THRESHOLD_LIMITS = { underMin: 75, overMax: 110 };
+
   calc.validateThresholds = function (t) {
-    var ok = isNum(t.under) && isNum(t.over) && t.under > 0 && t.under < t.over;
-    return { ok: ok, message: ok ? '' : 'Under-loaded must be below overloaded' };
+    var L = calc.THRESHOLD_LIMITS;
+    if (!isNum(t.under) || !isNum(t.over)) { return { ok: false, message: 'Both thresholds are required' }; }
+    if (t.under < L.underMin) { return { ok: false, message: 'Under-loaded must be at least ' + L.underMin + '%' }; }
+    if (t.over > L.overMax) { return { ok: false, message: 'Overloaded must be at most ' + L.overMax + '%' }; }
+    if (t.under >= t.over) { return { ok: false, message: 'Under-loaded must be below overloaded' }; }
+    return { ok: true, message: '' };
+  };
+
+  /** Team ceremony % choices: whole numbers 10 to 20 (FR-7, PRD v0.14). */
+  calc.CEREMONY_CHOICES = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+
+  /** The ceremony % when it is one of the choices, else null (not set). */
+  calc.ceremonyOk = function (v) {
+    return isNum(v) && calc.CEREMONY_CHOICES.indexOf(v) !== -1 ? v : null;
   };
 
   /** 'under' below the under-loaded %, 'over' above the overloaded %, else 'ok'. */
@@ -1128,10 +1143,16 @@
    * Tickets of a sprint, of the ticked issue types and the planned team
    * (Integration Points). Resolves the raw Jira issues.
    */
-  jira.sprintIssues = function (sprintId, config, team) {
+  /** JQL of the sprint's tickets, as sent and as shown under the sprint table (FR-40). */
+  jira.sprintJql = function (config, team) {
     var f = config.fields;
     var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
     if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
+    return jql;
+  };
+
+  jira.sprintIssues = function (sprintId, config, team) {
+    var jql = jira.sprintJql(config, team);
     var base = '/rest/agile/1.0/sprint/' + encodeURIComponent(sprintId) + '/issue?jql=' + encodeURIComponent(jql) +
       '&fields=' + encodeURIComponent(wantedFields(config).join(','));
     return allIssues(base);
@@ -1164,12 +1185,15 @@
    * release that are not done. Tickets in a sprint are included; the caller
    * leaves out those of the planned sprint and shows the others' sprint.
    */
-  jira.boardIssues = function (boardId, config, team) {
-    var f = config.fields;
-    var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
-    if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
+  /** JQL of one board's backlog, as sent and as shown under the backlog table (FR-40). */
+  jira.boardJql = function (config, team) {
+    var jql = jira.sprintJql(config, team);
     if (config.jira.release) { jql += ' AND fixVersion = ' + String(Number(config.jira.release.id) || q(config.jira.release.id)); }
-    jql += ' AND statusCategory != Done';
+    return jql + ' AND statusCategory != Done';
+  };
+
+  jira.boardIssues = function (boardId, config, team) {
+    var jql = jira.boardJql(config, team);
     var base = '/rest/agile/1.0/board/' + encodeURIComponent(boardId) + '/issue?jql=' + encodeURIComponent(jql) +
       '&fields=' + encodeURIComponent(wantedFields(config).join(','));
     return allIssues(base);
@@ -1682,13 +1706,15 @@
       '<div class="scp-hint" id="scp-split-line">' + splitLine() + '</div></div>' +
       '<div><div class="scp-label">Working week</div><div class="scp-week" data-test="week">' + week + '</div></div>' +
       '<div><div class="scp-label">Team ceremony % (required)</div>' +
-      '<div class="scp-inline"><input class="scp-input scp-input--num' + (ceremonyMissing ? ' is-invalid' : '') + '" type="number" min="0" max="99" step="0.5" data-act="ceremony" data-focus="ceremony" value="' +
-      (ceremonyMissing ? '' : ui.esc(c.ceremonyPct)) + '" aria-label="Team ceremony %"> % of every working day</div>' +
+      '<div class="scp-inline"><select class="scp-ceremony' + (ceremonyMissing ? ' is-invalid' : '') + '" data-act="ceremony" data-focus="ceremony" aria-label="Team ceremony %">' +
+      '<option value=""' + (ceremonyMissing ? ' selected' : '') + '>—</option>' +
+      calc.CEREMONY_CHOICES.map(function (v) { return '<option value="' + v + '"' + (c.ceremonyPct === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
+      '</select> % of every working day</div>' +
       (ceremonyMissing ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Required: Capacity and Planning Calendar stay blocked until it is set</div>' : '') + '</div>' +
       '<div><div class="scp-label">Load thresholds</div><div class="scp-thresholds">' +
-      '<span class="scp-badge scp-badge--under">Under-loaded &lt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="under" data-focus="th-under" value="' + ui.esc(t.under) + '" aria-label="Under-loaded below %">%</span>' +
+      '<span class="scp-badge scp-badge--under">Under-loaded &lt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="under" data-focus="th-under" min="' + calc.THRESHOLD_LIMITS.underMin + '" step="1" value="' + ui.esc(t.under) + '" aria-label="Under-loaded below %">%</span>' +
       '<span class="scp-badge scp-badge--ok" data-test="ok-band">OK ' + ui.esc(t.under) + '–' + ui.esc(t.over) + '%</span>' +
-      '<span class="scp-badge scp-badge--over">Overloaded &gt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="over" data-focus="th-over" value="' + ui.esc(t.over) + '" aria-label="Overloaded above %">%</span>' +
+      '<span class="scp-badge scp-badge--over">Overloaded &gt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="over" data-focus="th-over" max="' + calc.THRESHOLD_LIMITS.overMax + '" step="1" value="' + ui.esc(t.over) + '" aria-label="Overloaded above %">%</span>' +
       '</div>' + (tv.ok ? '' : '<div class="scp-hint scp-bad">' + ui.esc(tv.message) + '</div>') + '</div>' +
       '</div></section>';
   }
@@ -1917,7 +1943,7 @@
       var line = SCP.state.root.querySelector('#scp-split-line');
       if (line) { line.innerHTML = splitLine(); }
     } else if (act === 'ceremony') {
-      c.ceremonyPct = ui.num(el.value);
+      c.ceremonyPct = calc.ceremonyOk(ui.num(el.value));
     } else if (act === 'threshold') {
       c.thresholds[el.getAttribute('data-key')] = ui.num(el.value);
     } else if (act === 'band') {
@@ -2862,6 +2888,7 @@
           changes: null,
           tickets: issues.map(function (i) { return SCP.jira.toTicket(i, cfg()); }),
           backlog: r[1],
+          jql: jqlRecord(s, team, issues.length),
           resources: [],
           leave: {},
           oneOffs: [],
@@ -2892,8 +2919,13 @@
   tab.loadBacklog = function (sprintId, teamName) {
     var t = SCP.app.team(teamName);
     var boards = t ? t.boards : [];
+    tab.lastBacklogFetch = null;
     if (!boards.length || !release()) { return Promise.resolve([]); }
     return Promise.all(boards.map(function (b) { return SCP.jira.boardIssues(b.id, cfg(), teamName); })).then(function (lists) {
+      // What was sent to Jira and what each board returned (FR-40).
+      tab.lastBacklogFetch = boards.map(function (b, i) {
+        return { id: String(b.id), name: b.name || '', jql: SCP.jira.boardJql(cfg(), teamName), count: lists[i].length };
+      });
       var seen = {};
       var out = [];
       [].concat.apply([], lists).forEach(function (i) {
@@ -3174,6 +3206,7 @@
       var keys = {};
       p.tickets = fresh;
       p.backlog = r[2];
+      p.jql = jqlRecord(sprint, team, fresh.length);
       calc.planTickets(p).forEach(function (t) { keys[t.key] = true; });
       p.cards = (p.cards || []).filter(function (c) { return keys[c.key]; });
       p.changesSince = p.loadedAt;
@@ -3471,7 +3504,39 @@
       (changedN ? ' · <span data-test="changed-count">' + changedN + ' value' + (changedN === 1 ? '' : 's') + ' changed in plan</span>' : '') + '</td>' +
       '<td class="num"><b>' + totals.sp + '</b></td><td class="num"><b>' + calc.fmt1(totals.total) + '</b></td>' +
       '<td class="num scp-dev"><b>' + calc.fmt1(totals.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(totals.ba) + '</b></td></tr></tfoot>' +
-      '</table></div>';
+      '</table></div>' + renderSprintJql(plan());
+  }
+
+  /** The JQL sent for the sprint and for each board's backlog, with what Jira returned (FR-40). */
+  function jqlRecord(sprint, team, count) {
+    return {
+      // The sprint's tickets come from the sprint's own issue list; "sprint = <id>" in front makes
+      // the same query work in Jira's issue search.
+      sprint: { id: String(sprint.id), name: sprint.name || '', jql: 'sprint = ' + sprint.id + ' AND ' + SCP.jira.sprintJql(cfg(), team), count: count },
+      boards: tab.lastBacklogFetch || []
+    };
+  }
+
+  function jqlLine(label, jql, count, test) {
+    return '<div class="scp-jql__row" data-test="' + test + '"><span class="scp-jql__label">' + label + '</span>' +
+      '<code class="scp-jql__code">' + ui.esc(jql) + '</code>' +
+      '<span class="scp-jql__count">' + count + ' ticket' + (count === 1 ? '' : 's') + ' returned</span></div>';
+  }
+
+  /** "JQL sent to Jira" under the sprint table (FR-40). */
+  function renderSprintJql(p) {
+    var s = p.jql && p.jql.sprint;
+    if (!s) { return ''; }
+    return '<div class="scp-jql" data-test="sprint-jql"><div class="scp-jql__title">JQL sent to Jira · paste it in Jira’s issue search to compare</div>' +
+      jqlLine(ui.esc(s.name) + ' (sprint ' + ui.esc(s.id) + ')', s.jql, s.count, 'sprint-jql-row') + '</div>';
+  }
+
+  /** "JQL sent to Jira" under the backlog table, one line per board (FR-40). */
+  function renderBacklogJql(p) {
+    var b = p.jql && p.jql.boards;
+    if (!b || !b.length) { return ''; }
+    return '<div class="scp-jql" data-test="backlog-jql"><div class="scp-jql__title">JQL sent to Jira, per board · each board’s own filter also applies</div>' +
+      b.map(function (x) { return jqlLine(ui.esc(x.name) + ' (board ' + ui.esc(x.id) + ')', x.jql, x.count, 'backlog-jql-row'); }).join('') + '</div>';
   }
 
   /** Backlog table (FR-36): same columns plus Sprint; not counted in the sprint. */
@@ -3508,7 +3573,8 @@
       '<tbody>' + (body || '<tr><td colspan="11" class="scp-muted">No open tickets of this team and release outside the sprint.</td></tr>') + '</tbody>' +
       '<tfoot><tr data-test="backlog-totals"><th>Total</th><td colspan="6" class="scp-muted">' + list.length + ' ticket' + (list.length === 1 ? '' : 's') +
       ' \u00b7 not counted in the sprint</td><td class="num"><b>' + tot.sp + '</b></td><td class="num"><b>' + calc.fmt1(tot.md) + '</b></td>' +
-      '<td class="num scp-dev"><b>' + calc.fmt1(tot.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(tot.ba) + '</b></td></tr></tfoot></table></div>';
+      '<td class="num scp-dev"><b>' + calc.fmt1(tot.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(tot.ba) + '</b></td></tr></tfoot></table></div>' +
+      renderBacklogJql(p);
   }
 
   tab.render = function (head, body) {
@@ -5451,7 +5517,8 @@
       bands: (c.bands && c.bands.length ? c.bands : calc.DEFAULT_BANDS).map(function (b) { return Object.assign({}, b); }),
       split: Object.assign({ ba: 40, dev: 60 }, c.split || {}),
       workingWeek: (c.workingWeek || calc.DEFAULT_WEEK).slice(),
-      ceremonyPct: ui.isNum(c.ceremonyPct) ? c.ceremonyPct : null,
+      // Only 10-20 in whole steps (FR-7, v0.14); anything else opens empty.
+      ceremonyPct: calc.ceremonyOk(c.ceremonyPct),
       thresholds: Object.assign({}, calc.DEFAULT_THRESHOLDS, c.thresholds || {}),
       locations: (c.locations || []).map(function (l) {
         return { id: l.id, name: l.name, holidays: (l.holidays || []).map(function (h) { return Object.assign({}, h); }) };

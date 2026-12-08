@@ -30,8 +30,7 @@ def _(app):
 def _(app):
     app.open("unauthorised", wait_connected=False)
     check(app.state("S.tab") == "config", "opens on Config")
-    app.page.fill("[data-act=ceremony]", "12")
-    app.page.press("[data-act=ceremony]", "Tab")
+    app.page.select_option("[data-act=ceremony]", "12")
     app.settle()
     check(app.state("S.config.ceremonyPct") == 12, "edited without Jira")
 
@@ -85,7 +84,7 @@ def _(app):
     app.page.click("[data-act=bands-edit]")
     app.settle()
     check("cover 1–233" in app.text("[data-test=bands-msg]"), app.text("[data-test=bands-msg]"))
-    app.page.fill("[data-act=ceremony]", "15")
+    app.page.select_option("[data-act=ceremony]", "15")
     app.page.click("[data-act=save-config]")
     app.page.wait_for_selector(".scp-notice >> text=Config saved")
     check(app.attachment("scp-config.json")["bands"][-1] == {"sp": 233, "lower": 100, "upper": 130}, "saved band")
@@ -122,8 +121,7 @@ def _(app):
     app.page.click("[data-goto=config]")
     app.settle()
     check(app.state("S.tab") == "config", "Open Config goes to Config")
-    app.page.fill("[data-act=ceremony]", "15")
-    app.page.press("[data-act=ceremony]", "Tab")
+    app.page.select_option("[data-act=ceremony]", "15")
     app.settle()
     app.tab("4 · Capacity Planning")
     check(app.page.locator("[data-test=blocked]").count() == 0, "no longer blocked")
@@ -143,7 +141,7 @@ def _(app):
 @test("US-05 AC-3 Save config, reload: values persist and show last editor and date")
 def _(app):
     app.open("ok", user="Shripathi R.")
-    app.page.fill("[data-act=ceremony]", "15")
+    app.page.select_option("[data-act=ceremony]", "15")
     app.page.fill("[data-focus=th-over]", "110")
     app.page.press("[data-focus=th-over]", "Tab")
     app.page.click("[data-act=weekday][data-day='6']")       # add Saturday
@@ -204,7 +202,7 @@ def _(app):
     app.settle()
     check("Thu 14 Jan 2027" in app.text("[data-test=loc-editor]") and "Pongal" in app.text("[data-test=loc-editor]"), "listed")
     check("2027 calendar loaded" in app.text("[data-test=location]"), app.text("[data-test=location]"))
-    app.page.fill("[data-act=ceremony]", "15")
+    app.page.select_option("[data-act=ceremony]", "15")
     app.page.click("[data-act=save-config]")
     app.page.wait_for_selector(".scp-notice >> text=Config saved")
     saved = app.attachment("scp-config.json")["locations"][0]

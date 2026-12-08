@@ -155,6 +155,7 @@
           changes: null,
           tickets: issues.map(function (i) { return SCP.jira.toTicket(i, cfg()); }),
           backlog: r[1],
+          jql: jqlRecord(s, team, issues.length),
           resources: [],
           leave: {},
           oneOffs: [],
@@ -185,8 +186,13 @@
   tab.loadBacklog = function (sprintId, teamName) {
     var t = SCP.app.team(teamName);
     var boards = t ? t.boards : [];
+    tab.lastBacklogFetch = null;
     if (!boards.length || !release()) { return Promise.resolve([]); }
     return Promise.all(boards.map(function (b) { return SCP.jira.boardIssues(b.id, cfg(), teamName); })).then(function (lists) {
+      // What was sent to Jira and what each board returned (FR-40).
+      tab.lastBacklogFetch = boards.map(function (b, i) {
+        return { id: String(b.id), name: b.name || '', jql: SCP.jira.boardJql(cfg(), teamName), count: lists[i].length };
+      });
       var seen = {};
       var out = [];
       [].concat.apply([], lists).forEach(function (i) {
@@ -467,6 +473,7 @@
       var keys = {};
       p.tickets = fresh;
       p.backlog = r[2];
+      p.jql = jqlRecord(sprint, team, fresh.length);
       calc.planTickets(p).forEach(function (t) { keys[t.key] = true; });
       p.cards = (p.cards || []).filter(function (c) { return keys[c.key]; });
       p.changesSince = p.loadedAt;
@@ -764,7 +771,39 @@
       (changedN ? ' · <span data-test="changed-count">' + changedN + ' value' + (changedN === 1 ? '' : 's') + ' changed in plan</span>' : '') + '</td>' +
       '<td class="num"><b>' + totals.sp + '</b></td><td class="num"><b>' + calc.fmt1(totals.total) + '</b></td>' +
       '<td class="num scp-dev"><b>' + calc.fmt1(totals.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(totals.ba) + '</b></td></tr></tfoot>' +
-      '</table></div>';
+      '</table></div>' + renderSprintJql(plan());
+  }
+
+  /** The JQL sent for the sprint and for each board's backlog, with what Jira returned (FR-40). */
+  function jqlRecord(sprint, team, count) {
+    return {
+      // The sprint's tickets come from the sprint's own issue list; "sprint = <id>" in front makes
+      // the same query work in Jira's issue search.
+      sprint: { id: String(sprint.id), name: sprint.name || '', jql: 'sprint = ' + sprint.id + ' AND ' + SCP.jira.sprintJql(cfg(), team), count: count },
+      boards: tab.lastBacklogFetch || []
+    };
+  }
+
+  function jqlLine(label, jql, count, test) {
+    return '<div class="scp-jql__row" data-test="' + test + '"><span class="scp-jql__label">' + label + '</span>' +
+      '<code class="scp-jql__code">' + ui.esc(jql) + '</code>' +
+      '<span class="scp-jql__count">' + count + ' ticket' + (count === 1 ? '' : 's') + ' returned</span></div>';
+  }
+
+  /** "JQL sent to Jira" under the sprint table (FR-40). */
+  function renderSprintJql(p) {
+    var s = p.jql && p.jql.sprint;
+    if (!s) { return ''; }
+    return '<div class="scp-jql" data-test="sprint-jql"><div class="scp-jql__title">JQL sent to Jira · paste it in Jira’s issue search to compare</div>' +
+      jqlLine(ui.esc(s.name) + ' (sprint ' + ui.esc(s.id) + ')', s.jql, s.count, 'sprint-jql-row') + '</div>';
+  }
+
+  /** "JQL sent to Jira" under the backlog table, one line per board (FR-40). */
+  function renderBacklogJql(p) {
+    var b = p.jql && p.jql.boards;
+    if (!b || !b.length) { return ''; }
+    return '<div class="scp-jql" data-test="backlog-jql"><div class="scp-jql__title">JQL sent to Jira, per board · each board’s own filter also applies</div>' +
+      b.map(function (x) { return jqlLine(ui.esc(x.name) + ' (board ' + ui.esc(x.id) + ')', x.jql, x.count, 'backlog-jql-row'); }).join('') + '</div>';
   }
 
   /** Backlog table (FR-36): same columns plus Sprint; not counted in the sprint. */
@@ -801,7 +840,8 @@
       '<tbody>' + (body || '<tr><td colspan="11" class="scp-muted">No open tickets of this team and release outside the sprint.</td></tr>') + '</tbody>' +
       '<tfoot><tr data-test="backlog-totals"><th>Total</th><td colspan="6" class="scp-muted">' + list.length + ' ticket' + (list.length === 1 ? '' : 's') +
       ' \u00b7 not counted in the sprint</td><td class="num"><b>' + tot.sp + '</b></td><td class="num"><b>' + calc.fmt1(tot.md) + '</b></td>' +
-      '<td class="num scp-dev"><b>' + calc.fmt1(tot.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(tot.ba) + '</b></td></tr></tfoot></table></div>';
+      '<td class="num scp-dev"><b>' + calc.fmt1(tot.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(tot.ba) + '</b></td></tr></tfoot></table></div>' +
+      renderBacklogJql(p);
   }
 
   tab.render = function (head, body) {

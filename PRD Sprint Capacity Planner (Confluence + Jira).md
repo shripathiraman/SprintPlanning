@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.13
+Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.14
 
 ## Overview
 
@@ -124,7 +124,7 @@ Config holds three cards only: Story Points to Man-days, Team rules and Location
 
 - FR-5: The SM maintains SP to MD bands: SP value, MD lower bound (exclusive), MD upper bound (inclusive). The tool always uses the upper bound: 5 SP banded above 5 up to 8 MD counts as 8 MD. Bands must ascend, not overlap, and cover every SP value the team uses; the SM configures them up to 144 SP (Fibonacci scale 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144).
 - FR-6: The SM sets BA % and Dev %, default 40 / 60. Save is blocked unless they sum to 100.
-- FR-7: The SM sets the working week (default Mon-Fri), the team ceremony % (share of every working day spent in stand-up, refinement, review and retro; required, no default) and load thresholds (default: under-loaded below 80%, overloaded above 100%).
+- FR-7: The SM sets the working week (default Mon-Fri), the team ceremony % (share of every working day spent in stand-up, refinement, review and retro; required, no default) and load thresholds (default: under-loaded below 80%, overloaded above 100%). Ceremony % is picked from a dropdown of whole numbers from 10 to 20; no other value can be entered. The under-loaded threshold cannot be below 75%, the overloaded threshold cannot be above 110%, and under-loaded stays below overloaded; a value outside these limits blocks Save config with the limit named. A config saved earlier with a ceremony % outside 10-20 opens with the field empty, so Capacity and the Planning Calendar stay blocked until a value is picked.
 - FR-27: The SM maintains locations (e.g. Luxembourg, Chennai), each with its own office holiday calendar for the year.
 - FR-8: Config and JIRA Mapping are saved together by **Save config** as one JSON attachment on the planning page, with last-changed by and date shown.
 
@@ -155,6 +155,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png)
 - FR-37: In the sprint table, a ticket whose release is not the chosen release, or that has no release, stays in the table and counts toward load, and is highlighted with the reason ("Release 2027.03, not 2027.02" or "No release"). A ticket whose planned Contributor or Backup Assignee (after FR-32 and FR-39) is not a member of the chosen team (FR-34) is highlighted "not in team"; replacing that person with a member in the plan clears the highlight. The highlights are counted next to the flags (FR-13).
 - FR-38: The SM drags a ticket from the sprint table to the backlog table, or from the backlog to the sprint. The move lives in the plan only (nothing is written to Jira): the ticket shows "moved in plan", the KPI cards, Resources and the calendar follow it, and Save plan keeps it.
 - FR-39: In every row of the sprint table, including tickets moved in from the backlog, the SM can set Contributor, Backup Assignee and Story Points in the plan. The person lists offer the chosen team's members (FR-34) plus the people Jira names in that field on the ticket; Story Points offer the values that have a band (FR-5). Filling an empty field is shown as "set in plan" and clears that ticket's flag. Changing a value Jira holds is shown as "changed in plan", with Jira's value struck through beside it; picking another person Jira already lists in the field is the FR-32 choice and is not a change. The option "Jira value" undoes either. The value lives in the plan only, is kept by Save plan, and is what Resources, Capacity, the Planning Calendar and the published page count. The sprint table's footer counts the values changed in plan. Backlog rows are not editable.
+- FR-40: Under the sprint table and under the backlog table, the tab shows the exact JQL the planner sent to Jira: for the sprint, the sprint's name and ID with its JQL, written with `sprint = <ID>` in front so it runs as it is in Jira's issue search; for the backlog, one line per mapped board with the board's name and ID, its JQL, and the number of tickets Jira returned for that board. The SM can paste the JQL into Jira's issue search to see what the planner sees; a board's own saved filter still applies on top of it. Until the backlog has been fetched (New Sprint Planning or Reload from Jira), no backlog JQL is shown.
 - FR-12: **Reload from Jira** refetches the sprint and the backlog, fills the KPI cards and both tables, and lists what changed since the last load: tickets added or removed, SP changed, Dev or BA changed, release changed. The last-loaded time is shown. A move or value set in the plan (FR-38, FR-39) is kept until Jira's own value for it changes from the value Jira had when the SM set it (empty, for a filled field); then **Jira wins**: the plan's value is dropped, the cell shows the Jira value marked "replaced by Jira", and the change list names it.
 - FR-13: Tickets with missing SP, missing Dev, missing BA, or SP outside the bands are flagged and counted. A ticket with no SP, or SP outside the bands, shows 0 MD until fixed in Jira or filled in the plan (FR-39). A ticket missing only its Dev or only its BA keeps its full MD: the named half is planned as usual and the missing half goes to the Unassigned lane (see Edge Cases).
 - FR-32: When Contributor or Backup Assignee holds more than one person, the cell's dropdown (FR-39) lists everyone in the field first, then the team's members. It defaults to the first name listed, so the ticket is planned straight away; the SM can pick anyone else listed. The ticket keeps its full MD on the chosen person. The choice is saved with the plan and survives Reload; if the chosen person is removed from the field in Jira, the ticket returns to the default and Reload lists the change. An info note counts these tickets; they are not flagged and do not block planning. The dropdown only sets who the ticket starts on: dragging the card to another person in Tab 5 always wins, and the Tab 2 cell then shows that person marked "moved in calendar".
@@ -287,6 +288,8 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | Two SMs edit the same plan at once | Last save wins only after a warning that the plan changed since it was opened |
 | A page titled "\<Sprint> - \<Squad>" already exists in the space but was not created by this plan | Publish stops and names the existing page; nothing is overwritten. The SM renames that page or confirms a suffix such as "(plan)" |
 | Ceremony % not set in Config | Tab 4 and Tab 5 stay blocked with a message pointing to Config |
+| Config saved before v0.14 with a ceremony % outside 10-20, or thresholds outside 75 / 110 | Ceremony opens empty (Tabs 4 and 5 blocked until a value is picked); a threshold outside the limits blocks Save config with the limit named |
+| Backlog empty although Jira has matching tickets | The JQL shown per board (FR-40) is pasted into Jira's issue search to find the cause: Team value, release or the board's own filter |
 | Project key typed wrong, or the user lacks Browse Projects on it | Fetch from Jira says the key was not found or not browsable (Jira gives the same answer for both); issue types, releases, teams and boards stay empty |
 | Project key edited after a fetch | Issue types, releases, teams and boards are marked stale; Save config is blocked until Fetch from Jira runs again |
 | Parent page "Sprint plans - \<Squad>" was renamed or moved | Publish finds it by its stored page ID, not its title; if it was deleted, Publish asks before creating a new parent |
@@ -340,7 +343,7 @@ The product is built only from plain HTML, CSS, JavaScript and JSON files: no ou
 | Planning page | `scp-planner.css` | All styles for Config, JIRA Mapping and Tabs 2-5 |
 | Planning page | `scp-planner.js` | All planner code, built by `build.py` from the source files below; never edited by hand |
 | Planning page | `scp-config.json` | Config and JIRA Mapping: project key, issue types, release, field mapping, team members with allocation, team-board mapping, SP bands, split, ceremony %, thresholds, locations and holiday calendars, parent page ID per team |
-| Planning page | `scp-plan.json` | The open plan: team and sprint, moves between sprint and backlog, values set in the plan, resources, leave, availability, dropdown choices, card positions, verdict |
+| Planning page | `scp-plan.json` | The open plan: team and sprint, moves between sprint and backlog, values set in the plan, the JQL last sent to Jira with each board's count (FR-40), resources, leave, availability, dropdown choices, card positions, verdict |
 | Parent page "Sprint plans - \<Squad>" (everyone) | Page body | One sentence naming the squad, written when Publish creates the page |
 | Parent page "Sprint plans - \<Squad>" (everyone) | `scp-view.css`, `scp-view.js` | The read-only viewer, shared by every sprint page; written here by every Publish (its code travels in `scp-publish.js`), not per sprint page |
 | Each sprint page (everyone) | Page body (not a file) | An HTML macro that Publish writes into the page's content: it loads `scp-view.css` and `scp-view.js` from the parent page |
@@ -483,6 +486,13 @@ Added in v0.11 (replacing the earlier rows for FR-2, FR-3, FR-9, FR-11 and FR-12
 | FR-15 / FR-18 (v0.11) | A team member with no ticket appears in Resources; a member at 50% allocation starts at 50% availability and cannot be raised above it | Automated |
 | FR-29 (v0.11) | Publishing plans of two teams creates two parent pages, each titled with its team | QA |
 
+Added in v0.14:
+
+| Requirement | How it is verified | Who verifies |
+| --- | --- | --- |
+| FR-7 (v0.14) | Ceremony % offers exactly 10 to 20 in steps of 1 and saves the picked number; a saved 25 opens empty; under-loaded 70 or overloaded 120 blocks Save config naming the limit; 75 and 110 save | Automated |
+| FR-40 | After Reload, the sprint JQL names the sprint and starts with `sprint = <ID>`; the backlog shows one JQL line per mapped board with that board's ticket count; the JQL holds the chosen issue types, the team, the release ID and statusCategory != Done; before the backlog is fetched no backlog JQL shows | Automated |
+
 ### Stop and Escalate
 
 | Condition | Escalate to |
@@ -531,7 +541,7 @@ The platform is settled, so Gate 1 is now about data: the Team field mapped and 
 
 ## Open Questions
 
-No questions open at v0.12. New ones from the pilot SM or the Confluence admin go here.
+No questions open at v0.14. New ones from the pilot SM or the Confluence admin go here.
 
 ### Resolved on 8 Dec 2026
 
@@ -621,6 +631,7 @@ No questions open at v0.12. New ones from the pilot SM or the Confluence admin g
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.14 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-7 ceremony % picked from whole numbers 10-20 only; under-loaded threshold at least 75%, overloaded at most 110%; new FR-40 the JQL sent to Jira shown under the sprint and backlog tables, per board with its ticket count; two edge cases; verification rows (approved 2026-12-08) |
 | 0.13 | 2026-12-08 | Shripathi Raman Radhakrishnan | Tabs numbered from 0: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; Capacity tab renamed Capacity Planning; Tab references renumbered (Tabs 1-4 are now Tabs 2-5) |
 | 0.12 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-39 every sprint row's Contributor, Backup Assignee and SP can be set in the plan, with "changed in plan" for a changed Jira value, people from the team plus the ticket, "Jira value" to undo and a footer count; FR-32 dropdown merged into the FR-39 cell; FR-12 Jira wins measured against Jira's value at the time of the change; FR-37 "not in team" judged on the planned person; edge cases, verification rows, risk, resolved decisions (approved 2026-12-08) |
 | 0.11 | 2026-12-07 | Shripathi Raman Radhakrishnan | Rewrite scope (branch `feature/rewrite`): new JIRA Mapping tab between Config and Sprint Tickets with the Jira cards from Config; Config keeps SP to MD, Team rules (one set for all teams) and Locations; FR-2 project key and Fetch only, no board or team selector; FR-3 issue type toggles, at least one; new FR-33 release, FR-34 team members with allocation, FR-35 team-board mapping; FR-9 team then future sprint of its boards; FR-11 Release column; new FR-36 backlog table, FR-37 highlights, FR-38 drag between sprint and backlog, FR-39 values filled in the plan; FR-12 Jira wins on Reload; FR-15 / FR-18 team members and allocation feed Resources; FR-29 one parent page per team; scope, user stories US-13 to US-16, edge cases, integration points, file structure (`scp-tab-mapping.js`), verification rows, risks, resolved decisions (approved as drafted on 2026-12-07, including the five proposed defaults), glossary |

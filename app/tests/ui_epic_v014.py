@@ -1,0 +1,130 @@
+"""
+tests/ui_epic_v014.py — TEST ONLY. Browser tests for PRD v0.14:
+FR-7 ceremony % from whole numbers 10-20 and threshold limits 75 / 110 (US-05 AC-4, AC-5),
+FR-40 the JQL sent to Jira shown under the sprint and backlog tables (US-08 AC-4, US-28 AC-6).
+"""
+import sys
+
+from uitest import check, run, test
+from fixtures import att, saved_config
+
+TICKETS = "2 · Sprint Tickets"
+
+
+def start(app, config=None):
+    app.open("ok", attachments=att("scp-config.json", config or saved_config()))
+    app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
+
+
+def open_plan(app, sprint="2600"):
+    app.tab(TICKETS)
+    app.page.select_option("[data-act=sprint]", sprint)
+    app.settle()
+    app.page.click("[data-act=new-plan]")
+    app.page.wait_for_selector("[data-test=tickets]")
+    app.settle()
+
+
+@test("US-05 AC-4 Ceremony % offers 10 to 20 in whole steps only, and nothing can be typed")
+def _(app):
+    start(app)
+    tag = app.page.eval_on_selector("[data-act=ceremony]", "e => e.tagName")
+    opts = app.page.eval_on_selector_all("[data-act=ceremony] option", "o => o.map(x => x.value)")
+    check(tag == "SELECT", tag)
+    check(opts == [""] + [str(v) for v in range(10, 21)], opts)
+    check(app.page.input_value("[data-act=ceremony]") == "15", "saved 15 shown")
+    app.page.select_option("[data-act=ceremony]", "18")
+    app.settle()
+    check(app.state("S.config.ceremonyPct") == 18, app.state("S.config.ceremonyPct"))
+
+
+@test("US-05 AC-4 A config saved with 25 (or 12.5) opens with ceremony empty and Tabs 4 and 5 blocked")
+def _(app):
+    for bad in (25, 12.5):
+        start(app, saved_config(ceremonyPct=bad))
+        check(app.state("S.config.ceremonyPct") is None, "opened as not set: %s" % bad)
+        check(app.page.input_value("[data-act=ceremony]") == "", "field empty")
+        check("Required" in app.text("[data-test=ceremony-msg]"), "required hint")
+
+
+@test("US-05 AC-5 Under-loaded below 75 or overloaded above 110 blocks Save config, naming the limit")
+def _(app):
+    start(app)
+    for key, value, msg in (("under", "70", "at least 75%"), ("over", "120", "at most 110%")):
+        app.page.fill("[data-focus=th-%s]" % key, value)
+        app.page.press("[data-focus=th-%s]" % key, "Tab")
+        app.settle()
+        app.page.click("[data-act=save-config]")
+        app.page.wait_for_selector(".scp-notice >> text=Save blocked")
+        check(msg in app.page.inner_text("#scp-root"), "%s=%s names the limit" % (key, value))
+        app.page.fill("[data-focus=th-%s]" % key, "80" if key == "under" else "100")
+        app.page.press("[data-focus=th-%s]" % key, "Tab")
+        app.settle()
+
+
+@test("US-05 AC-5 The limits themselves, 75 and 110, save")
+def _(app):
+    start(app)
+    app.page.fill("[data-focus=th-under]", "75")
+    app.page.fill("[data-focus=th-over]", "110")
+    app.page.press("[data-focus=th-over]", "Tab")
+    app.settle()
+    app.page.click("[data-act=save-config]")
+    app.page.wait_for_selector(".scp-notice >> text=Config saved")
+    saved = app.attachment("scp-config.json")
+    check(saved["thresholds"] == {"under": 75, "over": 110}, saved["thresholds"])
+    check(saved["ceremonyPct"] == 15, saved["ceremonyPct"])
+
+
+@test("US-08 AC-4 The sprint's JQL is shown under the sprint table with the sprint's name, ID and ticket count")
+def _(app):
+    start(app)
+    open_plan(app)
+    row = app.text("[data-test=sprint-jql-row]")
+    n = app.state("S.plan.tickets.length")
+    check("Sprint 26 (sprint 2600)" in row, row)
+    check('sprint = 2600 AND issuetype in ("Story","Bug") AND cf[11200] = "Squad Orion"' in row, row)
+    check(("%d ticket" % n) in row and "returned" in row, row)
+
+
+@test("US-28 AC-6 The backlog shows one JQL line per board, with the release, not-done filter and Jira's count")
+def _(app):
+    start(app)
+    open_plan(app)
+    boards = app.state("S.config.teams[0].boards.map(b => String(b.id))")
+    rows = app.page.eval_on_selector_all("[data-test=backlog-jql-row]", "e => e.map(x => x.innerText)")
+    check(len(rows) == len(boards) and len(rows) > 0, rows)
+    for b, r in zip(boards, rows):
+        check(("(board %s)" % b) in r, r)
+        check('issuetype in ("Story","Bug") AND cf[11200] = "Squad Orion" AND fixVersion = 10012 AND statusCategory != Done' in r, r)
+        check("returned" in r, r)
+    rec = app.state("S.plan.jql.boards.map(b => b.count)")
+    check(sum(rec) >= app.state("S.plan.backlog.length"), (rec, app.state("S.plan.backlog.length")))
+
+
+@test("FR-40 Kept with the plan: after Save plan and a page reload the JQL is still shown")
+def _(app):
+    start(app)
+    open_plan(app)
+    app.page.click("[data-act=save-plan]")
+    app.page.wait_for_selector(".scp-notice >> text=Plan saved")
+    app.reload()
+    app.tab(TICKETS)
+    check(app.page.locator("[data-test=sprint-jql-row]").count() == 1, "sprint JQL after reload")
+    check(app.page.locator("[data-test=backlog-jql-row]").count() >= 1, "backlog JQL after reload")
+
+
+@test("FR-40 A plan saved before v0.14 shows no JQL until Reload from Jira")
+def _(app):
+    start(app)
+    open_plan(app)
+    app.page.evaluate("() => { delete window.SCP.state.plan.jql; window.SCP.app.render(); }")
+    check(app.page.locator("[data-test=sprint-jql]").count() == 0, "no sprint JQL")
+    check(app.page.locator("[data-test=backlog-jql]").count() == 0, "no backlog JQL")
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=backlog-jql]")
+    check(app.page.locator("[data-test=sprint-jql-row]").count() == 1, "back after Reload")
+
+
+if __name__ == "__main__":
+    sys.exit(1 if run(sys.argv[1] if len(sys.argv) > 1 else None) else 0)

@@ -2,7 +2,7 @@
 
 Nov 19, 2026 · @Shripathi Raman R
 
-Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.13](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
+Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.14](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
 
 ## Story index
 
@@ -81,13 +81,15 @@ Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The scr
 
 **As a** Scrum Master, **I want** to set the working week, ceremony % and load thresholds, **so that** capacity and colours reflect how my team really works.
 
-**Context.** FR-7 and FR-8. Ceremony % is required and has no default.
+**Context.** FR-7 and FR-8. Ceremony % is required and has no default. Since PRD v0.14 it is picked from whole numbers 10 to 20, and the thresholds have limits: under-loaded at least 75%, overloaded at most 110%.
 
 **Acceptance criteria**
 
 - **AC-1 Ceremony required** — **Given** ceremony % is empty, **when** I open Tab 4 or 5, **then** they are blocked with a message pointing to Config.
 - **AC-2 Thresholds recolour** — **Given** I change "overloaded" from 100% to 110%, **when** I return to Tab 5, **then** row badges recolour.
 - **AC-3 Saved** — **Given** I click Save config, **when** I reload the page, **then** values persist and show last editor and date.
+- **AC-4 Ceremony choices** — **Given** I open Team ceremony %, **when** the list shows, **then** it offers 10, 11, … 20 only and nothing can be typed; **given** a config saved earlier holds 25, **when** the page opens, **then** the field is empty and Tabs 4 and 5 stay blocked until I pick a value.
+- **AC-5 Threshold limits** — **Given** I set under-loaded to 70 or overloaded to 120, **when** I click Save config, **then** save is blocked and the message names the limit (at least 75%, at most 110%); 75 and 110 save.
 
 **Dependencies.** US-01.
 
@@ -318,6 +320,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 - **AC-1 Columns** — **Given** the sprint has tickets, **when** I click Reload from Jira, **then** the KPI cards fill and each row shows Ticket (link to Jira), Summary, Type, Release, Contributor, Backup Assignee, SP, Total MD, Dev MD, BA MD.
 - **AC-2 Totals** — **Given** a 10-ticket fixture, **when** it loads, **then** the totals row matches the hand-calculated values.
 - **AC-3 Link** — **Given** I click a ticket key, **when** the link opens, **then** it goes to that ticket on the Jira server Confluence is linked to.
+- **AC-4 JQL shown** — **Given** the sprint has loaded, **when** I look under the sprint table, **then** I see the sprint's name and ID and the exact JQL the planner sent, which I can paste into Jira's issue search (FR-40).
 
 **Design notes.** Sprint Tickets screen on the design canvas; Dev values in blue, BA in orange.
 
@@ -409,6 +412,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 - **AC-3 No release** — **Given** NWD-451 has no release, **when** the backlog loads, **then** it is not listed.
 - **AC-4 Done left out** — **Given** NWD-452 is Done, **when** the backlog loads, **then** it is not listed.
 - **AC-5 Not counted** — **Given** the backlog has tickets, **when** I read the KPI cards, **then** they count the sprint table only.
+- **AC-6 JQL per board** — **Given** the backlog has been fetched, **when** I look under the backlog table, **then** each of the team's boards shows its name and ID, the exact JQL sent and how many tickets Jira returned, so an empty backlog can be checked in Jira's issue search (FR-40).
 
 **Design notes.** Below the sprint table, same column order so a dragged ticket keeps its row (US-30).
 

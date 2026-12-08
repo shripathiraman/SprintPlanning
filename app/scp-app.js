@@ -188,7 +188,8 @@
       bands: (c.bands && c.bands.length ? c.bands : calc.DEFAULT_BANDS).map(function (b) { return Object.assign({}, b); }),
       split: Object.assign({ ba: 40, dev: 60 }, c.split || {}),
       workingWeek: (c.workingWeek || calc.DEFAULT_WEEK).slice(),
-      ceremonyPct: ui.isNum(c.ceremonyPct) ? c.ceremonyPct : null,
+      // Only 10-20 in whole steps (FR-7, v0.14); anything else opens empty.
+      ceremonyPct: calc.ceremonyOk(c.ceremonyPct),
       thresholds: Object.assign({}, calc.DEFAULT_THRESHOLDS, c.thresholds || {}),
       locations: (c.locations || []).map(function (l) {
         return { id: l.id, name: l.name, holidays: (l.holidays || []).map(function (h) { return Object.assign({}, h); }) };

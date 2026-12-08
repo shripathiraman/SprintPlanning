@@ -173,13 +173,15 @@
       '<div class="scp-hint" id="scp-split-line">' + splitLine() + '</div></div>' +
       '<div><div class="scp-label">Working week</div><div class="scp-week" data-test="week">' + week + '</div></div>' +
       '<div><div class="scp-label">Team ceremony % (required)</div>' +
-      '<div class="scp-inline"><input class="scp-input scp-input--num' + (ceremonyMissing ? ' is-invalid' : '') + '" type="number" min="0" max="99" step="0.5" data-act="ceremony" data-focus="ceremony" value="' +
-      (ceremonyMissing ? '' : ui.esc(c.ceremonyPct)) + '" aria-label="Team ceremony %"> % of every working day</div>' +
+      '<div class="scp-inline"><select class="scp-ceremony' + (ceremonyMissing ? ' is-invalid' : '') + '" data-act="ceremony" data-focus="ceremony" aria-label="Team ceremony %">' +
+      '<option value=""' + (ceremonyMissing ? ' selected' : '') + '>—</option>' +
+      calc.CEREMONY_CHOICES.map(function (v) { return '<option value="' + v + '"' + (c.ceremonyPct === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
+      '</select> % of every working day</div>' +
       (ceremonyMissing ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Required: Capacity and Planning Calendar stay blocked until it is set</div>' : '') + '</div>' +
       '<div><div class="scp-label">Load thresholds</div><div class="scp-thresholds">' +
-      '<span class="scp-badge scp-badge--under">Under-loaded &lt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="under" data-focus="th-under" value="' + ui.esc(t.under) + '" aria-label="Under-loaded below %">%</span>' +
+      '<span class="scp-badge scp-badge--under">Under-loaded &lt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="under" data-focus="th-under" min="' + calc.THRESHOLD_LIMITS.underMin + '" step="1" value="' + ui.esc(t.under) + '" aria-label="Under-loaded below %">%</span>' +
       '<span class="scp-badge scp-badge--ok" data-test="ok-band">OK ' + ui.esc(t.under) + '–' + ui.esc(t.over) + '%</span>' +
-      '<span class="scp-badge scp-badge--over">Overloaded &gt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="over" data-focus="th-over" value="' + ui.esc(t.over) + '" aria-label="Overloaded above %">%</span>' +
+      '<span class="scp-badge scp-badge--over">Overloaded &gt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="over" data-focus="th-over" max="' + calc.THRESHOLD_LIMITS.overMax + '" step="1" value="' + ui.esc(t.over) + '" aria-label="Overloaded above %">%</span>' +
       '</div>' + (tv.ok ? '' : '<div class="scp-hint scp-bad">' + ui.esc(tv.message) + '</div>') + '</div>' +
       '</div></section>';
   }
@@ -408,7 +410,7 @@
       var line = SCP.state.root.querySelector('#scp-split-line');
       if (line) { line.innerHTML = splitLine(); }
     } else if (act === 'ceremony') {
-      c.ceremonyPct = ui.num(el.value);
+      c.ceremonyPct = calc.ceremonyOk(ui.num(el.value));
     } else if (act === 'threshold') {
       c.thresholds[el.getAttribute('data-key')] = ui.num(el.value);
     } else if (act === 'band') {

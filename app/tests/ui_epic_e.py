@@ -302,10 +302,11 @@ def _(app):
     check(app.page.locator("[data-lane=lorenzo] .scp-ccard.is-onabsence").count() > 0, "cards marked")
 
 
-@test("US-05 AC-2 Raising the overloaded threshold to 125% recolours Marc's badge")
+@test("US-05 AC-2 Raising the under-loaded threshold to 85% recolours Priya's badge")
 def _(app):
-    design_sprint(app, config=saved_config(thresholds={"under": 80, "over": 125}))
-    check(app.page.get_attribute("[data-row=marc] [data-test=row-load]", "data-load") == "ok", "122% is not over 125%")
+    design_sprint(app, config=saved_config(thresholds={"under": 85, "over": 110}))
+    check(app.page.get_attribute("[data-row=priya] [data-test=row-load]", "data-load") == "under", "81% is under 85%")
+    check(app.page.get_attribute("[data-row=marc] [data-test=row-load]", "data-load") == "over", "122% is over 110%")
     check(verdict(app)[0] == "atRisk", "the verdict still uses 100%")
 
 

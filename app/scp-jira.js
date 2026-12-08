@@ -298,10 +298,16 @@
    * Tickets of a sprint, of the ticked issue types and the planned team
    * (Integration Points). Resolves the raw Jira issues.
    */
-  jira.sprintIssues = function (sprintId, config, team) {
+  /** JQL of the sprint's tickets, as sent and as shown under the sprint table (FR-40). */
+  jira.sprintJql = function (config, team) {
     var f = config.fields;
     var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
     if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
+    return jql;
+  };
+
+  jira.sprintIssues = function (sprintId, config, team) {
+    var jql = jira.sprintJql(config, team);
     var base = '/rest/agile/1.0/sprint/' + encodeURIComponent(sprintId) + '/issue?jql=' + encodeURIComponent(jql) +
       '&fields=' + encodeURIComponent(wantedFields(config).join(','));
     return allIssues(base);
@@ -334,12 +340,15 @@
    * release that are not done. Tickets in a sprint are included; the caller
    * leaves out those of the planned sprint and shows the others' sprint.
    */
-  jira.boardIssues = function (boardId, config, team) {
-    var f = config.fields;
-    var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
-    if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(team); }
+  /** JQL of one board's backlog, as sent and as shown under the backlog table (FR-40). */
+  jira.boardJql = function (config, team) {
+    var jql = jira.sprintJql(config, team);
     if (config.jira.release) { jql += ' AND fixVersion = ' + String(Number(config.jira.release.id) || q(config.jira.release.id)); }
-    jql += ' AND statusCategory != Done';
+    return jql + ' AND statusCategory != Done';
+  };
+
+  jira.boardIssues = function (boardId, config, team) {
+    var jql = jira.boardJql(config, team);
     var base = '/rest/agile/1.0/board/' + encodeURIComponent(boardId) + '/issue?jql=' + encodeURIComponent(jql) +
       '&fields=' + encodeURIComponent(wantedFields(config).join(','));
     return allIssues(base);
