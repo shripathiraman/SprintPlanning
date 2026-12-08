@@ -727,7 +727,8 @@
       ? '<button type="button" class="scp-movebtn scp-movebtn--' + (to === 'backlog' ? 'down' : 'up') + '" data-act="move" data-key="' + ui.esc(t.key) + '" data-focus="move-' + ui.esc(t.key) +
         '" title="Move to the ' + to + ' (M)" aria-label="Move ' + ui.esc(t.key) + ' to the ' + to + '"></button>'
       : '';
-    return '<td class="scp-keycell"><a href="' + ui.esc(ui.safeUrl(SCP.jira.browseUrl(t.key))) + '" target="_blank" rel="noopener">' + ui.esc(t.key) + '</a>' + btn + '</td>';
+    // The move arrow sits before the key, so the keys line up in one column (v0.18).
+    return '<td class="scp-keycell">' + btn + '<a href="' + ui.esc(ui.safeUrl(SCP.jira.browseUrl(t.key))) + '" target="_blank" rel="noopener">' + ui.esc(t.key) + '</a></td>';
   }
 
   /** "moved in plan" (FR-38), or "replaced by Jira" when Jira moved it on Reload. */
