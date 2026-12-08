@@ -269,30 +269,46 @@
     return (cfg().bands || []).map(function (b) { return b.sp; });
   };
 
+  /** Jira's value of a field as a short signature, to see later whether Jira changed it (FR-12). */
+  function jiraSig(t, field) {
+    if (field === 'sp') { return t.sp === null || t.sp === undefined ? null : t.sp; }
+    return (t[field] || []).map(function (x) { return x.id; }).join(',');
+  }
+
   /**
-   * Fill an empty Contributor, Backup Assignee or SP in the plan (FR-39).
-   * value: a member id or an SP number; '' or null clears it. A field Jira
-   * already holds cannot be set here (US-31 AC-5).
+   * Set Contributor, Backup Assignee or SP of a sprint ticket in the plan (FR-39, US-31).
+   * value: a person id or an SP number; '' goes back to Jira's value. A person Jira
+   * already lists in the field is the FR-32 choice, not a change. The plan keeps
+   * Jira's value at that moment (was), so Reload can tell when Jira changes it.
    */
   tab.setValue = function (key, field, value) {
     var p = plan();
     var t = jiraTicket(p, key);
     if (!canEdit() || !t || tab.placeOf(key) !== 'sprint') { return false; }
-    var jiraHas = field === 'sp' ? t.sp !== null && t.sp !== undefined : (t[field] || []).length > 0;
-    if (jiraHas) { return false; }
     p.values = p.values || {};
     var v = p.values[key] || {};
+    v.was = v.was || {};
+    function clear() { delete v[field]; delete v.was[field]; }
     if (value === '' || value === null || value === undefined) {
-      delete v[field];
+      clear();
+      if (field !== 'sp') { delete t[field + 'Pick']; }
     } else if (field === 'sp') {
       var n = Number(value);
-      if (tab.fillSp().indexOf(n) === -1) { return false; }
-      v.sp = n;
+      if (tab.fillSp().indexOf(n) === -1 && n !== t.sp) { return false; }
+      if (n === t.sp) { clear(); } else { v.sp = n; v.was.sp = jiraSig(t, 'sp'); }
     } else {
-      var who = tab.fillPeople().filter(function (m) { return m.id === value; })[0];
-      if (!who) { return false; }
-      v[field] = { id: who.id, name: who.name };
+      var listed = (t[field] || []).filter(function (x) { return x.id === value; })[0];
+      if (listed) {
+        clear();
+        if (t[field].length > 1) { t[field + 'Pick'] = value; }
+      } else {
+        var who = tab.fillPeople().filter(function (m) { return m.id === value; })[0];
+        if (!who) { return false; }
+        v[field] = { id: who.id, name: who.name };
+        v.was[field] = jiraSig(t, field);
+      }
     }
+    if (!Object.keys(v.was).length) { delete v.was; }
     if (Object.keys(v).length) { p.values[key] = v; } else { delete p.values[key]; }
     if (p.replaced && p.replaced[key]) { delete p.replaced[key][field]; }
     afterShape(p);
@@ -322,16 +338,19 @@
       var f = now[key];
       var v = values[key];
       if (!f) { delete values[key]; return; }
-      ['dev', 'ba'].forEach(function (role) {
-        if (v[role] && (f.t[role] || []).length) {
-          mark(key, role, key + ' ' + FIELD_NAME[role] + ' ' + v[role].name + ' set in plan → replaced by Jira (' + names(f.t[role]) + ')');
-          delete v[role];
-        }
+      var was = v.was || {};
+      ['dev', 'ba', 'sp'].forEach(function (field) {
+        if (v[field] === undefined) { return; }
+        var before = was[field] !== undefined ? was[field] : (field === 'sp' ? null : '');
+        if (jiraSig(f.t, field) === before) { return; }
+        var mine = field === 'sp' ? v.sp : v[field].name;
+        var theirs = field === 'sp' ? (f.t.sp === null || f.t.sp === undefined ? 'none' : f.t.sp) : (f.t[field].length ? names(f.t[field]) : 'none');
+        mark(key, field, key + ' ' + FIELD_NAME[field] + ' ' + mine + (before === '' || before === null ? ' set' : ' changed') +
+          ' in plan → replaced by Jira (' + theirs + ')');
+        delete v[field];
+        delete was[field];
       });
-      if (typeof v.sp === 'number' && f.t.sp !== null && f.t.sp !== undefined) {
-        mark(key, 'sp', key + ' SP ' + v.sp + ' set in plan → replaced by Jira (' + f.t.sp + ')');
-        delete v.sp;
-      }
+      if (v.was && !Object.keys(v.was).length) { delete v.was; }
       if (!Object.keys(v).length) { delete values[key]; }
     });
     var moves = p.moves || {};
@@ -604,83 +623,84 @@
       ' more than one Contributor or Backup Assignee</b><div class="scp-muted">' + lines.map(ui.esc).join('<br>') + '</div></div>';
   }
 
-  /** Dev / BA cell: name, dropdown when several are listed, or a missing marker. */
-  function personCell(t, m, role) {
-    var list = t[role];
-    var chosen = m[role + 'Person'];
-    var moved = SCP.tabs.calendar && SCP.tabs.calendar.movedTo ? SCP.tabs.calendar.movedTo(t.key, role) : null;
-    var inPlan = t.inPlan && t.inPlan[role];
-    var rep = t.replaced && t.replaced[role] ? replacedTag(t.replaced[role]) : '';
-    if (!list.length || inPlan) {
-      return fillPerson(t, m, role, inPlan) + rep +
-        (moved ? '<div class="scp-moved">' + ui.esc(moved) + ' · moved in calendar</div>' : '');
-    }
-    if (rep) { return personCellJira(t, m, role, list, chosen, moved) + rep; }
-    return personCellJira(t, m, role, list, chosen, moved);
-  }
-
   function replacedTag(text) {
     return '<div><span class="scp-plantag scp-plantag--jira" data-test="replaced" title="' + ui.esc(text) + '">replaced by Jira</span></div>';
   }
 
-  function setTag() {
-    return '<span class="scp-plantag" data-test="set-in-plan">set in plan</span>';
+  /** "set in plan" for a filled empty field; "changed in plan" with Jira's value struck through (FR-39). */
+  function planMark(t, field) {
+    if (!t.inPlan || !t.inPlan[field]) { return ''; }
+    var was = t.changed && t.changed[field] !== undefined ? t.changed[field] : null;
+    if (was === null) { return '<div><span class="scp-plantag" data-test="set-in-plan">set in plan</span></div>'; }
+    var txt = field === 'sp' ? String(was) : names(was);
+    return '<div class="scp-was"><s data-test="jira-was">' + ui.esc(txt) + '</s> <span class="scp-plantag scp-plantag--changed" data-test="changed-in-plan">changed in plan</span></div>';
   }
 
-  /** An empty Contributor / BA: a pick of the team's members when the plan is open (FR-39). */
-  function fillPerson(t, m, role, inPlan) {
+  function movedNote(t, role) {
+    var moved = SCP.tabs.calendar && SCP.tabs.calendar.movedTo ? SCP.tabs.calendar.movedTo(t.key, role) : null;
+    return moved ? '<div class="scp-moved">' + ui.esc(moved) + ' · moved in calendar</div>' : '';
+  }
+
+  /**
+   * Dev / BA cell (FR-39, FR-32). Open plan: a dropdown of the ticket's people, then
+   * the team's members; read-only: the name. Missing, set or changed in the plan is marked.
+   */
+  function personCell(t, m, role) {
     var label = role === 'dev' ? 'Contributor' : 'Backup Assignee';
-    var people = tab.fillPeople();
-    var chosen = inPlan ? t[role][0] : null;
-    if (!canEdit() || !people.length) {
-      if (chosen) { return ui.esc(chosen.name) + ' ' + setTag(); }
-      return '<span class="scp-bad">⚠ Missing' + (m.total > 0 ? ' → Unassigned' : '') + '</span>' +
-        (canEdit() ? '<div class="scp-muted scp-small" data-test="fill-nomembers">Add members in JIRA Mapping to fill it here</div>' : '');
+    var jira = jiraTicket(plan(), t.key) || t;
+    var listed = jira[role] || [];
+    var chosen = m[role + 'Person'];
+    var inPlan = t.inPlan && t.inPlan[role];
+    var rep = t.replaced && t.replaced[role] ? replacedTag(t.replaced[role]) : '';
+    var missing = '⚠ Missing' + (m.total > 0 ? ' → Unassigned' : '');
+    var members = tab.fillPeople().filter(function (x) { return !listed.some(function (y) { return y.id === x.id; }); });
+    if (!canEdit() || (!listed.length && !members.length)) {
+      var text = chosen ? ui.esc(nameOf(t[role], chosen)) : '<span class="scp-bad">' + missing + '</span>';
+      var hint = canEdit() && !listed.length ? '<div class="scp-muted scp-small" data-test="fill-nomembers">Add members in JIRA Mapping to fill it here</div>' : '';
+      return text + hint + planMark(t, role) + rep + movedNote(t, role);
     }
-    return '<select class="scp-person' + (chosen ? '' : ' scp-person--missing') + '" data-act="fill" data-field="' + role + '" data-key="' + ui.esc(t.key) +
-      '" data-focus="fill-' + ui.esc(t.key) + '-' + role + '" aria-label="' + label + ' for ' + ui.esc(t.key) + ', set in plan">' +
-      '<option value="">' + (chosen ? 'Clear' : '⚠ Missing' + (m.total > 0 ? ' → Unassigned' : '')) + '</option>' +
-      people.map(function (x) {
-        return '<option value="' + ui.esc(x.id) + '"' + (chosen && chosen.id === x.id ? ' selected' : '') + '>' + ui.esc(x.name) + '</option>';
-      }).join('') + '</select>' + (chosen ? ' ' + setTag() : '');
+    var opts = '';
+    if (inPlan) {
+      opts += '<option value="">↺ Jira value (' + ui.esc(listed.length ? names(listed) : 'none') + ')</option>';
+    } else if (!listed.length) {
+      opts += '<option value="" selected>' + missing + '</option>';
+    }
+    function opt(x) { return '<option value="' + ui.esc(x.id) + '"' + (x.id === chosen ? ' selected' : '') + '>' + ui.esc(x.name) + '</option>'; }
+    opts += listed.map(opt).join('');
+    if (members.length) {
+      opts += listed.length ? '<optgroup label="Team">' + members.map(opt).join('') + '</optgroup>' : members.map(opt).join('');
+    }
+    var cls = 'scp-person' + (!chosen ? ' scp-person--missing' : '');
+    return '<select class="' + cls + '" data-act="fill" data-field="' + role + '" data-key="' + ui.esc(t.key) +
+      '" data-focus="fill-' + ui.esc(t.key) + '-' + role + '" aria-label="' + label + ' planned for ' + ui.esc(t.key) + '">' + opts + '</select>' +
+      planMark(t, role) + rep + movedNote(t, role);
   }
 
-  function personCellJira(t, m, role, list, chosen, moved) {
-    var cell;
-    if (list.length > 1) {
-      cell = '<select class="scp-person" data-act="pick" data-key="' + ui.esc(t.key) + '" data-role="' + role + '" data-focus="pick-' + ui.esc(t.key) + '-' + role + '"' +
-        (S().plan.status === 'open' && !S().readOnly ? '' : ' disabled') + ' aria-label="' + (role === 'dev' ? 'Contributor' : 'Backup Assignee') + ' planned for ' + ui.esc(t.key) + '">' +
-        list.map(function (p) {
-          return '<option value="' + ui.esc(p.id) + '"' + (p.id === chosen ? ' selected' : '') + '>' + ui.esc(p.name) + '</option>';
-        }).join('') + '</select>';
-    } else {
-      cell = ui.esc(list[0].name);
-    }
-    if (moved) {
-      cell = '<s class="scp-muted">' + (list.length > 1 ? ui.esc(nameOf(list, chosen)) : cell) + '</s> <b>' + ui.esc(moved) + '</b>' +
-        '<div class="scp-moved">moved in calendar</div>';
-    }
-    return cell;
-  }
-
+  /** SP cell (FR-39): a dropdown of the SP values that have a band; Jira's value kept as an option. */
   function spCell(t, m) {
     var rep = t.replaced && t.replaced.sp ? replacedTag(t.replaced.sp) : '';
     var inPlan = t.inPlan && t.inPlan.sp;
-    if ((inPlan || m.flags.indexOf('noSp') !== -1) && canEdit()) {
-      return '<select class="scp-person scp-person--sp' + (inPlan ? '' : ' scp-person--missing') + '" data-act="fill" data-field="sp" data-key="' + ui.esc(t.key) +
-        '" data-focus="fill-' + ui.esc(t.key) + '-sp" aria-label="Story Points for ' + ui.esc(t.key) + ', set in plan">' +
-        '<option value="">' + (inPlan ? 'Clear' : '⚠ —') + '</option>' +
-        tab.fillSp().map(function (v) { return '<option value="' + v + '"' + (inPlan && t.sp === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
-        '</select>' + (inPlan ? '<div>' + setTag() + '</div>' : '') + rep;
+    var jira = jiraTicket(plan(), t.key) || t;
+    var jiraSp = jira.sp === null || jira.sp === undefined ? null : jira.sp;
+    var bad = m.flags.indexOf('noSp') !== -1 ? '⚠ —' : (m.flags.indexOf('outside') !== -1 ? '⚠ ' + t.sp : null);
+    if (!canEdit()) {
+      var shown = bad ? '<span class="scp-bad" title="' + (m.flags.indexOf('noSp') !== -1 ? 'No Story Points' : 'SP outside bands') + '">' + ui.esc(bad) + '</span>' : ui.esc(t.sp);
+      return shown + planMark(t, 'sp') + rep;
     }
-    if (inPlan) { return ui.esc(t.sp) + '<div>' + setTag() + '</div>'; }
-    return spCellJira(t, m) + rep;
-  }
-
-  function spCellJira(t, m) {
-    if (m.flags.indexOf('noSp') !== -1) { return '<span class="scp-bad" title="No Story Points">⚠ —</span>'; }
-    if (m.flags.indexOf('outside') !== -1) { return '<span class="scp-bad" title="SP outside bands">⚠ ' + ui.esc(t.sp) + '</span>'; }
-    return ui.esc(t.sp);
+    var vals = tab.fillSp();
+    var opts = '';
+    if (inPlan) {
+      opts += '<option value="">↺ Jira value (' + (jiraSp === null ? 'none' : jiraSp) + ')</option>';
+    } else if (jiraSp === null) {
+      opts += '<option value="" selected>⚠ —</option>';
+    }
+    if (jiraSp !== null && vals.indexOf(jiraSp) === -1) {
+      opts += '<option value="' + jiraSp + '"' + (!inPlan ? ' selected' : '') + '>⚠ ' + jiraSp + '</option>';
+    }
+    opts += vals.map(function (v) { return '<option value="' + v + '"' + (t.sp === v && (inPlan || jiraSp !== null) ? ' selected' : '') + '>' + v + '</option>'; }).join('');
+    return '<select class="scp-person scp-person--sp' + (bad ? ' scp-person--missing' : '') + '" data-act="fill" data-field="sp" data-key="' + ui.esc(t.key) +
+      '" data-focus="fill-' + ui.esc(t.key) + '-sp" aria-label="Story Points planned for ' + ui.esc(t.key) + '">' + opts + '</select>' +
+      planMark(t, 'sp') + rep;
   }
 
   function relCell(t) {
@@ -732,14 +752,16 @@
         '<td class="num scp-ba" data-col="bamd">' + calc.fmt1(m.ba) + '</td></tr>';
     }).join('');
     var lit = rows.filter(function (r) { return r.h.length; }).length;
+    var changedN = calc.changedCount(plan());
     return '<h2 class="scp-section-title" id="scp-sprint-h">In ' + ui.esc(plan().sprint.name) + '</h2>' +
-      (canEdit() ? '<div class="scp-hint scp-muted" data-test="move-hint">Drag a row to the backlog or back, or press M on a focused row. Moves and values set here stay in the plan; Jira is not changed.</div>' : '') +
+      (canEdit() ? '<div class="scp-hint scp-muted" data-test="move-hint">Drag a row to the backlog or back, or press M on a focused row. Contributor, Backup Assignee and SP can be set on every row. Moves and values set here stay in the plan; Jira is not changed.</div>' : '') +
       '<div class="scp-card scp-card--flush scp-scroll" data-drop="sprint"><table class="scp-table scp-tickets" data-test="tickets" aria-labelledby="scp-sprint-h"><thead><tr>' +
       '<th>Ticket</th><th>Summary</th><th>Type</th><th>Release</th><th>Contributor (Dev)</th><th>Backup Assignee (BA)</th>' +
       '<th class="num">SP</th><th class="num">Total MD</th><th class="num">Dev MD</th><th class="num">BA MD</th></tr></thead>' +
       '<tbody>' + (body || '<tr><td colspan="10" class="scp-muted">No tickets of the chosen types and team in this sprint.</td></tr>') + '</tbody>' +
       '<tfoot><tr data-test="totals"><th>Total</th><td colspan="5" class="scp-muted">' + totals.tickets + ' tickets · ' + totals.flagged + ' flagged' +
-      (lit ? ' · ' + lit + ' highlighted' : '') + '</td>' +
+      (lit ? ' · ' + lit + ' highlighted' : '') +
+      (changedN ? ' · <span data-test="changed-count">' + changedN + ' value' + (changedN === 1 ? '' : 's') + ' changed in plan</span>' : '') + '</td>' +
       '<td class="num"><b>' + totals.sp + '</b></td><td class="num"><b>' + calc.fmt1(totals.total) + '</b></td>' +
       '<td class="num scp-dev"><b>' + calc.fmt1(totals.dev) + '</b></td><td class="num scp-ba"><b>' + calc.fmt1(totals.ba) + '</b></td></tr></tfoot>' +
       '</table></div>';
@@ -818,11 +840,7 @@
         setTimeout(function () { tab.setValue(key, field, el.value); }, 0);
         return;
       }
-      if (act !== 'pick') { return; }
-      var t = jiraTicket(p, el.getAttribute('data-key'));
-      t[el.getAttribute('data-role') + 'Pick'] = el.value;
-      SCP.app.markDirty();
-      setTimeout(function () { SCP.app.render(); }, 0);
+      return;
     });
     if (!canEdit()) { return; }
     body.addEventListener('click', function (e) {

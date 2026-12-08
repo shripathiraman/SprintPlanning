@@ -28,19 +28,24 @@ def open_plan(app, sprint="2600", save=False):
         app.page.wait_for_selector(".scp-notice >> text=Plan saved")
 
 
-def row(app, key):
-    return app.page.inner_text("[data-test=tickets] tr[data-key='%s']" % key)
-
-
 CELL_TEXT = """e => {
   const c = e.cloneNode(true);
   c.querySelectorAll('select').forEach(s => {
     const o = s.querySelector('option[selected]') || s.querySelector('option');
-    s.replaceWith(o ? o.textContent : '');
+    s.replaceWith(' ' + (o ? o.textContent : '') + ' ');
   });
-  c.querySelectorAll('.scp-plantag').forEach(t => t.replaceWith(' ' + t.textContent));
+  c.querySelectorAll('.scp-plantag, s, .scp-movebtn').forEach(t => t.replaceWith(' ' + t.textContent + ' '));
   return c.textContent.replace(/\\s+/g, ' ').trim();
 }"""
+
+
+def row(app, key):
+    """The row's text, cell by cell (tab-separated); a picker shows its chosen option."""
+    return "\t".join(app.page.eval_on_selector_all("[data-test=tickets] tr[data-key='%s'] > td" % key,
+                                                   "tds => tds.map(" + CELL_TEXT + ")"))
+
+
+
 
 
 def cell(app, key, col, table="tickets"):
@@ -229,10 +234,10 @@ def _(app):
 def _(app):
     start(app)
     open_plan(app)
-    sel = app.page.locator("[data-act=pick][data-key='NWD-418'][data-role=dev]")
+    sel = app.page.locator("[data-act=fill][data-key='NWD-418'][data-field=dev]")
     check(sel.eval_on_selector_all("option", "o => o.map(x => x.text)") if False else
-          app.page.eval_on_selector("[data-act=pick][data-key='NWD-418']", "s => [...s.options].map(o => o.text)") == ["Priya", "Marc"], "options")
-    check(app.page.eval_on_selector("[data-act=pick][data-key='NWD-418']", "s => s.selectedOptions[0].text") == "Priya", "default first")
+          app.page.eval_on_selector("[data-act=fill][data-key='NWD-418'][data-field=dev]", "s => [...s.options].map(o => o.text)") == ["Priya", "Marc"], "options")
+    check(app.page.eval_on_selector("[data-act=fill][data-key='NWD-418'][data-field=dev]", "s => s.selectedOptions[0].text") == "Priya", "default first")
     t = app.text("[data-test=multi]")
     check("1 ticket has more than one" in t and "NWD-418 lists Priya and Marc · planned on Priya (first listed)" in t, t)
     check(app.page.locator("[data-test=flags] >> text=NWD-418").count() == 0, "not flagged")
@@ -242,7 +247,7 @@ def _(app):
 def _(app):
     start(app)
     open_plan(app)
-    app.page.select_option("[data-act=pick][data-key='NWD-418']", "marc")
+    app.page.select_option("[data-act=fill][data-key='NWD-418'][data-field=dev]", "marc")
     app.settle()
     check(app.page.is_visible("[data-test=unsaved]"), "dirty")
     check("planned on Marc (your choice)" in app.text("[data-test=multi]"), app.text("[data-test=multi]"))
@@ -250,24 +255,24 @@ def _(app):
     app.page.wait_for_selector(".scp-notice >> text=Plan saved")
     app.reload()
     app.tab(TICKETS)
-    check(app.page.eval_on_selector("[data-act=pick][data-key='NWD-418']", "s => s.selectedOptions[0].text") == "Marc", "kept after reload")
+    check(app.page.eval_on_selector("[data-act=fill][data-key='NWD-418'][data-field=dev]", "s => s.selectedOptions[0].text") == "Marc", "kept after reload")
     app.page.click("[data-act=reload]")                       # also survives Reload from Jira
     app.page.wait_for_selector("[data-test=changes]")
-    check(app.page.eval_on_selector("[data-act=pick][data-key='NWD-418']", "s => s.selectedOptions[0].text") == "Marc", "kept after Reload")
+    check(app.page.eval_on_selector("[data-act=fill][data-key='NWD-418'][data-field=dev]", "s => s.selectedOptions[0].text") == "Marc", "kept after Reload")
 
 
 @test("US-10 AC-3 B removed in Jira: ticket returns to A and Reload lists the change")
 def _(app):
     start(app)
     open_plan(app)
-    app.page.select_option("[data-act=pick][data-key='NWD-418']", "marc")
+    app.page.select_option("[data-act=fill][data-key='NWD-418'][data-field=dev]", "marc")
     app.settle()
     app.page.click("[data-act=save-plan]")
     app.page.wait_for_selector(".scp-notice >> text=Plan saved")
     with_issue(app, "NWD-418", dev=["priya", "lorenzo"])
     app.page.click("[data-act=reload]")
     app.page.wait_for_selector("[data-test=changes]")
-    check(app.page.eval_on_selector("[data-act=pick][data-key='NWD-418']", "s => s.selectedOptions[0].text") == "Priya", "back to A")
+    check(app.page.eval_on_selector("[data-act=fill][data-key='NWD-418'][data-field=dev]", "s => s.selectedOptions[0].text") == "Priya", "back to A")
     t = app.text("[data-test=changes]")
     check("NWD-418 Marc no longer in Contributor → back to Priya" in t, t)
 
@@ -675,20 +680,93 @@ def _(app):
     check(app.state("S.plan.values['NWD-444'].dev === undefined && S.plan.values['NWD-444'].sp === 5"), "dev cleared, SP kept")
 
 
-@test("US-31 AC-5 A value Jira holds is not editable here; with no members mapped, the cell says where to add them")
+@test("US-31 AC-5 Change a Jira value: Lorenzo to Priya, 'changed in plan', Lorenzo struck, Dev MD on Priya, footer count")
+def _(app):
+    start(app, v2_config(orion_members=ORION + [member("marco", "Marco Rossi", 50)]))
+    open_plan(app)
+    opts = options(app, "[data-act=fill][data-key='NWD-412'][data-field=dev]")
+    check(opts == ["Lorenzo", "Marc", "Priya", "Gabriela", "Karthik", "Marco Rossi"], opts)
+    before = app.state("SCP.calc.planCalendar(S.plan, S.config).rows.filter(r => r.resource.id === 'priya')[0].cards.length")
+    fill(app, "NWD-412", "dev", "priya")
+    check(cell(app, "NWD-412", "dev") == "Priya Lorenzo changed in plan", cell(app, "NWD-412", "dev"))
+    check(app.page.inner_text("[data-test=tickets] tr[data-key='NWD-412'] [data-test=jira-was]") == "Lorenzo", "struck")
+    check(app.page.eval_on_selector("[data-test=tickets] tr[data-key='NWD-412'] [data-test=jira-was]", "e => e.tagName") == "S", "struck through")
+    after = app.state("SCP.calc.planCalendar(S.plan, S.config).rows.filter(r => r.resource.id === 'priya')[0].cards.length")
+    check(after == before + 1, (before, after))
+    check(app.text("[data-test=changed-count]") == "1 value changed in plan", app.text("[data-test=totals]"))
+    check(app.state("S.plan.tickets.filter(t => t.key === 'NWD-412')[0].dev[0].id") == "lorenzo", "Jira ticket unchanged")
+    fill(app, "NWD-412", "sp", "8")
+    check(cell(app, "NWD-412", "sp") == "8 5 changed in plan" and cell(app, "NWD-412", "total") == "12.0", (cell(app, "NWD-412", "sp"), cell(app, "NWD-412", "total")))
+    check(app.text("[data-test=changed-count]") == "2 values changed in plan", app.text("[data-test=changed-count]"))
+
+
+@test("US-31 AC-6 'Jira value' undoes a change; picking the Jira person again also undoes it")
 def _(app):
     start(app, v2_config(orion_members=ORION))
     open_plan(app)
-    check(app.page.locator("[data-act=fill][data-key='NWD-412']").count() == 0, "NWD-412 is filled in Jira")
-    check(app.state("SCP.tabs.tickets.setValue('NWD-412', 'sp', 8)") is False, "refused for a Jira value")
-    check(app.page.locator("[data-act=pick][data-key='NWD-418']").count() == 1, "multi-person dropdown still there")
+    fill(app, "NWD-412", "dev", "priya")
+    check(options(app, "[data-act=fill][data-key='NWD-412'][data-field=dev]")[0] == "↺ Jira value (Lorenzo)", "undo option")
+    fill(app, "NWD-412", "dev", "")
+    check(cell(app, "NWD-412", "dev") == "Lorenzo", cell(app, "NWD-412", "dev"))
+    check(app.page.locator("[data-test=changed-count]").count() == 0, "count gone")
+    fill(app, "NWD-412", "ba", "karthik")
+    fill(app, "NWD-412", "ba", "gabriela")
+    check(app.state("S.plan.values['NWD-412'] === undefined"), "back to Jira")
+
+
+@test("US-10 / US-31 Multi-person ticket: listed people first, then the team; a listed pick is not a change")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    opts = options(app, "[data-act=fill][data-key='NWD-418'][data-field=dev]")
+    check(opts == ["Priya", "Marc", "Lorenzo", "Gabriela", "Karthik"], opts)
+    fill(app, "NWD-418", "dev", "marc")
+    check(cell(app, "NWD-418", "dev") == "Marc", cell(app, "NWD-418", "dev"))
+    check(app.state("S.plan.values['NWD-418'] === undefined && S.plan.tickets.filter(t => t.key === 'NWD-418')[0].devPick === 'marc'"), "FR-32 pick")
+    fill(app, "NWD-418", "dev", "lorenzo")
+    check(cell(app, "NWD-418", "dev") == "Lorenzo Priya & Marc changed in plan", cell(app, "NWD-418", "dev"))
+
+
+@test("US-31 AC-7 A ticket moved into the sprint can be set; backlog rows cannot")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    move(app, "NWD-455")
+    check(app.page.locator("[data-test=tickets] [data-act=fill][data-key='NWD-455']").count() == 3, "three pickers")
+    check(app.page.locator("[data-test=backlog] [data-act=fill]").count() == 0, "backlog read-only")
+
+
+@test("US-31 AC-8 / US-29 AC-3 'not in team' follows the planned person")
+def _(app):
+    start(app, v2_config(orion_members=[m for m in ORION if m["id"] != "karthik"]))
+    open_plan(app)
+    check(app.page.locator("[data-test=tickets] tr[data-key='NWD-427'] [data-test=hl-team]").count() == 1, "Karthik outside the team")
+    fill(app, "NWD-427", "ba", "gabriela")
+    check(app.page.locator("[data-test=tickets] tr[data-key='NWD-427'] [data-test=hl-team]").count() == 0, "cleared by a member")
+    fill(app, "NWD-427", "ba", "")
+    check(app.page.locator("[data-test=tickets] tr[data-key='NWD-427'] [data-test=hl-team]").count() == 1, "back with Jira's person")
+
+
+@test("US-11 AC-8 A changed value stays while Jira keeps its value; Jira changing it wins")
+def _(app):
+    start(app, v2_config(orion_members=ORION))
+    open_plan(app)
+    fill(app, "NWD-412", "dev", "priya")
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=changes]")
+    check(cell(app, "NWD-412", "dev") == "Priya Lorenzo changed in plan", cell(app, "NWD-412", "dev"))
+    with_issue(app, "NWD-412", dev=["marc"])
+    app.page.click("[data-act=reload]")
+    app.settle(400)
+    check(cell(app, "NWD-412", "dev") == "Marc replaced by Jira", cell(app, "NWD-412", "dev"))
+    check("NWD-412 Contributor Priya changed in plan → replaced by Jira (Marc)" in app.text("[data-test=changes]"), app.text("[data-test=changes]"))
 
 
 @test("US-31 With no team members mapped, Dev and BA cannot be filled; SP still can")
 def _(app):
     start(app)
     open_plan(app)
-    check(app.page.locator("[data-act=fill][data-field=ba]").count() == 0, "no person pickers")
+    check(app.page.locator("[data-act=fill][data-key='NWD-441'][data-field=ba]").count() == 0, "no picker for an empty cell")
     check("Add members in JIRA Mapping" in cell(app, "NWD-441", "ba"), cell(app, "NWD-441", "ba"))
     check(app.page.locator("[data-act=fill][data-key='NWD-444'][data-field=sp]").count() == 1, "SP picker")
 

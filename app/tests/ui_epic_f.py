@@ -96,7 +96,7 @@ def set_sprint_state(app, sprint_id, state):
 def _(app):
     design_sprint(app, save=False)
     app.tab(TICKETS)
-    app.page.select_option("[data-act=pick][data-key=NWD-418][data-role=dev]", "marc")
+    app.page.select_option("[data-act=fill][data-key=NWD-418][data-field=dev]", "marc")
     app.settle()
     app.tab(CALENDAR)
     app.page.evaluate("() => SCP.tabs.calendar.move('NWD-441|dev', 'lorenzo', 11.5)")

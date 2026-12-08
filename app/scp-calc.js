@@ -533,9 +533,14 @@
     if (!v && !mv && !rep) { return t; }
     var c = Object.assign({}, t, { inPlan: {}, moved: !!mv, replaced: rep || null });
     if (v) {
-      if (v.dev) { c.dev = [v.dev]; c.inPlan.dev = true; }
-      if (v.ba) { c.ba = [v.ba]; c.inPlan.ba = true; }
-      if (typeof v.sp === 'number') { c.sp = v.sp; c.inPlan.sp = true; }
+      // changed: Jira's own value where the plan replaced one (FR-39 "changed in plan").
+      c.changed = {};
+      if (v.dev) { c.dev = [v.dev]; c.inPlan.dev = true; if ((t.dev || []).length) { c.changed.dev = t.dev; } }
+      if (v.ba) { c.ba = [v.ba]; c.inPlan.ba = true; if ((t.ba || []).length) { c.changed.ba = t.ba; } }
+      if (typeof v.sp === 'number') {
+        c.sp = v.sp; c.inPlan.sp = true;
+        if (t.sp !== null && t.sp !== undefined) { c.changed.sp = t.sp; }
+      }
     }
     return c;
   }
@@ -550,6 +555,11 @@
       .concat((plan.backlog || []).filter(function (t) { return moveOf(plan, t.key) === 'in'; }))
       .filter(function (t) { return t.key !== plan.without; })
       .map(function (t) { return asPlanned(plan, t); });
+  };
+
+  /** How many values Jira holds were changed in the plan, on the counted tickets (FR-39 footer). */
+  calc.changedCount = function (plan) {
+    return calc.planTickets(plan).reduce(function (n, t) { return n + (t.changed ? Object.keys(t.changed).length : 0); }, 0);
   };
 
   /** The backlog as the plan sees it: Jira's backlog not moved in, plus sprint tickets moved out (FR-36, FR-38). */

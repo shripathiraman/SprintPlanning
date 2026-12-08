@@ -535,3 +535,7 @@
 /* The reset above (all: revert) also drops the browser's own "draggable" rule, which
    Chrome applies as a presentational style; put it back so rows can be dragged (US-30). */
 #scp-root.scp [draggable="true"], #scp-modal.scp [draggable="true"] { -webkit-user-drag: element; user-select: none; }
+/* v0.12 · a Jira value changed in the plan: Jira's value struck through beside the mark (FR-39) */
+#scp-root .scp-plantag--changed, #scp-modal .scp-plantag--changed { background: var(--scp-dev-bg); color: var(--scp-dev); }
+#scp-root .scp-was, #scp-modal .scp-was { margin-top: 4px; font-size: 12px; color: var(--scp-muted); }
+#scp-root.scp select.scp-person:not(.scp-person--sp), #scp-modal.scp select.scp-person:not(.scp-person--sp) { min-width: 150px; max-width: 220px; }
