@@ -565,6 +565,16 @@ def _(app):
     check("NWD-412" in sprint_keys(app) and app.state("Object.keys(S.plan.moves)") == ["NWD-455"], app.state("Object.keys(S.plan.moves)"))
 
 
+@test("US-30 Rows can really be dragged: the style reset keeps Chrome's draggable rule (user-drag: element)")
+def _(app):
+    start(app)
+    open_plan(app)
+    v = app.page.eval_on_selector("[data-test=tickets] tr[data-key='NWD-412']", "r => getComputedStyle(r).webkitUserDrag")
+    check(v == "element", "-webkit-user-drag is " + repr(v) + ": Chrome will not start a drag")
+    v = app.page.eval_on_selector("[data-test=backlog] tr[data-key='NWD-436']", "r => getComputedStyle(r).webkitUserDrag")
+    check(v == "element", "backlog row: " + repr(v))
+
+
 @test("US-30 While dragging, the table it can be dropped on is outlined")
 def _(app):
     start(app)

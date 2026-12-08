@@ -532,3 +532,6 @@
 #scp-root .scp-small, #scp-modal .scp-small { font-size: 12px; }
 #scp-root .scp-movebtn--down::before, #scp-modal .scp-movebtn--down::before { content: "\2193"; }
 #scp-root .scp-movebtn--up::before, #scp-modal .scp-movebtn--up::before { content: "\2191"; }
+/* The reset above (all: revert) also drops the browser's own "draggable" rule, which
+   Chrome applies as a presentational style; put it back so rows can be dragged (US-30). */
+#scp-root.scp [draggable="true"], #scp-modal.scp [draggable="true"] { -webkit-user-drag: element; user-select: none; }
