@@ -471,14 +471,15 @@
   calc.capacitySummary = function (plan, config) {
     var days = calc.sprintDays(plan, config);
     // Planned MD per person follows the calendar: Tab 2 picks, then any calendar move (FR-22).
-    var load = { byPerson: {}, unassigned: 0, total: 0 };
+    var load = { byPerson: {}, unassigned: 0, total: 0, dev: 0, ba: 0 };
     calc.calendarCards(plan, config).forEach(function (k) {
       if (k.person) { load.byPerson[k.person] = (load.byPerson[k.person] || 0) + k.md; } else { load.unassigned += k.md; }
       load.total += k.md;
+      if (k.role === 'dev') { load.dev += k.md; } else { load.ba += k.md; }   // work assigned per role, people and Unassigned (PRD v0.22)
     });
     var t = { days: days.length, people: 0, gross: 0, holidays: 0, leave: 0, available: 0,
       afterCeremonies: 0, ceremonies: 0, availabilityLoss: 0, net: 0, dev: 0, ba: 0,
-      planned: load.total, unassigned: load.unassigned };
+      planned: load.total, unassigned: load.unassigned, plannedDev: load.dev, plannedBa: load.ba };
     var rows = (plan.resources || []).map(function (r) {
       var c = calc.resourceCapacity(r, config, plan);
       c.resource = r;
@@ -500,6 +501,11 @@
     t.ceremonies = t.available - t.afterCeremonies;
     t.availabilityLoss = t.afterCeremonies - t.net;
     t.plannedPct = t.net ? t.planned / t.net * 100 : null;
+    // Remaining = net capacity - work assigned (all sprint tickets), in all and per role (PRD v0.22).
+    t.remaining = t.net - t.planned;
+    t.remainingDev = t.dev - t.plannedDev;
+    t.remainingBa = t.ba - t.plannedBa;
+    rows.forEach(function (c) { c.remaining = (c.net || 0) - c.planned; });
     return { rows: rows, totals: t };
   };
 

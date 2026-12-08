@@ -337,7 +337,7 @@
 #scp-root .scp-role--dev, #scp-modal .scp-role--dev { background: var(--scp-dev-bg); color: #1d3f91; }
 #scp-root .scp-role--ba, #scp-modal .scp-role--ba { background: var(--scp-ba-bg); color: #7a3e0a; }
 #scp-root .scp-role--both, #scp-modal .scp-role--both { background: #ece8f7; color: var(--scp-hol); }
-#scp-root .scp-captable, #scp-modal .scp-captable { min-width: 1180px; font-size: 13px; }
+#scp-root .scp-captable, #scp-modal .scp-captable { min-width: 600px; font-size: 13px; }   /* six columns since v0.22 */
 #scp-root .scp-captable td.num, #scp-modal .scp-captable td.num, #scp-root .scp-captable th.num, #scp-modal .scp-captable th.num { text-align: right; }
 #scp-root .scp-captable .scp-strong, #scp-modal .scp-captable .scp-strong { font-weight: 700; }
 #scp-root .scp-captable tfoot th, #scp-modal .scp-captable tfoot th, #scp-root .scp-captable tfoot td, #scp-modal .scp-captable tfoot td { background: #f6f7f9; font-weight: 700; border-bottom: 0; }
@@ -649,5 +649,20 @@
   #scp-root [data-test=resources] .scp-table thead th:first-child, #scp-modal [data-test=resources] .scp-table thead th:first-child,
   #scp-root .scp-grid__name, #scp-modal .scp-grid__name { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 var(--scp-line); }
   #scp-root .scp-grid__name, #scp-modal .scp-grid__name { align-self: stretch; display: flex; align-items: center; flex-wrap: wrap; column-gap: 4px; padding-right: 4px; }
+}
+
+/* ---------------- v0.22 · Capacity Planning: net, work assigned, remaining ---------------- */
+#scp-root .scp-strip--3, #scp-modal .scp-strip--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#scp-root .scp-stat--over, #scp-modal .scp-stat--over { background: #b42318; }
+#scp-root .scp-stat--over .scp-stat__label, #scp-modal .scp-stat--over .scp-stat__label, #scp-root .scp-stat--over .scp-stat__note, #scp-modal .scp-stat--over .scp-stat__note { color: #fde2df; }
+#scp-root .scp-strip__foot, #scp-modal .scp-strip__foot { margin: 12px 0 0; font-size: 12.5px; }
+#scp-root .scp-unassigned-row th, #scp-modal .scp-unassigned-row th { font-weight: 500; font-style: italic; }
+#scp-root .scp-rolecard, #scp-modal .scp-rolecard { justify-content: flex-start; gap: 24px; flex-wrap: wrap; }
+#scp-root .scp-rolecard__role, #scp-modal .scp-rolecard__role { font-weight: 700; font-size: 16px; min-width: 36px; }
+#scp-root .scp-rolecard__fig, #scp-modal .scp-rolecard__fig { display: flex; flex-direction: column; gap: 2px; }
+#scp-root .scp-rolecard__fig b, #scp-modal .scp-rolecard__fig b { font-size: 18px; }
+#scp-root .scp-rolecard__fig.scp-bad .scp-stat__label, #scp-modal .scp-rolecard__fig.scp-bad .scp-stat__label { color: var(--scp-bad); }
+@container scp (max-width: 520px) {
+  #scp-root .scp-strip--3, #scp-modal .scp-strip--3 { grid-template-columns: 1fr; }
 }
 

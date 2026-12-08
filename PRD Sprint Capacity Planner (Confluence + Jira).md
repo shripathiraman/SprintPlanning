@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.21
+Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.22
 
 ## Overview
 
@@ -16,7 +16,7 @@ A Sprint Capacity Planner embedded in a Confluence page, fed live from Jira. It 
 - **1 · JIRA Mapping**: connect to Jira and test the connection, type the project key and fetch its project name, issue types, releases, teams and boards, choose the issue types and the release to plan, map fields, map team members with their allocation %, and map boards to teams.
 - **2 · Sprint Tickets**: pick a team and one of its boards' future sprints; the sprint's tickets and the team's backlog for the chosen release, with Dev, BA, Story Points and the derived Total, Dev and BA MD. Tickets move between sprint and backlog by drag and drop, and every sprint ticket's Dev, BA and Story Points can be set in the plan.
 - **3 · Resources & Leave**: the people on the sprint with role, location and availability %, a day-by-person leave grid, and the office holidays that fall in this sprint.
-- **4 · Capacity Planning**: read-only calculation of gross capacity from sprint dates and resources, minus office holidays, personal leave, ceremonies and availability, giving net capacity per person and per role.
+- **4 · Capacity Planning**: read-only view of net capacity (sprint days after office holidays, personal leave, ceremonies and availability), the work assigned to the sprint and the capacity remaining, for the sprint, per person and per role.
 - **5 · Planning Calendar**: a day-by-resource calendar where the SM places and drags work, sees each person's load against capacity, and gets a feasible / at-risk / not-feasible verdict for the sprint.
 
 The reference for look and behaviour is Bloompeak's [Sprint Capacity Planner for Jira](https://bloompeak.atlassian.net/wiki/spaces/DOC/pages/2651619334/Sprint+Capacity+Planner+for+jira). The difference: this one lives on Confluence and models the BA/Dev split of every ticket. It is built like the Release Impact Dashboard: an HTML macro on a planning page restricted to the SM and PO, reading Jira through the Confluence-Jira application link, and a read-only page per sprint that everyone can view.
@@ -89,7 +89,7 @@ Acceptance criteria sit in the Functional Requirements below (FR-n).
 - Configurable SP to MD bands (upper bound used) and BA/Dev split percentage (default 40 / 60)
 - One open plan per page, for one team and one future sprint; the page holds the mapping of every team
 - Sprint table and backlog table for the chosen team, sprint and release, drag and drop between them, missing Dev, BA or Story Points filled in the plan, derived MD per role, reload and change detection
-- A Resources & Leave tab for people, leave and this sprint's holidays; read-only gross and net capacity with location-based office holidays, personal leave, team ceremony % and personal availability %
+- A Resources & Leave tab for people, leave and this sprint's holidays; read-only net capacity, work assigned and remaining capacity (v0.22), with net built from location-based office holidays, personal leave, team ceremony % and personal availability %
 - Calendar planning with drag-and-drop, live load per resource, sprint verdict
 - Planning page restricted to SM and PO; plan saved as a page attachment; read-only once the sprint starts
 - Publish creates one read-only page per team and sprint, titled "\<Sprint name> - \<Squad name>", viewable by everyone, without leave detail
@@ -176,11 +176,11 @@ Screen design: [Tab 3 · Resources & Leave](screens/screen-2-resources-leave.png
 
 Screen design: [Tab 4 · Capacity Planning](screens/screen-3-capacity.png)
 
-![Tab 4 Capacity Planning: gross to net strip and per-resource table](screens/screen-3-capacity.png)
+![Tab 4 Capacity Planning (screen shows the layout before v0.22; FR-19 wins)](screens/screen-3-capacity.png)
 
 - FR-14: Working days are derived from sprint start and end date (inclusive) and the working week.
-- FR-16: Gross capacity = working days x number of resources, shown in MD.
-- FR-19: Net capacity is shown per resource, per role and for the sprint, with the steps from gross to net visible (gross, minus office holidays, minus leave, minus ceremonies, times availability). Tab 4 is read-only: every input is edited in Config or Tab 3, linked from the tab header.
+- FR-16: Gross capacity = working days x number of resources. It is the starting point of the calculation only and is not shown on Tab 4 (v0.22), so readers are not asked to compare it with net capacity.
+- FR-19: Tab 4 answers "out of net capacity, how much work is assigned and how much is left" (v0.22). The top card shows three figures: **Net capacity** (with its Dev and BA split), **Work assigned** (the MD of every ticket in the sprint, including work not yet on a person, noted as "x MD not yet on a person") and **Remaining capacity** = net capacity - work assigned (with its Dev and BA split); remaining below zero reads "Over by x MD" in red. Its footer lists, without minus signs, what net capacity already excludes: office holidays, personal leave, ceremonies (with the %) and availability. The table below has Resource, Role, Location, Net MD, Work assigned (coloured by the load thresholds, FR-7) and Remaining per person, a "Not yet on a person" row for unassigned work and a Sprint total equal to the top card. Two role cards show Net, Assigned and Remaining for Dev and for BA; work assigned per role counts the Dev and BA halves of every ticket, placed on a person or not, so it matches the Planning Calendar. Each person's holidays, leave and availability are seen and edited in Tab 3. Tab 4 is read-only: every input is edited in Config or Tab 3, linked from the tab header.
 
 #### Tab 5 - Planning Calendar
 
@@ -286,6 +286,7 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | Sprint dates change in Jira after planning started | Reload shows the change; working days and capacity recalculate; cards beyond the new end move to Unassigned |
 | One of the six left-out status names does not exist in the Jira planned against | Jira refuses the whole JQL (HTTP 400) and its reason is shown; no sprint tickets or backlog load. The list is fixed in the code, so a renamed status needs a code change |
 | Team member saved before v0.21 (no role or location in JIRA Mapping) | Resources keeps and shows the plan's role and location; with none, the row says "Set in 1 · JIRA Mapping" and Capacity stays blocked until it is set there |
+| Work assigned is more than net capacity (sprint, person or role) | Remaining reads "Over by x MD" in red where it happens; the sprint total can be fine while one role is over, which the role cards show |
 | Ticket removed from the sprint in Jira | Reload lists it as removed; its cards are deleted from the plan |
 | Ticket of the sprint moved to one of the left-out statuses (UAT, Ready for Deployment, Done, Closed, Cancelled, On Hold) in Jira after the plan was opened | Left out by the sprint JQL (FR-11), so Reload lists it as removed, as for a ticket taken out of the sprint; its cards are deleted and its MD no longer counts against capacity |
 | Selected sprint becomes active | Plan turns read-only (FR-26) |
@@ -446,10 +447,10 @@ This section applies when a coding agent or a vendor team builds from this PRD w
 | FR-13 | Fixture tickets with missing SP / Dev / BA / unmapped SP are flagged and counted; a ticket with a Dev but no BA keeps its Dev MD on the Dev's row and puts its BA MD in Unassigned; a ticket with no SP shows 0 MD | Automated |
 | FR-14 | Working-day count matches a calendar for 3 sprints incl. a month boundary | Automated |
 | FR-15 | Every Dev and BA in the fixture appears once; role editable | QA |
-| FR-16 | 15 days x 5 resources = 75 MD | Automated |
+| FR-16 | 15 days x 5 resources = 75 MD in the calculation; no Gross figure on Tab 4 (v0.22) | Automated |
 | FR-17 | One Luxembourg holiday, 3 Luxembourg + 2 Chennai resources, 15 days = 72 MD; weekend date rejected | Automated |
 | FR-18 | 15% ceremonies, 80%, 2 days leave, 1 holiday, 15 days = 8.2 MD (8.16) | Automated |
-| FR-19 | Gross-to-net steps add up for every resource and per role | Automated |
+| FR-19 (v0.22) | Sample Sprint 26: Net 56.9 (Dev 33.5 · BA 23.4), Work assigned 48.0 with 1.2 not yet on a person, Remaining 8.9 (Dev 4.7 · BA 4.2); footer reads office holidays 2.0 · personal leave 3.5 · ceremonies 15% 10.4 · availability 2.2 MD with no minus sign; table columns Resource, Role, Location, Net MD, Work assigned, Remaining with Marc "Over by 2.0" in red; rows plus the Not-yet row add up to the total and the top card; role cards Dev 33.5 / 28.8 / 4.7 and BA 23.4 / 19.2 / 4.2; all six columns in view at 900px | Automated |
 | FR-20 | Holidays and leave shaded; badges show load / net | PM |
 | FR-21 | Each ticket yields one Dev and one BA card on the right rows; no-person cards in Unassigned | Automated |
 | FR-22 | Drag Dev card to BA-only resource prompts; any drag updates loads within 1 second; a card dropped at day 3.3 starts at day 3.5; dropped onto another card, the later cards move right and no two cards overlap | QA |
@@ -571,6 +572,8 @@ No questions open at v0.21. New ones from the pilot SM or the Confluence admin g
 | --- | --- |
 | One JSON file instead of scp-config.json and scp-plan.json? | No: kept as two, so the SM's plan saves and the PO's config saves never conflict. The lost-value problem came from config changes not being saved: Save plan now saves unsaved config changes first, Publish no longer writes unsaved config, and unsaved config changes are shown (v0.17) |
 | Can a value Jira already holds be changed in the plan? | Yes: Contributor, Backup Assignee and Story Points are editable on every sprint row, marked "changed in plan" with Jira's value struck through (FR-39) |
+| Why does Tab 4 no longer show Gross capacity and the deductions as tiles? | Readers asked why Gross differs from Net; the tab now answers what is assigned and what is left out of Net. The deductions are listed once in a footer as already excluded, without minus signs, so they are not subtracted twice (FR-19, v0.22) |
+| What counts as Work assigned? | Every ticket in the sprint, including work not yet on a person (shown in its own row and in the note), so Remaining never looks larger than it is (FR-19, v0.22) |
 | Which statuses are left out of the sprint and the backlog? | UAT, Ready for Deployment, Done, Closed, Cancelled and On Hold, by name in a fixed list (v0.21), replacing statusCategory != Done in both JQLs; the Team list in JIRA Mapping still uses statusCategory != Done |
 | Where are a team member's role and location set? | In JIRA Mapping with the member, location required; Resources shows them for members and keeps the dropdowns for people only on tickets or added there (FR-34, FR-15, v0.21) |
 | Why keep Availability % in Resources when JIRA Mapping has the allocation? | Allocation is the standing share of a person for the team; availability is this sprint only (a support rota, part-time week) and can only go down from the allocation, so a one-sprint cut does not change the mapping or the 100% check (FR-18) |
@@ -660,6 +663,7 @@ No questions open at v0.21. New ones from the pilot SM or the Confluence admin g
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.22 | 2026-12-08 | Shripathi Raman Radhakrishnan | Tab 4 Capacity Planning reworked at the reviewer's request: top card Net capacity, Work assigned (all sprint tickets) and Remaining capacity (Over by in red), footer of what net already excludes without minus signs, no Gross tile (FR-16, FR-19); table Resource, Role, Location, Net MD, Work assigned, Remaining with a Not-yet-on-a-person row; role cards Net, Assigned, Remaining; Solution Summary, Edge Case and verification rows updated |
 | 0.21 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-34 a team member is added with a role (Dev, BA, Both) and a required location, listed with them; FR-15 Resources shows a member's role and location from JIRA Mapping, read-only, and keeps the dropdowns for others; FR-11, FR-36 and Integration Points: sprint and backlog JQL leave out status UAT, Ready for Deployment, Done, Closed, Cancelled and On Hold instead of statusCategory != Done; User Experience: page never wider than the window, cells on one line, leave labels in full, name column in view on tablet and phone; Edge Cases and verification rows for each |
 | 0.20 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-11 the sprint table leaves out Done tickets: the sprint JQL adds `statusCategory != Done` (Integration Points); Edge Case for a ticket done after the plan was opened (listed as removed on Reload); verification rows for FR-11 and FR-40 |
 | 0.19 | 2026-12-08 | Shripathi Raman Radhakrishnan | Every save button reads "Save" (FR-8, FR-25; called the config Save and the plan Save in the text); FR-9 each board's sprints read on its own, a board with no sprints (Kanban, HTTP 400) left out and named with Jira's reason while the team's other boards still give sprints; Edge Cases for that board and for any HTTP 400 showing Jira's reason; verification rows for both |

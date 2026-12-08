@@ -143,9 +143,6 @@ def _(app):
     check(app.page.eval_on_selector_all("[data-lane=gabriela] .scp-shade--leave", "e => e.map(x => x.innerText)") == ["Afternoon", "Full day"], "shades")
     check((span(app, "NWD-421|ba", 0), span(app, "NWD-421|ba", 1)) == ((39, 76), (81, 100)), (span(app, "NWD-421|ba", 0), span(app, "NWD-421|ba", 1)))
     check(app.page.inner_text(card(app, "NWD-421|ba", 0)).endswith("BA \u00b7 3.2 \u00b7 1/2"), app.page.inner_text(card(app, "NWD-421|ba", 0)))
-    app.tab(CAPACITY)
-    check(app.text("[data-test=capacity] tr[data-id=gabriela] [data-col=leave]") == "Wed 13 Jan (Afternoon) \u00b7 Tue 19 Jan (Full day)",
-          app.text("[data-test=capacity] tr[data-id=gabriela] [data-col=leave]"))
 
 
 @test("US-16 AC-4 Work past the sprint end: Marc's last card sits in the After sprint end zone; he is done Wed 27")

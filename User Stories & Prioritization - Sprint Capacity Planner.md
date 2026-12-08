@@ -2,7 +2,7 @@
 
 Nov 19, 2026 · @Shripathi Raman R
 
-Version 0.17 (8 Dec 2026, PRD v0.21: US-26 AC-8 role and location with each member; US-12 AC-8 and AC-9 Resources shows a member's role and location from JIRA Mapping; US-08 AC-5 and US-28 AC-4 the six left-out statuses). Version 0.16 (8 Dec 2026, PRD v0.20: US-08 AC-5 Done tickets are not in the sprint table). Version 0.15 (8 Dec 2026, PRD v0.19: every save button reads "Save"; US-07 AC-6 a board with no sprints does not stop the team's other sprints; US-20 AC-10 one Save label). Version 0.14 (8 Dec 2026, PRD v0.18: layout at laptop, tablet and phone widths, a PRD User Experience requirement for every story; no story changed). Version 0.13 (8 Dec 2026, PRD v0.17: US-20 AC-7 to AC-9 Save plan also saves unsaved config changes, they are shown, and Publish never saves them). Version 0.12 (8 Dec 2026, PRD v0.16: US-26 AC-7 the Team is filtered in JQL by Jira's ID). Version 0.11 (8 Dec 2026, PRD v0.15: US-05 AC-4 ceremony % in a spin field, AC-5 under-loaded from 75% to 90%). Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.18](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
+Version 0.18 (8 Dec 2026, PRD v0.22: US-15 reworked to net capacity, work assigned and remaining, AC-1 to AC-3 and AC-5 to AC-7). Version 0.17 (8 Dec 2026, PRD v0.21: US-26 AC-8 role and location with each member; US-12 AC-8 and AC-9 Resources shows a member's role and location from JIRA Mapping; US-08 AC-5 and US-28 AC-4 the six left-out statuses). Version 0.16 (8 Dec 2026, PRD v0.20: US-08 AC-5 Done tickets are not in the sprint table). Version 0.15 (8 Dec 2026, PRD v0.19: every save button reads "Save"; US-07 AC-6 a board with no sprints does not stop the team's other sprints; US-20 AC-10 one Save label). Version 0.14 (8 Dec 2026, PRD v0.18: layout at laptop, tablet and phone widths, a PRD User Experience requirement for every story; no story changed). Version 0.13 (8 Dec 2026, PRD v0.17: US-20 AC-7 to AC-9 Save plan also saves unsaved config changes, they are shown, and Publish never saves them). Version 0.12 (8 Dec 2026, PRD v0.16: US-26 AC-7 the Team is filtered in JQL by Jira's ID). Version 0.11 (8 Dec 2026, PRD v0.15: US-05 AC-4 ceremony % in a spin field, AC-5 under-loaded from 75% to 90%). Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.18](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
 
 ## Story index
 
@@ -24,7 +24,7 @@ Version 0.17 (8 Dec 2026, PRD v0.21: US-26 AC-8 role and location with each memb
 | US-12 | Manage resources, role, location and availability | SM | FR-15, FR-18 | P0 | Must | M |
 | US-13 | Enter leave on a day grid | SM | FR-18, FR-30 | P0 | Must | M |
 | US-14 | See this sprint's holidays and add one-offs | SM | FR-17, FR-31 | P0 | Should | S |
-| US-15 | See gross-to-net capacity | SM, PO | FR-14, FR-16, FR-19 | P0 | Must | S |
+| US-15 | See net capacity, work assigned and remaining | SM, PO | FR-14, FR-16, FR-19 | P0 | Must | S |
 | US-16 | See auto-placed cards drawn in days | SM | FR-20, FR-21, FR-23 | P0 | Must | L |
 | US-17 | Drag cards between people and days | SM | FR-22 | P0 | Should | L |
 | US-18 | Get a sprint verdict | SM, PO | FR-24 | P0 | Must | M |
@@ -576,28 +576,31 @@ Screen design: [Tab 3 · Resources & Leave](screens/screen-2-resources-leave.png
 
 Tab 4 is read-only: it calculates and shows, and every input is edited in Config or Tab 3.
 
-Screen design: [Tab 4 · Capacity Planning](screens/screen-3-capacity.png) — gross-to-net strip and per-resource table (US-15).
+Screen design: [Tab 4 · Capacity Planning](screens/screen-3-capacity.png) — net capacity, work assigned and remaining, and the per-resource table (US-15; the screen still shows the earlier gross-to-net strip).
 
 ![Tab 4 Capacity Planning screen](screens/screen-3-capacity.png)
 
-### US-15 · See gross-to-net capacity
+### US-15 · See net capacity, work assigned and remaining capacity
 
 | ID | Persona | Priority | Epic | Size |
 | --- | --- | --- | --- | --- |
 | US-15 | Scrum Master, Product Owner | P0 · Must | Capacity | S |
 
-**As a** Scrum Master, **I want** to see how gross capacity becomes net capacity per person, per role and for the sprint, **so that** I can explain every man-day the team commits to.
+**As a** Scrum Master, **I want** to see, out of the team's net capacity, how much work is assigned to the sprint and how much capacity remains, for the sprint, per person and per role, **so that** I know at a glance whether the sprint fits and where it does not.
 
-**Context.** FR-14, FR-16 and FR-19. Formula: (working days - office holidays - leave) x (1 - ceremony %) x availability %.
+**Context.** FR-14, FR-16 and FR-19 (PRD v0.22, reworked at the reviewer's request: Gross is no longer shown, because readers asked why it differs from Net). Net per person = (working days - office holidays - leave) x (1 - ceremony %) x availability %. Remaining = net capacity - work assigned.
 
 **Acceptance criteria**
 
-- **AC-1 Gross** — **Given** 15 working days and 5 resources, **when** Tab 4 opens, **then** gross reads 75.0 MD.
-- **AC-2 Worked example** — **Given** a Luxembourg Dev at 80% with 2 days' leave, 1 Luxembourg holiday and 15% ceremonies, **when** Tab 4 opens, **then** that person's net reads 8.2 MD (8.16).
-- **AC-3 Steps add up** — **Given** any resource, **when** I read the row, **then** gross minus holidays minus leave, times ceremonies and availability, equals the net shown, per person and per role.
+- **AC-1 Three figures** — **Given** the sample Sprint 26, **when** Tab 4 opens, **then** the top card shows Net capacity 56.9 MD (Dev 33.5 · BA 23.4), Work assigned 48.0 MD ("1.2 MD not yet on a person") and Remaining capacity 8.9 MD (Dev 4.7 · BA 4.2), and no Gross figure.
+- **AC-2 Worked example** — **Given** a Luxembourg Dev at 80% with 2 days' leave, 1 Luxembourg holiday and 15% ceremonies, **when** Tab 4 opens, **then** that person's Net MD reads 8.2 (8.16).
+- **AC-3 Figures add up** — **Given** any person, **when** I read the row, **then** Net MD - Work assigned = Remaining; the people's rows plus the "Not yet on a person" row equal the Sprint total, which equals the top card; Dev and BA work assigned add up to the total.
 - **AC-4 Read-only** — **Given** I am on Tab 4, **when** I look for inputs, **then** there are none, and "Edit resources & leave" opens Tab 3.
+- **AC-5 What net excludes** — **Given** the sample Sprint 26, **when** I read the footer of the top card, **then** it says net capacity already excludes office holidays 2.0 · personal leave 3.5 · ceremonies 15% 10.4 · availability 2.2 MD, with no minus sign.
+- **AC-6 Over** — **Given** Marc's work assigned (10.8) is more than his net (8.8), **when** I read his row, **then** Remaining reads "Over by 2.0" in red; the same applies to the sprint and to a role card.
+- **AC-7 Per role** — **Given** the sample Sprint 26, **when** I read the role cards, **then** Dev shows Net 33.5 · Assigned 28.8 · Remaining 4.7 and BA shows Net 23.4 · Assigned 19.2 · Remaining 4.2.
 
-**Design notes.** Gross-to-net strip of six figures, then a per-resource table (Capacity screen on the design canvas).
+**Design notes.** Top card of three figures with a footer, then a table of Resource, Role, Location, Net MD, Work assigned, Remaining, then two role cards. The Capacity screen on the design canvas still shows the earlier gross-to-net strip and is to be redrawn.
 
 **Technical notes.** All values come from `scp-calc.js`; one decimal everywhere.
 
@@ -821,7 +824,7 @@ ICE, MoSCoW and Weighted Scoring ran. **RICE was excluded:** reach is the same f
 | Rank | Story | Impact | Confidence | Ease | ICE |
 | --- | --- | --- | --- | --- | --- |
 | 1 | US-04 Bands and split | 9 | 9 | 8 | 648 |
-| 1 | US-15 Gross-to-net capacity | 9 | 9 | 8 | 648 |
+| 1 | US-15 Net, assigned and remaining capacity | 9 | 9 | 8 | 648 |
 | 1 | US-22 SM/PO restriction | 8 | 9 | 9 | 648 |
 | 4 | US-18 Sprint verdict | 10 | 9 | 7 | 630 |
 | 5 | US-07 Open plan | 8 | 9 | 8 | 576 |
