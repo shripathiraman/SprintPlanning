@@ -2,7 +2,7 @@
 
 Nov 19, 2026 · @Shripathi Raman R
 
-Version 0.14 (8 Dec 2026, PRD v0.18: layout at laptop, tablet and phone widths, a PRD User Experience requirement for every story; no story changed). Version 0.13 (8 Dec 2026, PRD v0.17: US-20 AC-7 to AC-9 Save plan also saves unsaved config changes, they are shown, and Publish never saves them). Version 0.12 (8 Dec 2026, PRD v0.16: US-26 AC-7 the Team is filtered in JQL by Jira's ID). Version 0.11 (8 Dec 2026, PRD v0.15: US-05 AC-4 ceremony % in a spin field, AC-5 under-loaded from 75% to 90%). Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.18](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
+Version 0.15 (8 Dec 2026, PRD v0.19: every save button reads "Save"; US-07 AC-6 a board with no sprints does not stop the team's other sprints; US-20 AC-10 one Save label). Version 0.14 (8 Dec 2026, PRD v0.18: layout at laptop, tablet and phone widths, a PRD User Experience requirement for every story; no story changed). Version 0.13 (8 Dec 2026, PRD v0.17: US-20 AC-7 to AC-9 Save plan also saves unsaved config changes, they are shown, and Publish never saves them). Version 0.12 (8 Dec 2026, PRD v0.16: US-26 AC-7 the Team is filtered in JQL by Jira's ID). Version 0.11 (8 Dec 2026, PRD v0.15: US-05 AC-4 ceremony % in a spin field, AC-5 under-loaded from 75% to 90%). Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.18](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
 
 ## Story index
 
@@ -46,7 +46,7 @@ Personas follow the PRD: Scrum Master (SM, primary), Product Owner (PO), team me
 
 ## Epic A — Config
 
-Config holds three cards only: Story Points to Man-days, Team rules and Locations & office holidays (PRD v0.11). They need no Jira data, and Team rules are one set for every team on the page. Config and JIRA Mapping are saved together with Save config (FR-8).
+Config holds three cards only: Story Points to Man-days, Team rules and Locations & office holidays (PRD v0.11). They need no Jira data, and Team rules are one set for every team on the page. Config and JIRA Mapping are saved together with the config Save (FR-8).
 
 Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The screen still shows the Jira cards, which move to JIRA Mapping (Epic G); it is to be redrawn.
 
@@ -87,9 +87,9 @@ Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The scr
 
 - **AC-1 Ceremony required** — **Given** ceremony % is empty, **when** I open Tab 4 or 5, **then** they are blocked with a message pointing to Config.
 - **AC-2 Thresholds recolour** — **Given** I change "overloaded" from 100% to 110%, **when** I return to Tab 5, **then** row badges recolour.
-- **AC-3 Saved** — **Given** I click Save config, **when** I reload the page, **then** values persist and show last editor and date.
-- **AC-4 Ceremony spin field** — **Given** Team ceremony % shows 20, **when** I press the up arrow, **then** it stays at 20 (and at 10 for the down arrow), moving in steps of 1; **given** I type 25, 9 or 12.5, **when** I leave the field, **then** the value is not counted, the rule "a whole number from 10 to 20" shows and Save config is blocked; **given** a config saved earlier holds 25, **when** the page opens, **then** the field is empty and Tabs 4 and 5 stay blocked until I set a value.
-- **AC-5 Threshold limits** — **Given** I set under-loaded to 70 or 95, or overloaded to 120, **when** I click Save config, **then** save is blocked and the message names the limit (under-loaded from 75% to 90%, overloaded at most 110%); under-loaded 75 and 90 and overloaded 110 save.
+- **AC-3 Saved** — **Given** I click the config Save, **when** I reload the page, **then** values persist and show last editor and date.
+- **AC-4 Ceremony spin field** — **Given** Team ceremony % shows 20, **when** I press the up arrow, **then** it stays at 20 (and at 10 for the down arrow), moving in steps of 1; **given** I type 25, 9 or 12.5, **when** I leave the field, **then** the value is not counted, the rule "a whole number from 10 to 20" shows and the config Save is blocked; **given** a config saved earlier holds 25, **when** the page opens, **then** the field is empty and Tabs 4 and 5 stay blocked until I set a value.
+- **AC-5 Threshold limits** — **Given** I set under-loaded to 70 or 95, or overloaded to 120, **when** I click the config Save, **then** save is blocked and the message names the limit (under-loaded from 75% to 90%, overloaded at most 110%); under-loaded 75 and 90 and overloaded 110 save.
 
 **Dependencies.** US-01.
 
@@ -115,7 +115,7 @@ Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The scr
 
 ## Epic G — JIRA Mapping
 
-The JIRA Mapping tab sits between Config and Sprint Tickets (PRD v0.11). Its five cards, in order: Jira connection (US-01), Project & team (US-02, US-25), Field mapping (US-03), Team members (US-26), Team & board mapping (US-27). Saved with Save config. Tabs 2-5 stay disabled until US-01 passes.
+The JIRA Mapping tab sits between Config and Sprint Tickets (PRD v0.11). Its five cards, in order: Jira connection (US-01), Project & team (US-02, US-25), Field mapping (US-03), Team members (US-26), Team & board mapping (US-27). Saved with the config Save. Tabs 2-5 stay disabled until US-01 passes.
 
 Screen design: none yet; to be added to the design canvas in the existing style. Until then the PRD is the reference.
 
@@ -159,10 +159,10 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 - **AC-1 Fetch** — **Given** I am connected and type NWD, **when** I click Fetch from Jira, **then** the project name, issue types, releases (US-25), teams (US-26) and boards (US-27) load, and the field lists for US-03 are filled.
 - **AC-2 No selectors** — **Given** the fetch is done, **when** I look at Project & team, **then** there is no Board or Team dropdown.
 - **AC-3 Issue type toggles** — **Given** the issue types have loaded, **when** I view them, **then** each has a toggle, three to a row, aligned in columns.
-- **AC-4 At least one** — **Given** I switch every issue type off, **when** I click Save config, **then** save is blocked and the reason is shown next to the toggles.
+- **AC-4 At least one** — **Given** I switch every issue type off, **when** I click the config Save, **then** save is blocked and the reason is shown next to the toggles.
 - **AC-5 Types filter** — **Given** I switch Bug off, **when** Sprint Tickets loads, **then** no Bug tickets appear in the sprint or the backlog.
 - **AC-6 Not found or no permission** — **Given** the key does not exist or I lack Browse Projects on it, **when** I click Fetch from Jira, **then** the message names the key and says it was not found or I lack Browse Projects on it, and nothing loads.
-- **AC-7 Key edited** — **Given** I fetched NWD, **when** I change the key without fetching again, **then** issue types, releases, teams and boards are marked stale and Save config is blocked until I fetch.
+- **AC-7 Key edited** — **Given** I fetched NWD, **when** I change the key without fetching again, **then** issue types, releases, teams and boards are marked stale and the config Save is blocked until I fetch.
 - **AC-8 Page load** — **Given** a key is saved in the config, **when** the page loads, **then** the connection test and the fetch run without a click.
 
 **Design notes.** JIRA Mapping tab, card 2 of 5. To be added to the design canvas in the existing style.
@@ -208,7 +208,7 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 **Acceptance criteria**
 
 - **AC-1 Listed** — **Given** the project has a released version, an overdue one, a future-dated one and an undated one, **when** the fetch is done, **then** the Release dropdown lists only the future-dated and undated ones, soonest first.
-- **AC-2 One, required** — **Given** no release is chosen, **when** I click Save config, **then** save is blocked and the reason is shown.
+- **AC-2 One, required** — **Given** no release is chosen, **when** I click the config Save, **then** save is blocked and the reason is shown.
 - **AC-3 Filters the backlog** — **Given** I choose 2027.02 and save, **when** Sprint Tickets loads, **then** the backlog holds 2027.02 tickets only (US-28).
 - **AC-4 None available** — **Given** the project has no unreleased release dated today or later and none undated, **when** the fetch is done, **then** the dropdown is empty with a message, and Sprint Tickets cannot open a plan.
 
@@ -292,7 +292,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **As a** Scrum Master, **I want** to pick my team, then one future sprint of its boards, and see its dates and goal, **so that** I plan the right team against the right days.
 
-**Context.** FR-9 and FR-10 (PRD v0.11). The page holds the mapping of every team but one open plan at a time, for one team and one sprint.
+**Context.** FR-9 and FR-10 (PRD v0.11; a board with no sprints, PRD v0.19). The page holds the mapping of every team but one open plan at a time, for one team and one sprint.
 
 **Acceptance criteria**
 
@@ -301,6 +301,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 - **AC-3 Shared sprint** — **Given** two of Orion's boards share Sprint 26, **when** I open the selector, **then** Sprint 26 appears once.
 - **AC-4 Header** — **Given** I open a plan for 3-21 Aug, **when** Tab 2 loads, **then** the header shows name, goal, dates and 15 working days.
 - **AC-5 One open plan** — **Given** a plan is already open, **when** I start another, **then** I am asked to close the current plan first.
+- **AC-6 Board with no sprints** — **Given** Vega is mapped to the Payments board and to a Kanban board, for which Jira answers HTTP 400, **when** I pick Vega, **then** Vega's sprints from the Payments board are listed, a notice names the Kanban board with Jira's reason (not "Jira did not answer"), and once I pick a sprint **New Sprint Planning** can be clicked.
 
 **Dependencies.** US-05, US-27.
 
@@ -454,7 +455,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 - **AC-1 Out of the sprint** — **Given** NWD-427 is in the sprint, **when** I drag it to the backlog, **then** it shows there marked "moved in plan", the KPI cards drop by its MD, and its cards leave Resources' load and the calendar.
 - **AC-2 Into the sprint** — **Given** NWD-450 is in the backlog, **when** I drag it to the sprint, **then** it shows there marked "moved in plan" and its MD counts.
-- **AC-3 Saved** — **Given** I moved two tickets, **when** I click Save plan and reload the page, **then** both moves are kept.
+- **AC-3 Saved** — **Given** I moved two tickets, **when** I click the plan Save and reload the page, **then** both moves are kept.
 - **AC-4 Jira untouched** — **Given** I moved a ticket, **when** I check Jira, **then** its sprint has not changed.
 - **AC-5 Keyboard** — **Given** a ticket row has focus, **when** I use the move key, **then** it moves to the other table without a mouse.
 
@@ -481,7 +482,7 @@ Screen design: [Tab 2 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 - **AC-1 Fill an empty value** — **Given** NWD-444 has no SP, **when** I pick 5 in its cell, **then** it shows 8 MD (default bands), marked "set in plan", and its "no Story Points" flag clears.
 - **AC-2 People offered** — **Given** NWD-441's Backup Assignee is empty, **when** I open its cell, **then** Orion's members are offered; **given** a cell Jira has filled, **then** the people Jira names in that field are offered first, then Orion's members.
 - **AC-3 Values offered** — **Given** I open an SP cell, **when** the list shows, **then** it offers the SP values that have a band.
-- **AC-4 Saved** — **Given** I set or changed values, **when** I click Save plan and reload the page, **then** they are kept.
+- **AC-4 Saved** — **Given** I set or changed values, **when** I click the plan Save and reload the page, **then** they are kept.
 - **AC-5 Change a Jira value** — **Given** NWD-412's Contributor is Lorenzo in Jira, **when** I pick Priya, **then** the cell shows Priya marked "changed in plan" with Lorenzo struck through, the Dev MD moves to Priya in Resources and the calendar, and the footer counts 1 value changed in plan.
 - **AC-6 Undo** — **Given** I changed a value, **when** I pick "Jira value", **then** the cell shows Jira's value again and the mark and count go.
 - **AC-7 Every sprint row** — **Given** NWD-455 was moved into the sprint (US-30), **when** I look at its cells, **then** they can be set like any sprint row; backlog rows cannot be edited.
@@ -694,7 +695,7 @@ Screen design: [Tab 5 · Planning Calendar](screens/screen-4-planning-calendar.p
 
 These stories keep the plan safe, keep leave private and let the whole team see the commitment.
 
-Screen design: Save plan and Publish to team in the header of [every tab](screens/screen-1-sprint-tickets.png) (US-20), the "Restricted · SM & PO only" marker (US-22), and the [Published sprint page](screens/screen-5-published-page.png) (US-23, US-24). The read-only state (US-21) has no screen yet.
+Screen design: the plan Save and Publish to team in the header of [every tab](screens/screen-1-sprint-tickets.png) (US-20), the "Restricted · SM & PO only" marker (US-22), and the [Published sprint page](screens/screen-5-published-page.png) (US-23, US-24). The read-only state (US-21) has no screen yet.
 
 ![Published sprint page](screens/screen-5-published-page.png)
 
@@ -704,22 +705,23 @@ Screen design: Save plan and Publish to team in the header of [every tab](screen
 | --- | --- | --- | --- | --- |
 | US-20 | Scrum Master | P0 · Must | Save, access, publish | M |
 
-**As a** Scrum Master, **I want** one Save plan button that saves every tab, **so that** I never lose changes made in another tab.
+**As a** Scrum Master, **I want** one Save button that saves every tab, **so that** I never lose changes made in another tab.
 
 **Context.** FR-25 (v0.4: single save for Tabs 2-5; v0.9: read-only users, in-page questions) and the concurrent-edit edge case.
 
 **Acceptance criteria**
 
-- **AC-1 One save** — **Given** I changed a dropdown in Tab 2, leave in Tab 3 and a card in Tab 5, **when** I click Save plan once and reload, **then** all three changes are kept.
-- **AC-2 Same place** — **Given** I am on any of Tabs 2-5, **when** I look at the header, **then** Save plan is in the same position.
+- **AC-1 One save** — **Given** I changed a dropdown in Tab 2, leave in Tab 3 and a card in Tab 5, **when** I click the plan Save once and reload, **then** all three changes are kept.
+- **AC-2 Same place** — **Given** I am on any of Tabs 2-5, **when** I look at the header, **then** the plan Save is in the same position.
 - **AC-3 Unsaved warning** — **Given** I have unsaved plan or config changes, **when** I leave the page, **then** I am asked to confirm.
 - **AC-4 Concurrent edit** — **Given** the PO saved after I opened the plan, **when** I save, **then** I am warned the plan changed since I opened it before anything is overwritten.
 - **AC-5 Jira untouched** — **Given** I save, **when** I check Jira history, **then** no change was made by the tool.
-- **AC-6 No permission to save** — **Given** I can view the planning page but may not add attachments on it, **when** the page opens, **then** a note at the top says I am read-only and why, and Save config, Save plan and Publish are disabled with the same reason on hover. **Given** Confluence does not report my permissions, **then** the buttons stay enabled and the save itself gives the answer.
+- **AC-6 No permission to save** — **Given** I can view the planning page but may not add attachments on it, **when** the page opens, **then** a note at the top says I am read-only and why, and the config Save, the plan Save and Publish are disabled with the same reason on hover. **Given** Confluence does not report my permissions, **then** the buttons stay enabled and the save itself gives the answer.
 
-- **AC-7 Config saved too** — **Given** I changed the ceremony % in Config and did not click Save config, **when** I click Save plan, **then** the config is saved first, then the plan ("Config and plan saved"), and after a page reload the new ceremony % is kept.
-- **AC-8 Nothing half-saved** — **Given** my Config change fails a check (e.g. under-loaded 70%), **when** I click Save plan, **then** neither file is saved and the message points me to Config or JIRA Mapping.
-- **AC-9 Shown and kept apart** — **Given** Config or JIRA Mapping has unsaved changes, **when** I look beside Save config or Save plan, **then** "Unsaved config changes" shows; **when** I publish, **then** only the parent page's ID is written to the config and my changes stay unsaved.
+- **AC-7 Config saved too** — **Given** I changed the ceremony % in Config and did not click the config Save, **when** I click the plan Save, **then** the config is saved first, then the plan ("Config and plan saved"), and after a page reload the new ceremony % is kept.
+- **AC-8 Nothing half-saved** — **Given** my Config change fails a check (e.g. under-loaded 70%), **when** I click the plan Save, **then** neither file is saved and the message points me to Config or JIRA Mapping.
+- **AC-9 Shown and kept apart** — **Given** Config or JIRA Mapping has unsaved changes, **when** I look beside the config Save or the plan Save, **then** "Unsaved config changes" shows; **when** I publish, **then** only the parent page's ID is written to the config and my changes stay unsaved.
+- **AC-10 One label** — **Given** I am on Config, JIRA Mapping or any of Tabs 2-5, **when** I look at the save button, **then** it reads "Save" (PRD v0.19).
 
 **Design notes.** Every question the planner asks (save over someone else's version, close the open plan, publish under another title, move a Dev card to a BA, delete a location in use) opens in a dialog inside the page, never a browser pop-up; Cancel has the focus and Esc answers Cancel (PRD v0.9, FR-25).
 
@@ -825,7 +827,7 @@ ICE, MoSCoW and Weighted Scoring ran. **RICE was excluded:** reach is the same f
 | 9 | US-05 Week, ceremony, thresholds | 7 | 8 | 9 | 504 |
 | 10 | US-02 Project key and fetch | 8 | 8 | 7 | 448 |
 | 10 | US-09 Flags | 7 | 8 | 8 | 448 |
-| 12 | US-20 Save plan | 9 | 8 | 6 | 432 |
+| 12 | US-20 Save the whole plan | 9 | 8 | 6 | 432 |
 | 13 | US-13 Leave grid | 8 | 8 | 6 | 384 |
 | 14 | US-03 Field mapping | 9 | 7 | 6 | 378 |
 | 15 | US-06 Locations and calendars | 7 | 7 | 7 | 343 |

@@ -215,7 +215,12 @@
       return json(200, FIX.project[m[1]]);
     }
     if (p === '/rest/agile/1.0/board') { return json(200, page(FIX.boards[u.searchParams.get('projectKeyOrId')] || [])); }
-    if ((m = /^\/rest\/agile\/1\.0\/board\/(\d+)\/sprint$/.exec(p))) { return json(200, page(FIX.sprints[m[1]] || [])); }
+    if ((m = /^\/rest\/agile\/1\.0\/board\/(\d+)\/sprint$/.exec(p))) {
+      // A Kanban board has no sprints: Jira answers 400, not as JSON through the link proxy.
+      var kb = Object.keys(FIX.boards).some(function (k) { return FIX.boards[k].some(function (b) { return String(b.id) === m[1] && b.type === 'kanban'; }); });
+      if (kb) { return text(400, 'The board does not support sprints', { 'Content-Type': 'text/plain' }); }
+      return json(200, page(FIX.sprints[m[1]] || []));
+    }
     if (p === '/rest/api/2/field') { return json(200, FIX.fields); }
     if ((m = /^\/rest\/agile\/1\.0\/sprint\/(\d+)$/.exec(p))) {
       var sp = [].concat.apply([], Object.keys(FIX.sprints).map(function (b) { return FIX.sprints[b]; }))

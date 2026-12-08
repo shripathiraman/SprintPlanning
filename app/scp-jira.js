@@ -157,6 +157,13 @@
       if (st === 403 && !r.isJson) {
         throw new JiraError('proxyBlocked', 'Confluence refused to pass the call to Jira (HTTP 403)', { status: 403 });
       }
+      // A 400 is Jira's own answer (e.g. "The board does not support sprints"), JSON or not.
+      if (st === 400) {
+        var bb = r.isJson && r.body ? r.body : {};
+        var msg = (bb.errorMessages && bb.errorMessages.join(' ')) ||
+          (typeof r.body === 'string' ? r.body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '');
+        throw new JiraError('http', msg || 'Jira refused the request (HTTP 400)', { status: 400 });
+      }
       if (st >= 500 || (!r.isJson && st !== 404)) {
         throw new JiraError('unreachable', 'Jira did not answer through Confluence (HTTP ' + st + ')', { status: st });
       }

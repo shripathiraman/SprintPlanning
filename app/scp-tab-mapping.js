@@ -261,8 +261,21 @@
     J().sprintsTeam = name;
     if (!boards.length) { J().sprints = []; SCP.app.render(); return Promise.resolve([]); }
     J().loading.sprints = true;
-    return Promise.all(boards.map(function (b) { return SCP.jira.sprints(b.id); })).then(function (lists) {
+    // Each board on its own: a board that has no sprints (e.g. a Kanban board)
+    // must not stop the sprints of the team's other boards from loading.
+    var failed = [];
+    return Promise.all(boards.map(function (b) {
+      return SCP.jira.sprints(b.id).catch(function (err) {
+        if (err && err.kind === 'notAuthorised') { throw err; }
+        failed.push(b.name + ': ' + err.message);
+        return [];
+      });
+    })).then(function (lists) {
       if (J().sprintsTeam !== name) { return J().sprints; }   // another team was picked meanwhile
+      if (failed.length) {
+        SCP.app.notice('error', 'Could not load sprints of ' + failed.length + ' board' + (failed.length === 1 ? '' : 's') +
+          ' of ' + ui.esc(name) + ' (' + ui.esc(failed.join(' · ')) + '). Map only boards that have sprints in 1 · JIRA Mapping.');
+      }
       var byId = {};
       var out = [];
       lists.forEach(function (list, i) {
@@ -344,7 +357,7 @@
     var meta = S().configMeta;
     var sub = meta
       ? 'Saved with Config in scp-config.json · last changed by ' + ui.esc(meta.by) + ' on ' + ui.esc(ui.fmtWhen(meta.when))
-      : 'Not saved yet · saved with Config by Save config';
+      : 'Not saved yet · saved with Config by Save';
     head.innerHTML =
       '<div class="scp-head__text">' +
       '<div class="scp-eyebrow">Sprint Capacity Planner</div>' +
@@ -477,7 +490,7 @@
       '<div class="scp-toggles" data-test="issuetypes">' +
       (toggles || '<span class="scp-muted">Fetch a project to load its issue types</span>') + '</div>' +
       (types.length ? '<div class="scp-hint ' + (onCount ? 'scp-muted' : 'scp-bad') + '" data-test="types-msg">' +
-        (onCount ? onCount + ' of ' + types.length + ' on: ' + ui.esc(jc.issueTypes.join(', ')) + '.' : 'Switch on at least one issue type: Save config is blocked while none is on.') +
+        (onCount ? onCount + ' of ' + types.length + ' on: ' + ui.esc(jc.issueTypes.join(', ')) + '.' : 'Switch on at least one issue type: Save is blocked while none is on.') +
         '</div>' : '') + '</fieldset>' +
       renderRelease(dis) +
       '</section>';

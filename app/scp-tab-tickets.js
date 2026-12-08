@@ -124,7 +124,7 @@
       ok: 'Close it and plan ' + s.name,
       message: 'A plan for ' + p.sprint.name + ' is open on this page. One page holds one open plan.\n\n' +
         'Close the ' + p.sprint.name + ' plan and start planning ' + s.name + '?\n' +
-        'Its resources, leave and card placements are replaced when you click Save plan.' });
+        'Its resources, leave and card placements are replaced when you click Save.' });
     return ask.then(function (ok) {
       if (!ok) {
         SCP.app.render();
@@ -168,7 +168,7 @@
         view.team = null;
         SCP.app.markDirty();
         SCP.app.render();
-        SCP.app.notice('info', 'Plan opened for ' + ui.esc(s.name) + '. Click Save plan to keep it on this page.');
+        SCP.app.notice('info', 'Plan opened for ' + ui.esc(s.name) + '. Click Save to keep it on this page.');
         return true;
       }).catch(function (err) {
         view.busy = false;

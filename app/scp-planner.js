@@ -1003,6 +1003,13 @@
       if (st === 403 && !r.isJson) {
         throw new JiraError('proxyBlocked', 'Confluence refused to pass the call to Jira (HTTP 403)', { status: 403 });
       }
+      // A 400 is Jira's own answer (e.g. "The board does not support sprints"), JSON or not.
+      if (st === 400) {
+        var bb = r.isJson && r.body ? r.body : {};
+        var msg = (bb.errorMessages && bb.errorMessages.join(' ')) ||
+          (typeof r.body === 'string' ? r.body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '');
+        throw new JiraError('http', msg || 'Jira refused the request (HTTP 400)', { status: 400 });
+      }
       if (st >= 500 || (!r.isJson && st !== 404)) {
         throw new JiraError('unreachable', 'Jira did not answer through Confluence (HTTP ' + st + ')', { status: st });
       }
@@ -1699,7 +1706,7 @@
   tab.saveButton = function () {
     return '<button type="button" class="scp-btn scp-btn--primary" data-act="save-config"' + (view.saving || SCP.app.noWrite() ? ' disabled' : '') +
       (SCP.app.noWrite() ? ' title="' + ui.esc(SCP.app.NO_WRITE) + '"' : '') + '>' +
-      (view.saving ? 'Saving\u2026' : 'Save config') + '</button>';
+      (view.saving ? 'Saving\u2026' : 'Save') + '</button>';
   };
 
   tab.bindSave = function (head) {
@@ -1710,7 +1717,7 @@
     var meta = S().configMeta;
     var sub = meta
       ? 'Saved as scp-config.json on this page, with JIRA Mapping \u00b7 last changed by ' + ui.esc(meta.by) + ' on ' + ui.esc(ui.fmtWhen(meta.when))
-      : 'Not saved yet \u00b7 defaults shown until you click Save config';
+      : 'Not saved yet \u00b7 defaults shown until you click Save';
     head.innerHTML =
       '<div class="scp-head__text">' +
       '<div class="scp-eyebrow">Sprint Capacity Planner</div>' +
@@ -1753,7 +1760,7 @@
       '<div><div class="scp-label">Team ceremony % (required)</div>' +
       '<div class="scp-inline"><input class="scp-input scp-input--num' + (ceremonyMissing || cBad ? ' is-invalid' : '') + '" type="number" min="' + calc.CEREMONY_LIMITS.min +
       '" max="' + calc.CEREMONY_LIMITS.max + '" step="1" inputmode="numeric" data-act="ceremony" data-focus="ceremony" value="' + ui.esc(cShown) + '" aria-label="Team ceremony %"> % of every working day</div>' +
-      (cBad ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Must be ' + ceremonyRule() + '; Save config is blocked until it is</div>'
+      (cBad ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Must be ' + ceremonyRule() + '; Save is blocked until it is</div>'
         : ceremonyMissing ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Required, ' + ceremonyRule() + ': Capacity and Planning Calendar stay blocked until it is set</div>' : '') + '</div>' +
       '<div><div class="scp-label">Load thresholds</div><div class="scp-thresholds">' +
       '<span class="scp-badge scp-badge--under">Under-loaded &lt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="under" data-focus="th-under" min="' + calc.THRESHOLD_LIMITS.underMin + '" max="' + calc.THRESHOLD_LIMITS.underMax + '" step="1" value="' + ui.esc(t.under) + '" aria-label="Under-loaded below %">%</span>' +
@@ -2271,8 +2278,21 @@
     J().sprintsTeam = name;
     if (!boards.length) { J().sprints = []; SCP.app.render(); return Promise.resolve([]); }
     J().loading.sprints = true;
-    return Promise.all(boards.map(function (b) { return SCP.jira.sprints(b.id); })).then(function (lists) {
+    // Each board on its own: a board that has no sprints (e.g. a Kanban board)
+    // must not stop the sprints of the team's other boards from loading.
+    var failed = [];
+    return Promise.all(boards.map(function (b) {
+      return SCP.jira.sprints(b.id).catch(function (err) {
+        if (err && err.kind === 'notAuthorised') { throw err; }
+        failed.push(b.name + ': ' + err.message);
+        return [];
+      });
+    })).then(function (lists) {
       if (J().sprintsTeam !== name) { return J().sprints; }   // another team was picked meanwhile
+      if (failed.length) {
+        SCP.app.notice('error', 'Could not load sprints of ' + failed.length + ' board' + (failed.length === 1 ? '' : 's') +
+          ' of ' + ui.esc(name) + ' (' + ui.esc(failed.join(' · ')) + '). Map only boards that have sprints in 1 · JIRA Mapping.');
+      }
       var byId = {};
       var out = [];
       lists.forEach(function (list, i) {
@@ -2354,7 +2374,7 @@
     var meta = S().configMeta;
     var sub = meta
       ? 'Saved with Config in scp-config.json · last changed by ' + ui.esc(meta.by) + ' on ' + ui.esc(ui.fmtWhen(meta.when))
-      : 'Not saved yet · saved with Config by Save config';
+      : 'Not saved yet · saved with Config by Save';
     head.innerHTML =
       '<div class="scp-head__text">' +
       '<div class="scp-eyebrow">Sprint Capacity Planner</div>' +
@@ -2487,7 +2507,7 @@
       '<div class="scp-toggles" data-test="issuetypes">' +
       (toggles || '<span class="scp-muted">Fetch a project to load its issue types</span>') + '</div>' +
       (types.length ? '<div class="scp-hint ' + (onCount ? 'scp-muted' : 'scp-bad') + '" data-test="types-msg">' +
-        (onCount ? onCount + ' of ' + types.length + ' on: ' + ui.esc(jc.issueTypes.join(', ')) + '.' : 'Switch on at least one issue type: Save config is blocked while none is on.') +
+        (onCount ? onCount + ' of ' + types.length + ' on: ' + ui.esc(jc.issueTypes.join(', ')) + '.' : 'Switch on at least one issue type: Save is blocked while none is on.') +
         '</div>' : '') + '</fieldset>' +
       renderRelease(dis) +
       '</section>';
@@ -2908,7 +2928,7 @@
       ok: 'Close it and plan ' + s.name,
       message: 'A plan for ' + p.sprint.name + ' is open on this page. One page holds one open plan.\n\n' +
         'Close the ' + p.sprint.name + ' plan and start planning ' + s.name + '?\n' +
-        'Its resources, leave and card placements are replaced when you click Save plan.' });
+        'Its resources, leave and card placements are replaced when you click Save.' });
     return ask.then(function (ok) {
       if (!ok) {
         SCP.app.render();
@@ -2952,7 +2972,7 @@
         view.team = null;
         SCP.app.markDirty();
         SCP.app.render();
-        SCP.app.notice('info', 'Plan opened for ' + ui.esc(s.name) + '. Click Save plan to keep it on this page.');
+        SCP.app.notice('info', 'Plan opened for ' + ui.esc(s.name) + '. Click Save to keep it on this page.');
         return true;
       }).catch(function (err) {
         view.busy = false;
@@ -5875,7 +5895,7 @@
       (state.planDirty ? '<span class="scp-unsaved" data-test="unsaved">Unsaved changes</span>' : '') +
       '<button type="button" class="scp-btn" data-act="save-plan"' + (plan && !state.saving && !app.readOnly() && !app.noWrite() ? '' : ' disabled') +
       (app.noWrite() ? ' title="' + ui.esc(app.NO_WRITE) + '"' : '') + '>' +
-      (state.saving ? 'Saving\u2026' : 'Save plan') + '</button>' +
+      (state.saving ? 'Saving\u2026' : 'Save') + '</button>' +
       publishButton() +
       '</div></div>';
     head.classList.add('scp-head--plan');
@@ -5898,7 +5918,7 @@
     if (!opts.planOnly && !opts.withConfig && app.configDirty()) {
       return SCP.tabs.config.save(false).then(function (ok) {
         if (!ok) {
-          app.notice('error', 'Plan not saved: Config or JIRA Mapping has changes that could not be saved. Fix them in 0 \u00b7 Config or 1 \u00b7 JIRA Mapping, then click Save plan again.');
+          app.notice('error', 'Plan not saved: Config or JIRA Mapping has changes that could not be saved. Fix them in 0 \u00b7 Config or 1 \u00b7 JIRA Mapping, then click Save again.');
           return false;
         }
         return app.savePlan(false, { withConfig: true });

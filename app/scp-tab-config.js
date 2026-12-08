@@ -136,7 +136,7 @@
   tab.saveButton = function () {
     return '<button type="button" class="scp-btn scp-btn--primary" data-act="save-config"' + (view.saving || SCP.app.noWrite() ? ' disabled' : '') +
       (SCP.app.noWrite() ? ' title="' + ui.esc(SCP.app.NO_WRITE) + '"' : '') + '>' +
-      (view.saving ? 'Saving\u2026' : 'Save config') + '</button>';
+      (view.saving ? 'Saving\u2026' : 'Save') + '</button>';
   };
 
   tab.bindSave = function (head) {
@@ -147,7 +147,7 @@
     var meta = S().configMeta;
     var sub = meta
       ? 'Saved as scp-config.json on this page, with JIRA Mapping \u00b7 last changed by ' + ui.esc(meta.by) + ' on ' + ui.esc(ui.fmtWhen(meta.when))
-      : 'Not saved yet \u00b7 defaults shown until you click Save config';
+      : 'Not saved yet \u00b7 defaults shown until you click Save';
     head.innerHTML =
       '<div class="scp-head__text">' +
       '<div class="scp-eyebrow">Sprint Capacity Planner</div>' +
@@ -190,7 +190,7 @@
       '<div><div class="scp-label">Team ceremony % (required)</div>' +
       '<div class="scp-inline"><input class="scp-input scp-input--num' + (ceremonyMissing || cBad ? ' is-invalid' : '') + '" type="number" min="' + calc.CEREMONY_LIMITS.min +
       '" max="' + calc.CEREMONY_LIMITS.max + '" step="1" inputmode="numeric" data-act="ceremony" data-focus="ceremony" value="' + ui.esc(cShown) + '" aria-label="Team ceremony %"> % of every working day</div>' +
-      (cBad ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Must be ' + ceremonyRule() + '; Save config is blocked until it is</div>'
+      (cBad ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Must be ' + ceremonyRule() + '; Save is blocked until it is</div>'
         : ceremonyMissing ? '<div class="scp-hint scp-bad" data-test="ceremony-msg">Required, ' + ceremonyRule() + ': Capacity and Planning Calendar stay blocked until it is set</div>' : '') + '</div>' +
       '<div><div class="scp-label">Load thresholds</div><div class="scp-thresholds">' +
       '<span class="scp-badge scp-badge--under">Under-loaded &lt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="under" data-focus="th-under" min="' + calc.THRESHOLD_LIMITS.underMin + '" max="' + calc.THRESHOLD_LIMITS.underMax + '" step="1" value="' + ui.esc(t.under) + '" aria-label="Under-loaded below %">%</span>' +

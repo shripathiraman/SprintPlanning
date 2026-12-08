@@ -103,7 +103,9 @@ def _(app):
     app.page.press("[data-focus=th-over]", "Tab")
     app.settle()
     app.page.click("[data-act=save-config]")
-    app.page.wait_for_selector(".scp-notice >> text=Config saved")
+    # The first save's "Config saved" notice may still show: wait for the saved file itself.
+    app.page.wait_for_function("""() => { const a = JSON.parse(localStorage.getItem('scp-mock-attachments') || '{}')['scp-config.json'];
+        return a && JSON.parse(a.body).thresholds.under === 75; }""", timeout=5000)
     saved = app.attachment("scp-config.json")
     check(saved["thresholds"] == {"under": 75, "over": 110}, saved["thresholds"])
     check(saved["ceremonyPct"] == 15, saved["ceremonyPct"])

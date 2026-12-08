@@ -482,7 +482,7 @@
       (state.planDirty ? '<span class="scp-unsaved" data-test="unsaved">Unsaved changes</span>' : '') +
       '<button type="button" class="scp-btn" data-act="save-plan"' + (plan && !state.saving && !app.readOnly() && !app.noWrite() ? '' : ' disabled') +
       (app.noWrite() ? ' title="' + ui.esc(app.NO_WRITE) + '"' : '') + '>' +
-      (state.saving ? 'Saving\u2026' : 'Save plan') + '</button>' +
+      (state.saving ? 'Saving\u2026' : 'Save') + '</button>' +
       publishButton() +
       '</div></div>';
     head.classList.add('scp-head--plan');
@@ -505,7 +505,7 @@
     if (!opts.planOnly && !opts.withConfig && app.configDirty()) {
       return SCP.tabs.config.save(false).then(function (ok) {
         if (!ok) {
-          app.notice('error', 'Plan not saved: Config or JIRA Mapping has changes that could not be saved. Fix them in 0 \u00b7 Config or 1 \u00b7 JIRA Mapping, then click Save plan again.');
+          app.notice('error', 'Plan not saved: Config or JIRA Mapping has changes that could not be saved. Fix them in 0 \u00b7 Config or 1 \u00b7 JIRA Mapping, then click Save again.');
           return false;
         }
         return app.savePlan(false, { withConfig: true });
