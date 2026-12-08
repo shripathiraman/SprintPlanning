@@ -2,7 +2,7 @@
 
 Nov 19, 2026 · @Shripathi Raman R
 
-Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.11](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
+Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.12](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
 
 ## Story index
 
@@ -40,7 +40,7 @@ Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`
 | US-28 | See the team's backlog for the release | SM | FR-36 | P0 | Must | M |
 | US-29 | See tickets outside the release or the team highlighted | SM | FR-37 | P0 | Must | S |
 | US-30 | Move tickets between sprint and backlog | SM | FR-38 | P0 | Must | L |
-| US-31 | Fill a missing Dev, BA or Story Points in the plan | SM | FR-39 | P0 | Must | M |
+| US-31 | Set Dev, BA or Story Points in the plan | SM | FR-39 | P0 | Must | M |
 
 Personas follow the PRD: Scrum Master (SM, primary), Product Owner (PO), team members (Dev, BA), Delivery / Change Manager.
 
@@ -352,7 +352,7 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **As a** Scrum Master, **I want** to choose which listed person a multi-person ticket is planned on, **so that** the load lands on whoever actually does the work.
 
-**Context.** FR-32. Default is the first name listed; a drag in Tab 4 always wins over the dropdown.
+**Context.** FR-32. Default is the first name listed; a drag in Tab 4 always wins over the dropdown. Since v0.8 the dropdown is the US-31 cell: it lists the ticket's people first, then the team's members; picking another listed person is this story's choice, picking a member not on the ticket is a change in the plan (US-31).
 
 **Acceptance criteria**
 
@@ -386,8 +386,9 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 - **AC-5 Backlog too** — **Given** a backlog ticket was added to the release in Jira, **when** I reload, **then** it appears in the backlog and the change list names it.
 - **AC-6 Plan value kept** — **Given** I set SP 5 in the plan on NWD-444 (US-31) and Jira still has none, **when** I reload, **then** SP 5 stays, marked "set in plan".
 - **AC-7 Jira wins** — **Given** I set SP 5 in the plan on NWD-444 and Jira now says 3, **when** I reload, **then** the cell shows 3 marked "replaced by Jira", the plan's 5 is dropped and the change list names it. The same holds for a person set in the plan and for a move (US-30) when Jira moves the ticket.
+- **AC-8 Changed value** — **Given** I changed NWD-412's Contributor from Lorenzo to Priya in the plan (US-31), **when** I reload and Jira still says Lorenzo, **then** Priya stays, marked "changed in plan"; **when** Jira now says Marc, **then** the cell shows Marc marked "replaced by Jira" and the change list names it.
 
-**Technical notes.** Diff computed against the ticket fields stored in `scp-plan.json`. A plan value or move is dropped only when Jira's own value changed since the last load (PRD FR-12, v0.11).
+**Technical notes.** Diff computed against the ticket fields stored in `scp-plan.json`. A plan value or move is dropped only when Jira's value differs from the value Jira had when the SM set it (PRD FR-12, v0.12).
 
 **Dependencies.** US-08, US-20.
 
@@ -429,7 +430,7 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 - **AC-1 Other release** — **Given** I plan 2027.02 and NWD-460 in the sprint is 2027.03, **when** I reload, **then** its row is highlighted "Release 2027.03, not 2027.02" and its MD still counts.
 - **AC-2 No release** — **Given** NWD-461 in the sprint has no release, **when** I reload, **then** it is highlighted "No release" and still counts.
-- **AC-3 Not in team** — **Given** NWD-462's Contributor is not an Orion member, **when** I reload, **then** it is highlighted "not in team".
+- **AC-3 Not in team** — **Given** NWD-462's Contributor is not an Orion member, **when** I reload, **then** it is highlighted "not in team"; **when** I set an Orion member as its Contributor in the plan (US-31), **then** the highlight clears. The check uses the person the ticket is planned on.
 - **AC-4 Count** — **Given** highlights exist, **when** I view the flag summary, **then** they are counted next to the flags (US-09).
 
 **Dependencies.** US-08, US-25, US-26.
@@ -460,27 +461,30 @@ Screen design: [Tab 1 · Sprint Tickets](screens/screen-1-sprint-tickets.png) �
 
 **Out of scope.** Writing the sprint change to Jira (next MVP).
 
-### US-31 · Fill a missing Dev, BA or Story Points in the plan
+### US-31 · Set Dev, BA or Story Points in the plan
 
 | ID | Persona | Priority | Epic | Size |
 | --- | --- | --- | --- | --- |
 | US-31 | Scrum Master | P0 · Must | Sprint Tickets | M |
 
-**As a** Scrum Master, **I want** to fill an empty Contributor, Backup Assignee or Story Points in the sprint table, **so that** the capacity check runs now, before the ticket is fixed in Jira.
+**As a** Scrum Master, **I want** to set or change the Contributor, Backup Assignee or Story Points on any ticket in the sprint table, **so that** the capacity check reflects how I plan the sprint, before Jira is updated.
 
-**Context.** FR-39. The value lives in the plan only and is marked; Jira wins once Jira's own value changes (US-11 AC-7).
+**Context.** FR-39 (PRD v0.12). The value lives in the plan only and is marked; Jira wins once Jira's own value changes (US-11 AC-7, AC-8).
 
 **Acceptance criteria**
 
-- **AC-1 Story Points** — **Given** NWD-444 has no SP, **when** I pick 5 in its cell, **then** it shows 8 MD (default bands), marked "set in plan", and its "no Story Points" flag clears.
-- **AC-2 People from the team** — **Given** NWD-441 has no Backup Assignee, **when** I open its cell, **then** only Orion's members are offered.
+- **AC-1 Fill an empty value** — **Given** NWD-444 has no SP, **when** I pick 5 in its cell, **then** it shows 8 MD (default bands), marked "set in plan", and its "no Story Points" flag clears.
+- **AC-2 People offered** — **Given** NWD-441's Backup Assignee is empty, **when** I open its cell, **then** Orion's members are offered; **given** a cell Jira has filled, **then** the people Jira names in that field are offered first, then Orion's members.
 - **AC-3 Values offered** — **Given** I open an SP cell, **when** the list shows, **then** it offers the SP values that have a band.
-- **AC-4 Saved** — **Given** I set values, **when** I click Save plan and reload the page, **then** they are kept.
-- **AC-5 Filled cells stay** — **Given** a ticket already has a Contributor from Jira, **when** I look at the cell, **then** it is not editable here (the multi-person dropdown of US-10 still applies).
+- **AC-4 Saved** — **Given** I set or changed values, **when** I click Save plan and reload the page, **then** they are kept.
+- **AC-5 Change a Jira value** — **Given** NWD-412's Contributor is Lorenzo in Jira, **when** I pick Priya, **then** the cell shows Priya marked "changed in plan" with Lorenzo struck through, the Dev MD moves to Priya in Resources and the calendar, and the footer counts 1 value changed in plan.
+- **AC-6 Undo** — **Given** I changed a value, **when** I pick "Jira value", **then** the cell shows Jira's value again and the mark and count go.
+- **AC-7 Every sprint row** — **Given** NWD-455 was moved into the sprint (US-30), **when** I look at its cells, **then** they can be set like any sprint row; backlog rows cannot be edited.
+- **AC-8 Outside the team** — **Given** Jira names someone outside Orion on a ticket, **when** I keep them, **then** the ticket stays highlighted "not in team" (US-29 AC-3).
 
-**Dependencies.** US-08, US-09, US-26.
+**Dependencies.** US-08, US-09, US-10, US-26.
 
-**Out of scope.** Changing a value Jira already holds; writing values to Jira (next MVP).
+**Out of scope.** Writing values to Jira (next MVP); searching for any Jira user in the cell (only the team and the ticket's people are offered).
 
 ## Epic C — Tab 2 Resources & Leave
 
@@ -908,7 +912,7 @@ US-25 to US-31 come from the rewrite agreed with Shripathi on 7 Dec 2026 and ent
 | US-29 Highlights | 7 | 8 | 8 | 448 |
 | US-26 Team members | 9 | 8 | 6 | 432 |
 | US-28 Backlog | 8 | 8 | 6 | 384 |
-| US-31 Fill in the plan | 8 | 7 | 6 | 336 |
+| US-31 Set in the plan | 8 | 7 | 6 | 336 |
 | US-30 Sprint-backlog drag | 8 | 7 | 4 | 224 |
 
 US-30 scores low on Ease for the same reason as US-17 (drag and drop with keyboard access). Unlike US-17 it stays Must: the Scrum Masters asked for it as the way to shape scope, and Jira write-back is not there to replace it.
