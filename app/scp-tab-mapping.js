@@ -236,7 +236,7 @@
       J().issueTypes = (project.issueTypes || []).map(function (t) {
         return { name: t.name, subtask: !!t.subtask };
       });
-      return Promise.all([SCP.jira.boards(key), tab.loadTeams(), SCP.jira.releases(key, today())]);
+      return Promise.all([SCP.jira.boards(key), tab.loadTeams(), SCP.jira.releases(key)]);
     }).then(function (r) {
       J().boards = r[0] || [];
       J().releases = r[2] || [];
@@ -512,7 +512,9 @@
   /* --- US-02 / US-25 Project & Release ----------------------------- */
 
   function fmtRelease(r) {
-    return r.name + ' · ' + (r.date ? 'release ' + SCP.calc.fmtDay(r.date) + ' ' + r.date.slice(0, 4) : 'no date');
+    // A release past its date and not released yet is still planned, marked overdue (FR-33, PRD v0.28).
+    return r.name + ' · ' + (r.date ? 'release ' + SCP.calc.fmtDay(r.date) + ' ' + r.date.slice(0, 4) +
+      (r.date < today() ? ' · overdue' : '') : 'no date');
   }
 
   function renderRelease(dis) {
@@ -530,11 +532,11 @@
     var hint;
     if (loaded && !list.length && !tab.isStale()) {
       hint = '<div class="scp-hint scp-bad" data-test="release-none">' + ui.esc(jc.projectKey) +
-        ' has no unreleased release dated today or later, and none without a date. Create one in Jira, then Fetch from Jira again.</div>';
+        ' has no unreleased release. Create one in Jira, then Fetch from Jira again.</div>';
     } else if (jc.projectKey && !saved) {
       hint = '<div class="scp-hint scp-bad" data-test="release-msg">Required: choose the release to plan</div>';
     } else {
-      hint = '<div class="scp-hint scp-muted">Unreleased releases dated today or later, soonest first; overdue ones are left out</div>';
+      hint = '<div class="scp-hint scp-muted">Unreleased releases, oldest first; a release past its date is marked overdue</div>';
     }
     return '<label class="scp-field"><span>Release to plan (required)</span>' +
       '<select data-act="release" data-focus="release" data-test="release"' + dis + '>' + opts + '</select></label>' + hint;

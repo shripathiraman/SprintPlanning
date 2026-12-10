@@ -126,7 +126,7 @@ def _(app):
     fetch(app, "NWD")
     app.page.wait_for_selector("[data-test=project-name] >> text=boards fetched")
     t = app.text("[data-test=project-name]")
-    check("NWD · Northwind Orders · 5 issue types, 3 releases, 3 teams, 4 boards fetched" in t, t)
+    check("NWD · Northwind Orders · 5 issue types, 4 releases, 3 teams, 4 boards fetched" in t, t)
     types = app.text("[data-test=issuetypes]")
     for name in ["Story", "Bug", "Task", "Sub-task", "Epic"]:
         check(name in types, "missing issue type " + name)
@@ -302,15 +302,17 @@ def _(app):
 
 # ---------------------------------------------------------------- US-25
 
-@test("US-25 AC-1 Release dropdown: unreleased, dated today or later or undated, soonest first; overdue left out")
+@test("US-25 AC-1 Release dropdown: every unreleased release, overdue too, oldest first, undated last (PRD v0.28)")
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     fetched(app)
     opts = app.page.eval_on_selector("[data-act=release]", "s => [...s.options].map(o => o.text)")
-    check(len(opts) == 4 and opts[0].startswith("— choose"), opts)
-    check(opts[1].startswith("2027.02 · release ") and opts[2].startswith("2027.03 · release "), opts)
-    check(opts[3] == "2027.Q2 Hotfixes · no date", opts)
-    check(not any(o.startswith("2026.") for o in opts), "released and overdue releases are left out")
+    check(len(opts) == 5 and opts[0].startswith("— choose"), opts)
+    check(opts[1].startswith("2026.12 · release ") and opts[1].endswith(" · overdue"), opts)
+    check(opts[2].startswith("2027.02 · release ") and opts[3].startswith("2027.03 · release "), opts)
+    check("overdue" not in opts[2] and "overdue" not in opts[3], "only the overdue one is marked")
+    check(opts[4] == "2027.Q2 Hotfixes · no date", opts)
+    check(not any(o.startswith("2026.11") or o.startswith("2026.10") for o in opts), "released and archived releases are left out")
     check("/rest/api/2/project/NWD/versions" in app.page.evaluate("() => window.SCP_MOCK.calls"), "read from Jira")
 
 
@@ -347,7 +349,24 @@ def _(app):
     app.reload()
     app.mapping()
     app.page.wait_for_selector("[data-test=release-none]")
-    check("has no unreleased release dated today or later" in app.text("[data-test=release-none]"), app.text("[data-test=release-none]"))
+    check("has no unreleased release." in app.text("[data-test=release-none]"), app.text("[data-test=release-none]"))
+
+
+@test("US-25 AC-5 A slipped release can be chosen, saved and planned (PRD v0.28)")
+def _(app):
+    app.open("ok", attachments=att("scp-config.json", no_release()))
+    fetched(app)
+    app.page.select_option("[data-act=release]", "10011")
+    app.settle()
+    check(app.page.eval_on_selector("[data-act=release]", "s => s.selectedOptions[0].text").endswith(" · overdue"), "marked overdue")
+    app.page.click("[data-act=save-config]")
+    app.page.wait_for_selector(".scp-notice >> text=Config saved")
+    rel = app.attachment("scp-config.json")["jira"]["release"]
+    check(rel["id"] == "10011" and rel["name"] == "2026.12", rel)
+    app.reload()
+    fetched(app)
+    sel = app.page.eval_on_selector("[data-act=release]", "s => s.selectedOptions[0].text")
+    check(sel.startswith("2026.12") and "no longer open" not in sel, sel)
 
 
 # ---------------------------------------------------------------- US-26
