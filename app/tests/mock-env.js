@@ -73,11 +73,12 @@
       { id: 'customfield_10500', name: 'Dev notes', custom: true, schema: { type: 'string', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:textfield' } }
     ],
     /* Releases of NWD (FR-33). Dates are days from today, so the test data never goes stale:
-       released, overdue, two dated ahead and one undated. */
+       released, archived, overdue, two dated ahead and one undated. */
     versions: {
       NWD: [
         { id: '10010', name: '2026.11', released: true, releaseDateIn: -30 },
         { id: '10011', name: '2026.12', released: false, releaseDateIn: -7 },
+        { id: '10015', name: '2026.10 Archive', released: false, archived: true, releaseDateIn: -60 },
         { id: '10013', name: '2027.03', released: false, releaseDateIn: 80 },
         { id: '10012', name: '2027.02', released: false, releaseDateIn: 52 },
         { id: '10014', name: '2027.Q2 Hotfixes', released: false }
@@ -257,7 +258,7 @@
 
   /** A Jira version with its release date as YYYY-MM-DD, counted from today. */
   function version(v) {
-    var out = { id: v.id, name: v.name, released: !!v.released, archived: false };
+    var out = { id: v.id, name: v.name, released: !!v.released, archived: !!v.archived };
     if (typeof v.releaseDateIn === 'number') {
       var d = new Date(Date.now() + v.releaseDateIn * 86400000);
       out.releaseDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');

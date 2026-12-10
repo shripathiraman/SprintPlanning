@@ -282,13 +282,13 @@
   };
 
   /**
-   * Releases to plan (FR-33): not released, dated today or later, or undated;
-   * soonest first, undated last. Overdue releases are left out.
+   * Releases to plan (FR-33, PRD v0.28): every release not released and not
+   * archived, overdue ones too; oldest first, undated last.
    */
-  jira.releases = function (projectKey, today) {
+  jira.releases = function (projectKey) {
     return jira.get('/rest/api/2/project/' + encodeURIComponent(projectKey) + '/versions').then(function (list) {
       return (list || []).filter(function (v) {
-        return !v.released && !v.archived && (!v.releaseDate || v.releaseDate >= today);
+        return !v.released && !v.archived;
       }).map(function (v) {
         return { id: String(v.id), name: v.name, date: v.releaseDate || '' };
       }).sort(function (a, b) {
