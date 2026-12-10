@@ -569,7 +569,7 @@
     }
     return ui.section({ id: 'project', title: 'Project &amp; Release', label: 'Project and Release', summary: summary.project(), attention: attention.project(),
       open: ui.sectionOpen('project', true), cls: stale ? 'is-stale' : '', attrs: ' data-test="project-card"',
-      actions: J().loading.project ? '<span class="scp-muted">Loading from Jira…</span>' : '',
+      actions: J().loading.project ? '<span class="scp-muted" data-test="reading">' + ui.esc(SCP.jira.readingText() || 'Loading from Jira\u2026') + '</span>' : '',
       body: '<div class="scp-field"><span>Project key</span><div class="scp-inline">' +
       '<input class="scp-input scp-input--key" data-act="project-key" data-focus="project-key" value="' + ui.esc(typed) + '" placeholder="e.g. NWD"' +
       ' autocomplete="off" spellcheck="false" aria-label="Jira project key"' + (on ? '' : ' disabled') + '>' +
