@@ -47,6 +47,19 @@ def _(app):
     check(len(calls) >= 3 and all("startAt=0&maxResults=1000" in c for c in calls), calls)
 
 
+@test("FR-46 An empty page before the end of the Team values fails the fetch instead of keeping part of the teams")
+def _(app):
+    app.open("ok", attachments=att("scp-config.json", saved_config()))
+    app.set_fixture("openFiller", 2500)
+    app.set_fixture("searchStopAfter", 1000)
+    app.reload()
+    app.mapping()
+    app.page.wait_for_selector("text=Jira stopped after 1,000 of", timeout=30000)
+    r = app.page.evaluate("""() => window.SCP.jira.teamValues('customfield_11200', 'NWD')
+        .then(t => ({ teams: t }), e => ({ kind: e.kind, msg: e.message }))""")
+    check(r.get("kind") == "pagingLimit" and "1,000 of 2,5" in r.get("msg", ""), r)
+
+
 @test("FR-46 'Reading tickets from Jira… n of N' shows while the Team values are read")
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))

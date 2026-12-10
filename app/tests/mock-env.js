@@ -92,6 +92,7 @@
     openFiller: 0,
     pageWindow: 0,
     jiraDelayMs: 0,
+    searchStopAfter: 0,   // the Team-value search answers an empty page once this many tickets were given
     users: {
       lorenzo: 'Lorenzo', marc: 'Marc', priya: 'Priya', gabriela: 'Gabriela', karthik: 'Karthik', chloe: 'Chloe',
       anna: 'Anna Schmit', marco: 'Marco Rossi'
@@ -294,6 +295,7 @@
     var start = Number(params.get('startAt') || 0);
     var max = Math.min(Number(params.get('maxResults') || 50), 1000);
     var issues = all.slice(start, start + max).map(function (i) { return { id: i.id, key: i.key, fields: { customfield_11200: teamValue(i.team) } }; });
+    if (FIX.searchStopAfter && after && Number(after[1]) - 30000 + 1 >= FIX.searchStopAfter) { issues = []; }
     return { startAt: start, maxResults: max, total: all.length, issues: issues };
   }
 

@@ -1196,7 +1196,13 @@
         read += issues.length;
         readStep(rid, read, total);
         var last = issues.length ? issues[issues.length - 1].id : null;
-        if (issues.length && left > issues.length && last) { return next(last, read); }
+        if (left > issues.length) {
+          if (issues.length && last) { return next(last, read); }
+          // Jira gave an empty page before the end: a part of the teams is never used (FR-46).
+          readEnd(rid);
+          throw new JiraError('pagingLimit', 'Jira stopped after ' + fmtCount(read) + ' of ' + fmtCount(total) +
+            ' tickets while reading the Team values. Fetch from Jira again', { status: 0 });
+        }
         readEnd(rid);
         return teams.sort(function (a, b) { return a.localeCompare(b); });
       }, function (err) { readEnd(rid); throw err; });
