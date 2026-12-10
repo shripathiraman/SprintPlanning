@@ -551,7 +551,9 @@
       '<select class="scp-sprint-select" data-act="sprint" data-focus="sprint"' + (online && !view.busy ? '' : ' disabled') + '>' + sprintOptions() + '</select></label>' +
       (showsPlan() ? '' : '<button type="button" class="scp-btn scp-btn--primary" data-act="new-plan"' + (view.selected && online && !view.busy ? '' : ' disabled') + '>New Sprint Planning</button>') +
       '<button type="button" class="scp-btn" data-act="reload" data-test="reload" title="' + reloadTitle + '"' +
-      (p && online && !view.busy ? '' : ' disabled') + '>↻ ' + (view.busy ? 'Loading…' : 'Reload from Jira') + '</button>';
+      (p && online && !view.busy ? '' : ' disabled') + '>↻ ' + (view.busy ? 'Loading…' : 'Reload from Jira') + '</button>' +
+      // Every ticket is read, so a big sprint or backlog shows how far it is (FR-46).
+      (view.busy && SCP.jira.readingText() ? '<span class="scp-muted" data-test="reading">' + ui.esc(SCP.jira.readingText()) + '</span>' : '');
     var r = release();
     SCP.app.planHead(head, { lead: lead, sub: r ? 'Release ' + ui.esc(r.name) + ' (set in JIRA Mapping)' : '' });
     head.querySelector('[data-act="team"]').addEventListener('change', function (e) {

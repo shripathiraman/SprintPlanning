@@ -65,6 +65,7 @@
    *   notFound      404 on a Jira resource
    *   unreachable   network error or Jira/proxy down
    *   http          any other HTTP error
+   *   pagingLimit   Jira stopped paging before the end of a list (FR-46)
    */
   function JiraError(kind, message, extra) {
     this.name = 'JiraError';
@@ -252,33 +253,70 @@
   /** Names to Jira IDs of the teams found by the last teamValues call. */
   jira.teamIds = {};
 
+  /* --- Reading progress (FR-46) ------------------------------------- */
+
+  /** Lists of tickets being read now: id -> { n: read, total: Jira's count }. */
+  var reading = {};
+  var readingSeq = 0;
+
+  function readStart() { readingSeq += 1; var id = 'r' + readingSeq; reading[id] = { n: 0, total: 0 }; return id; }
+  function readStep(id, n, total) {
+    if (!reading[id]) { return; }
+    reading[id].n = n;
+    reading[id].total = Math.max(total, n);
+    if (jira.onProgress) { jira.onProgress(); }
+  }
+  function readEnd(id) { delete reading[id]; }
+
+  function fmtCount(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  /** "Reading tickets from Jira… n of N" while any list is read, else ''. */
+  jira.readingText = function () {
+    var n = 0;
+    var total = 0;
+    Object.keys(reading).forEach(function (k) { n += reading[k].n; total += reading[k].total; });
+    if (!Object.keys(reading).length) { return ''; }
+    return 'Reading tickets from Jira\u2026 ' + fmtCount(n) + (total ? ' of ' + fmtCount(total) : '');
+  };
+
   /**
    * Teams of a project (FR-34): the distinct values of the Team field on the
    * project's open tickets. The field's own list holds every team in Jira, so
-   * it is not used. Reads at most 2,000 tickets, the Team field only.
+   * it is not used. Reads every ticket, the Team field only (FR-46): page by
+   * page in order of ticket ID, each page starting after the last ID read, so
+   * Jira's search limit (10,000 results by default) does not stop it.
    */
   jira.teamValues = function (teamFieldId, projectKey) {
     var cf = jira.jqlName(teamFieldId);
     var jql = 'project = ' + q(projectKey) + ' AND statusCategory != Done AND ' + cf + ' is not EMPTY';
-    var base = '/rest/api/2/search?jql=' + encodeURIComponent(jql) + '&fields=' + encodeURIComponent(teamFieldId);
     var seen = {};
     var teams = [];
+    var rid = readStart();
+    var total = 0;
     jira.teamIds = {};
-    function next(startAt, guard) {
-      return jira.get(base + '&startAt=' + startAt + '&maxResults=100').then(function (r) {
+    function next(lastId, read) {
+      var pageJql = jql + (lastId ? ' AND id > ' + lastId : '') + ' ORDER BY id ASC';
+      var path = '/rest/api/2/search?jql=' + encodeURIComponent(pageJql) + '&fields=' + encodeURIComponent(teamFieldId) +
+        '&startAt=0&maxResults=1000';
+      return jira.get(path).then(function (r) {
         var issues = (r && r.issues) || [];
+        var left = (r && r.total) || 0;
+        if (!lastId) { total = left; }
         issues.forEach(function (i) {
           var v = (i.fields || {})[teamFieldId];
           var t = teamText(v).trim();
           if (t && !seen[t]) { seen[t] = true; teams.push(t); }
           if (t && !jira.teamIds[t] && teamId(v)) { jira.teamIds[t] = teamId(v); }
         });
-        var done = startAt + issues.length;
-        if (issues.length && done < ((r && r.total) || 0) && guard < 19) { return next(done, guard + 1); }
+        read += issues.length;
+        readStep(rid, read, total);
+        var last = issues.length ? issues[issues.length - 1].id : null;
+        if (issues.length && left > issues.length && last) { return next(last, read); }
+        readEnd(rid);
         return teams.sort(function (a, b) { return a.localeCompare(b); });
-      });
+      }, function (err) { readEnd(rid); throw err; });
     }
-    return next(0, 0);
+    return next(null, 0);
   };
 
   /**
@@ -369,18 +407,41 @@
     return wanted;
   }
 
-  /** Every issue of an Agile issue list ({ issues, total }), 100 at a time. */
+  /**
+   * Every issue of an Agile issue list ({ issues, total }), 100 at a time, to
+   * the end (FR-46). When Jira stops paging before the end (its search limit,
+   * 10,000 by default), the whole list fails: a part of it is never used.
+   */
   function allIssues(base) {
     var all = [];
-    function next(startAt, guard) {
+    var total = 0;
+    var rid = readStart();
+    function limit(status) {
+      readEnd(rid);
+      return new JiraError('pagingLimit', 'Jira stopped after ' + fmtCount(all.length) + ' of ' + fmtCount(total) + ' tickets' +
+        (status ? ' (HTTP ' + status + ')' : '') + '; Jira pages through at most 10,000 by default. ' +
+        'Narrow the list with the release or the issue types in 1 \u00b7 JIRA Mapping', { status: status || 0 });
+    }
+    function next(startAt) {
       return jira.get(base + '&startAt=' + startAt + '&maxResults=100').then(function (r) {
         var issues = (r && r.issues) || [];
+        total = Math.max(total, (r && r.total) || 0);
         all = all.concat(issues);
-        if (issues.length && all.length < (r.total || 0) && guard < 40) { return next(all.length, guard + 1); }
+        readStep(rid, all.length, total);
+        if (all.length < total) {
+          if (!issues.length) { throw limit(0); }
+          return next(all.length);
+        }
+        readEnd(rid);
         return all;
+      }, function (err) {
+        if (err && err.kind === 'pagingLimit') { throw err; }
+        if (startAt > 0 && err && err.status >= 500) { throw limit(err.status); }
+        readEnd(rid);
+        throw err;
       });
     }
-    return next(0, 0);
+    return next(0);
   }
 
   /**

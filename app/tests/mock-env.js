@@ -87,6 +87,11 @@
     },
     /* Open NWD tickets outside the sprints, so the Team list holds a team with no sprint ticket (FR-34). */
     backlogTeams: ['Squad Lyra'],
+    /* FR-46 test knobs: extra open Squad Orion tickets before backlogTeams, Jira's paging
+       limit for the Agile issue lists (0 = none) and a delay on every Jira answer. */
+    openFiller: 0,
+    pageWindow: 0,
+    jiraDelayMs: 0,
     users: {
       lorenzo: 'Lorenzo', marc: 'Marc', priya: 'Priya', gabriela: 'Gabriela', karthik: 'Karthik', chloe: 'Chloe',
       anna: 'Anna Schmit', marco: 'Marco Rossi'
@@ -268,7 +273,9 @@
 
   /**
    * /rest/api/2/search for the Team values (FR-34): the project's open tickets
-   * with a Team, Team field only. Tickets of every sprint, plus FIX.backlogTeams.
+   * with a Team, Team field only. Tickets of every sprint, plus FIX.openFiller
+   * Squad Orion tickets, then FIX.backlogTeams last. Each ticket gets an ID in
+   * that order; "id > N" and paging work as in Jira (FR-46).
    */
   function teamSearch(params) {
     var jql = params.get('jql') || '';
@@ -278,11 +285,15 @@
       .concat(Object.keys(FIX.backlog || {}).map(function (k) { return FIX.backlog[k]; })))
       .filter(function (i) { return i.team && !i.done && key && i.key.indexOf(key[1] + '-') === 0; });
     if (key && key[1] === 'NWD') {
+      for (var f = 0; f < (FIX.openFiller || 0); f++) { all.push({ key: 'NWD-' + (20000 + f), team: 'Squad Orion' }); }
       (FIX.backlogTeams || []).forEach(function (t, n) { all.push({ key: 'NWD-9' + n, team: t }); });
     }
+    all = all.map(function (i, n) { return { key: i.key, team: i.team, id: String(30000 + n) }; });
+    var after = /\bid > (\d+)/.exec(jql);
+    if (after) { all = all.filter(function (i) { return Number(i.id) > Number(after[1]); }); }
     var start = Number(params.get('startAt') || 0);
-    var max = Number(params.get('maxResults') || 50);
-    var issues = all.slice(start, start + max).map(function (i) { return { key: i.key, fields: { customfield_11200: teamValue(i.team) } }; });
+    var max = Math.min(Number(params.get('maxResults') || 50), 1000);
+    var issues = all.slice(start, start + max).map(function (i) { return { id: i.id, key: i.key, fields: { customfield_11200: teamValue(i.team) } }; });
     return { startAt: start, maxResults: max, total: all.length, issues: issues };
   }
 
@@ -331,6 +342,10 @@
   function page50(list, params) {
     var start = Number(params.get('startAt') || 0);
     var max = Number(params.get('maxResults') || 50);
+    // FIX.pageWindow mimics Jira's paging limit: past it Jira answers with no tickets (FR-46).
+    if (FIX.pageWindow && start + max > FIX.pageWindow) {
+      return { startAt: start, maxResults: max, total: list.length, issues: [] };
+    }
     return { startAt: start, maxResults: max, total: list.length, issues: list.slice(start, start + max) };
   }
 
@@ -584,7 +599,13 @@
     if (path.indexOf('/plugins/servlet/applinks/proxy') !== -1) {
       MOCK.requests.push({ method: (init && init.method) || 'GET', path: 'jira:' + u.searchParams.get('path') });
       if (u.searchParams.get('appId') !== 'mock-link') { return text(404, 'No such application link'); }
-      return jira(u.searchParams.get('path'));
+      // FIX.jiraDelayMs slows every Jira answer, so a test can see "Reading tickets from Jira" (FR-46).
+      var jp = u.searchParams.get('path');
+      applyOverrides();
+      if (FIX.jiraDelayMs) {
+        return new Promise(function (ok) { setTimeout(ok, FIX.jiraDelayMs); }).then(function () { return jira(jp); });
+      }
+      return jira(jp);
     }
     if (path === '/rest/api/content' || path.indexOf('/rest/api/content/') === 0 || path.indexOf('/download/attachments/') === 0) {
       return confluence(u, init, path);

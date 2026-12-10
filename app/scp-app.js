@@ -435,6 +435,14 @@
       '<h1 class="scp-title">' + ui.esc(team) + '</h1></div>';
   };
 
+  /* Redraw while tickets are read, so "Reading tickets from Jira… n of N" moves (FR-46); one redraw per tick. */
+  var progressQueued = false;
+  SCP.jira.onProgress = function () {
+    if (progressQueued) { return; }
+    progressQueued = true;
+    setTimeout(function () { progressQueued = false; app.render(); }, 0);
+  };
+
   app.render = function () {
     var root = state.root;
     if (!root) { return; }
