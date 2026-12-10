@@ -90,6 +90,12 @@
       lorenzo: 'Lorenzo', marc: 'Marc', priya: 'Priya', gabriela: 'Gabriela', karthik: 'Karthik', chloe: 'Chloe',
       anna: 'Anna Schmit', marco: 'Marco Rossi'
     },
+    /* Email addresses Jira gives (FR-44): Marc's is masked by Jira's email visibility, Priya has none. */
+    emails: {
+      lorenzo: 'lorenzo@northwind.example', marc: 'marc at northwind dot example', gabriela: 'gabriela@northwind.example',
+      karthik: 'karthik@northwind.example', chloe: 'chloe@northwind.example', anna: 'anna.schmit@northwind.example',
+      marco: 'marco.rossi@northwind.example'
+    },
     /* Sprint 26 tickets as on the Sprint Tickets screen (10 tickets, 31 SP, 48.0 MD),
        plus tickets the filters must drop: a Task, and a ticket of Squad Vega. */
     issues: {
@@ -233,6 +239,13 @@
       return json(200, (FIX.versions[m[1]] || []).map(version));
     }
     if (p === '/rest/api/2/search') { return json(200, teamSearch(u.searchParams)); }
+    if (p === '/rest/api/2/user') {
+      var uid = u.searchParams.get('username') || '';
+      if (!FIX.users[uid]) { return json(404, { errorMessages: ['The user named \'' + uid + '\' does not exist'] }); }
+      var who = { name: uid, key: uid, displayName: FIX.users[uid], active: true };
+      if (FIX.emails[uid]) { who.emailAddress = FIX.emails[uid]; }
+      return json(200, who);
+    }
     if (p === '/rest/api/2/user/search') {
       var typed = (u.searchParams.get('username') || '').toLowerCase();
       return json(200, Object.keys(FIX.users).filter(function (id) {
