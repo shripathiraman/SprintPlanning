@@ -4,7 +4,6 @@ three risks from the plan that the SM can change, To from the team members' Jira
 and Copy email of an executive summary (FR-42 to FR-45).
 Run: python3 tests/ui_epic_v027.py
 """
-import base64
 import email
 import email.policy
 import re
