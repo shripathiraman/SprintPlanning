@@ -266,6 +266,7 @@ def _(app):
 @test("US-14 AC-1 Pongal: date, name, Chennai, Location calendar, -2.0 days")
 def _(app):
     start(app)
+    app.section("holidays")                       # closed on arrival (FR-41, v0.26)
     r = [x.strip() for x in app.page.inner_text("[data-test=holiday-row]").split("\t")]
     check(r[:5] == ["Thu 14 Jan", "Pongal", "Chennai · Priya, Karthik", "Location calendar", "−2.0 days"], r)
 
@@ -273,6 +274,7 @@ def _(app):
 @test("US-14 AC-2 One-off closure for Luxembourg only: only Luxembourg people lose the day, source One-off")
 def _(app):
     start(app)
+    app.section("holidays")                       # closed on arrival (FR-41, v0.26)
     app.page.fill("[data-oneoff-date]", "2027-01-22")
     app.page.fill("[data-oneoff-name]", "Office closure")
     app.page.check("[data-oneoff-loc][value=lu]")
@@ -291,6 +293,7 @@ def _(app):
 @test("US-14 One-off refused: outside the sprint, on a weekend, without a location")
 def _(app):
     start(app)
+    app.section("holidays")                       # closed on arrival (FR-41, v0.26)
     for date, name, loc, msg in [("2027-02-03", "Late", True, "outside this sprint"),
                                  ("2027-01-09", "Saturday", True, "not a working day"),
                                  ("2027-01-15", "No place", False, "at least one location")]:
@@ -307,6 +310,7 @@ def _(app):
 @test("US-14 AC-3 The link opens Config at the locations section")
 def _(app):
     start(app)
+    app.section("holidays")                       # closed on arrival (FR-41, v0.26)
     app.page.set_viewport_size({"width": 1440, "height": 600})     # small window, so the page must scroll
     app.page.click("[data-act=edit-calendars]")
     app.settle(300)

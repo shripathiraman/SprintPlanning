@@ -219,7 +219,7 @@
     conn: { status: 'idle', user: '', error: null },
     jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], releases: [], loading: {} },
     configErrors: null,    // reasons the last Save config was blocked, shown on Config and JIRA Mapping
-    sections: {},          // open (true) or closed (false) accordion sections of Config and JIRA Mapping, this visit only (FR-41)
+    sections: {},          // open (true) or closed (false) accordion sections of Config, JIRA Mapping and Resources & Leave, this visit only (FR-41)
     tab: 'config',
     planDirty: false,      // plan changed since last Save plan
     saving: false,

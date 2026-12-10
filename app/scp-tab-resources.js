@@ -223,8 +223,8 @@
         '</tr>';
     }).join('');
     var missing = tab.missingLocation();
-    return '<section class="scp-card" data-test="resources">' +
-      '<div class="scp-card__head"><div><h2>Resources</h2><div class="scp-muted">Pre-filled from the Dev and BA on this sprint’s tickets plus team members · a team member’s role and location are set in 1\u00a0·\u00a0JIRA\u00a0Mapping</div></div></div>' +
+    return section('resources', 'Resources', summary.resources(), tab.attention.resources(),
+      '<div class="scp-muted scp-acc__intro">Pre-filled from the Dev and BA on this sprint’s tickets plus team members · a team member’s role and location are set in 1\u00a0·\u00a0JIRA\u00a0Mapping</div>' +
       '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Name</th><th>Source</th><th>Role</th><th>Location</th><th>Availability</th><th>Availability note</th>' +
       '<th class="num">Net MD</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
       '<tbody>' + (rows || '<tr><td colspan="8" class="scp-muted">No people yet: the sprint’s tickets name no Dev or BA.</td></tr>') + '</tbody></table></div>' +
@@ -233,8 +233,7 @@
       (noCer ? '<div class="scp-hint scp-muted">Net MD shows once Team ceremony % is set in Config.</div>' : '') +
       '<div class="scp-inline scp-addres"><input class="scp-input" data-add-name placeholder="Name" aria-label="Name of the resource to add">' +
       '<button type="button" class="scp-btn" data-act="add">+ Add resource</button></div>' +
-      (view.addError ? '<div class="scp-hint scp-bad" data-test="add-error">' + ui.esc(view.addError) + '</div>' : '') +
-      '</section>';
+      (view.addError ? '<div class="scp-hint scp-bad" data-test="add-error">' + ui.esc(view.addError) + '</div>' : ''));
   }
 
   /* ------------------------------------------------------------------ */
@@ -281,8 +280,8 @@
         cells + '<span class="num scp-grid__total"><b data-test="leave-total">' + calc.fmt1(total) + '</b>' + split + '</span></div>';
     }).join('');
     var cols = 'grid-template-columns: var(--scp-leave-name, 170px) repeat(' + days.length + ', minmax(var(--scp-leave-day, 54px), 1fr)) 96px';
-    return '<section class="scp-card" data-test="leave">' +
-      '<div class="scp-card__head"><div><h2>Leave</h2><div class="scp-muted">Choose what to mark, then click a day: free → Full day → Morning → Afternoon → free. Office holidays are locked.</div></div>' +
+    return section('leave', 'Leave', summary.leave(), false,
+      '<div class="scp-acc__intro"><div class="scp-muted">Choose what to mark, then click a day: free → Full day → Morning → Afternoon → free. Office holidays are locked.</div>' +
       '<div class="scp-legend"><span><i class="scp-sw scp-sw--full"></i>Full day</span><span><i class="scp-sw scp-sw--am"></i>Morning</span><span><i class="scp-sw scp-sw--pm"></i>Afternoon</span>' +
       '<span><i class="scp-sw scp-sw--training"></i>Training</span><span><i class="scp-sw scp-sw--travel"></i>Office travel</span><span><i class="scp-sw scp-sw--hol"></i>Office holiday</span></div></div>' +
       // Mark as: the kind the next clicks enter (FR-30, US-13 AC-6, v0.25).
@@ -295,7 +294,7 @@
       '<div class="scp-scroll"><div class="scp-grid">' +
       '<div class="scp-grid__row scp-grid__head" style="' + cols + '"><span></span>' + head + '<span class="num">Days away</span></div>' +
       rows.replace(/class="scp-grid__row" data-test="leave-row"/g, 'class="scp-grid__row" style="' + cols + '" data-test="leave-row"') +
-      '</div></div></section>';
+      '</div></div>');
   }
 
   /* ------------------------------------------------------------------ */
@@ -332,9 +331,9 @@
     var locs = (cfg().locations || []).map(function (l) {
       return '<label class="scp-chip"><input type="checkbox" data-oneoff-loc value="' + ui.esc(l.id) + '"> ' + ui.esc(l.name) + '</label>';
     }).join('');
-    return '<section class="scp-card" data-test="holidays">' +
-      '<div class="scp-card__head"><div><h2>Office holidays in this sprint</h2><div class="scp-muted">From each location’s yearly calendar · ' +
-      '<button type="button" class="scp-link scp-link--inline" data-act="edit-calendars">edit yearly calendars in Config</button></div></div></div>' +
+    return section('holidays', 'Office holidays in this sprint', summary.holidays(), false,
+      '<div class="scp-muted scp-acc__intro">From each location’s yearly calendar · ' +
+      '<button type="button" class="scp-link scp-link--inline" data-act="edit-calendars">edit yearly calendars in Config</button></div>' +
       '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Date</th><th>Holiday</th><th>Applies to</th><th>Source</th><th class="num">Capacity effect</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
       '<tbody>' + (rows || '<tr><td colspan="6" class="scp-muted">No office holiday falls in this sprint.</td></tr>') + '</tbody></table></div>' +
       '<div class="scp-oneoff"><b>Add a one-off holiday for this sprint only</b>' +
@@ -344,8 +343,69 @@
       '<div class="scp-field"><span>Locations</span><div class="scp-chips">' + (locs || '<span class="scp-muted">Add locations in Config</span>') + '</div></div>' +
       '<button type="button" class="scp-btn" data-act="oneoff-add">Add holiday</button></div>' +
       (view.oneOffError ? '<div class="scp-hint scp-bad" data-test="oneoff-error">' + ui.esc(view.oneOffError) + '</div>' : '') +
-      '</div></section>';
+      '</div>');
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Sections (FR-41, PRD v0.26)                                          */
+  /* ------------------------------------------------------------------ */
+
+  /** Open on arrival: Resources and Leave open, Office holidays closed (FR-41, US-32 AC-12). */
+  var OPEN_ON_ARRIVAL = { resources: true, leave: true, holidays: false };
+  tab.SECTIONS = ['resources', 'leave', 'holidays'];
+
+  function section(id, title, sum, attention, body) {
+    var open = S().sections;
+    if (open[id] === undefined) { open[id] = OPEN_ON_ARRIVAL[id]; }
+    return ui.section({ id: id, title: title, label: title, summary: sum, attention: attention, open: open[id],
+      attrs: ' data-test="' + id + '"', body: body });
+  }
+
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+  var summary = tab.summary = {
+    resources: function () {
+      var rs = plan().resources;
+      var count = function (role) { return rs.filter(function (r) { return r.role === role; }).length; };
+      var total = 0;
+      var known = true;
+      rs.forEach(function (r) {
+        var c = calc.resourceCapacity(r, cfg(), plan());
+        if (c.net === null) { known = false; } else { total += c.net; }
+      });
+      var parts = [plural(rs.length, 'person', 'people'), count('Dev') + ' Dev', count('BA') + ' BA'];
+      if (count('Both')) { parts.push(count('Both') + ' Both'); }
+      if (rs.length && known) { parts.push('net ' + calc.fmt1(total) + ' MD'); }
+      return parts.join(' · ');
+    },
+    leave: function () {
+      var p = plan();
+      var total = 0;
+      var people = 0;
+      var sprint = calc.sprintDays(p, cfg());
+      p.resources.forEach(function (r) {
+        var mine = 0;
+        // A day away that is now an office holiday does not count, as in the grid and in capacity.
+        var hols = calc.sprintHolidays(r.location, cfg(), p).map(function (h) { return h.date; });
+        sprint.forEach(function (d) { if (hols.indexOf(d) === -1) { mine += calc.leaveOn(p, r.id, d); } });
+        if (mine) { people += 1; total += mine; }
+      });
+      return total ? calc.fmt1(total).replace(/\.0$/, '') + (total === 1 ? ' day' : ' days') + ' away · ' + plural(people, 'person', 'people') : 'no days away';
+    },
+    holidays: function () {
+      var rows = tab.holidayRows();
+      if (!rows.length) { return 'none in this sprint'; }
+      var lost = rows.reduce(function (a, h) { return a + h.people.length; }, 0);
+      return plural(rows.length, 'holiday', 'holidays') + ' · ' + calc.fmt1(lost) + ' days';
+    }
+  };
+
+  /** Resources needs attention while a person has no role or no location (FR-41, US-32 AC-14). */
+  tab.attention = {
+    resources: function () { return plan().resources.some(function (r) { return !r.role || !r.location; }); },
+    leave: function () { return false; },
+    holidays: function () { return false; }
+  };
 
   tab.render = function (head, body) {
     var p = plan();
@@ -356,6 +416,7 @@
       return;
     }
     body.innerHTML = renderResources(p) + renderLeave(p) + renderHolidays(p);
+    ui.bindSections(body);
     bind(body);
   };
 

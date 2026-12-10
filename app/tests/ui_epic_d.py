@@ -121,6 +121,7 @@ def _(app):
 def _(app):
     design_sprint(app)
     app.tab(RESOURCES)
+    app.section("holidays")
     app.page.fill("[data-oneoff-date]", "2027-01-22")
     app.page.fill("[data-oneoff-name]", "Office closure")
     app.page.check("[data-oneoff-loc][value=lu]")
