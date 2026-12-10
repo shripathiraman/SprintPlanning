@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Dec 8, 2026 · @Shripathi Raman R · Status: Draft v0.23
+Dec 10, 2026 · @Shripathi Raman R · Status: Draft v0.24
 
 ## Overview
 
@@ -77,6 +77,7 @@ Baselines do not exist yet. They are measured manually over the two sprints befo
 | US-14 | As an SM, I want to map boards to teams, so that each team sees the future sprints of its own boards only | P0 |
 | US-15 | As an SM, I want the sprint and the backlog of the chosen release side by side and to drag tickets between them, so that I shape the sprint scope before checking capacity | P0 |
 | US-16 | As an SM, I want to fill a missing Dev, BA or Story Points in the plan, so that the capacity check runs before the ticket is fixed in Jira | P0 |
+| US-17 | As an SM, I want the Config and JIRA Mapping settings in sections I can open and close, each with a one-line summary, so that I can check a saved setup at a glance and reach the part I need without scrolling | P1 |
 
 Acceptance criteria sit in the Functional Requirements below (FR-n).
 
@@ -120,7 +121,7 @@ Screen design: [Config](screens/screen-0-config.png) (to be redrawn without the 
 
 ![Config screen as drawn for v0.10: its Jira cards now belong to JIRA Mapping](screens/screen-0-config.png)
 
-Config holds three cards only: Story Points to Man-days, Team rules and Locations & office holidays. They need no Jira data, so Config can be filled before the connection test. Team rules are one set for every team on the page.
+Config holds three sections only, in this order: Team rules, Locations & office holidays, and Story Points to Man-days. They need no Jira data, so Config can be filled before the connection test. Team rules are one set for every team on the page. Each section opens and closes like an accordion (FR-41).
 
 - FR-5: The SM maintains SP to MD bands: SP value, MD lower bound (exclusive), MD upper bound (inclusive). The tool always uses the upper bound: 5 SP banded above 5 up to 8 MD counts as 8 MD. Bands must ascend, not overlap, and cover every SP value the team uses; the SM configures them up to 144 SP (Fibonacci scale 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144).
 - FR-6: The SM sets BA % and Dev %, default 40 / 60. Save is blocked unless they sum to 100.
@@ -132,15 +133,25 @@ Config holds three cards only: Story Points to Man-days, Team rules and Location
 
 Screen design: to be added to the design canvas, laid out in the existing style. Until then this PRD is the reference.
 
-The tab sits between Config and Sprint Tickets and holds five cards, in this order: Jira connection, Project & team, Field mapping, Team members, Team & board mapping.
+The tab sits between Config and Sprint Tickets. The Jira connection card stays at the top, always shown. Below it are four sections that open and close like an accordion (FR-41), in this order: Project & Release, Field mapping, Team members, Team & board mapping (v0.24; the Project & Release section was called Project & team before v0.24).
 
 - FR-1: Jira is reached through Confluence's own link to Jira, as in the Release Impact admin tool: Confluence lists its linked Jira servers and the link is taken from that list (the default Jira, or the one named by `jiraServer` in the macro's settings block, see File Structure). No API token and no link ID are stored or typed. **Test connection** checks the link and the user only, and needs no project: it shows the connected user's name, or the failure reason: Confluence not linked to Jira, the link proxy switched off, or the user not yet authorised on the link (with an **Allow access** link when Jira gives one). Tabs 2-5 open once it passes.
-- FR-2: **Project & team** holds the **project key** (a text field, upper-cased as typed; the project is never picked from a list) and **Fetch from Jira** next to it; there is no Board or Team (Squad) selector. Fetch checks that the project can be read, then loads its project name, issue types, unreleased releases, boards, the Team values found on the project's backlog tickets (FR-34), and the instance's fields so that Contributor, Backup Assignee, Story Points and Team can be mapped (FR-4). If the project cannot be read, the message says the key was not found or the user lacks Browse Projects on it: Jira answers the same for both, so the tool cannot tell which. Editing the key after a fetch marks issue types, releases, teams and boards as stale, and the config Save is blocked until Fetch from Jira runs again. When the page loads with a saved key, Test connection and Fetch from Jira run on their own.
+- FR-2: **Project & Release** holds the **project key** (a text field, upper-cased as typed; the project is never picked from a list) and **Fetch from Jira** next to it; there is no Board or Team (Squad) selector. Fetch checks that the project can be read, then loads its project name, issue types, unreleased releases, boards, the Team values found on the project's backlog tickets (FR-34), and the instance's fields so that Contributor, Backup Assignee, Story Points and Team can be mapped (FR-4). If the project cannot be read, the message says the key was not found or the user lacks Browse Projects on it: Jira answers the same for both, so the tool cannot tell which. Editing the key after a fetch marks issue types, releases, teams and boards as stale, and the config Save is blocked until Fetch from Jira runs again. When the page loads with a saved key, Test connection and Fetch from Jira run on their own.
 - FR-3: The SM chooses the issue types to plan from toggle switches, three to a row, aligned in columns. At least one must be on: the config Save is blocked, with the reason shown, while none is. Only the chosen types load in Sprint Tickets.
 - FR-33: A **Release** dropdown lists the project's releases that are not released and whose release date is today or later; a release with no date is listed too. Overdue releases (date past, not released) are left out. Exactly one release is chosen, and it is required: the config Save is blocked while none is chosen. Releases are listed by date, soonest first.
 - FR-4: The SM maps Jira fields: Contributor (Dev), Backup Assignee (BA), Story Points and Team. Contributor and Backup Assignee may be single or multi-user pickers (see FR-32). Pickers list the instance's fields with their type and show whether each is a Jira standard or custom field; the tool works with either. A field of the wrong type (e.g. text instead of user picker or number) is rejected.
 - FR-34: **Team members** maps people to teams. The **Team** dropdown lists the distinct values of the mapped Team field found on the project's backlog tickets (tickets not done), not every value the Jira Team field offers. The **Team member** box searches Jira users as the SM types an employee code (username) or a name, and lists the matching users by display name and username. The SM picks one, sets a **role** (Dev, BA or Both; default Dev) and a **location** (from the Config locations, FR-27; required: Add stays disabled until one is chosen), and sets an **allocation** in a number field with up and down arrows: default 100, the arrows move by 5 between 5 and 100, and any whole number from 5 to 100 can be typed (e.g. 33); a decimal or a value outside 5-100 is refused with the rule shown and Add stays disabled; after Add the field is back at 100 (v0.23; before v0.23 a choice of 25%, 50%, 75% or 100%) (v0.21). Adding a person who is already in the team updates their role, location and allocation. A person may belong to several teams, but the allocations of one person add up to at most 100%: a choice that would pass 100% is refused, naming the person's other teams and their allocations. Members are listed per team with their allocation, role and location, and can be removed. Each team keeps Jira's ID of its Team value (the option ID of a select list, or the team's ID), found by Fetch from Jira and saved with the team in the config; every JQL the planner sends filters the Team field by that ID (e.g. `cf[11200] = 10100`), and by the name in quotes only when Jira gives no ID.
 - FR-35: **Team & board mapping** maps the project's boards to teams. The Team dropdown lists the same teams as FR-34; for each team the SM selects one or more boards. A board mapped to one team is not offered to any other team. A team with no board cannot be planned (FR-9).
+
+#### Accordion sections on Config and JIRA Mapping (v0.24)
+
+- FR-41: The sections of Config (Team rules, Locations & office holidays, Story Points to Man-days) and of JIRA Mapping (Project & Release, Field mapping, Team members, Team & board mapping) each open and close from their header. The Jira connection card is not a section: it stays at the top of JIRA Mapping, always shown.
+  - **Header.** The header shows the section's title, a one-line summary of what it holds, and an arrow that points down when the section is open and right when it is closed. Clicking anywhere on the header, or pressing Enter or Space on it, opens or closes the section; the header says whether it is open to screen readers. Buttons that were in the card's header (Add location, Edit on Story Points to Man-days) stay in the header, and clicking one opens its section without closing it.
+  - **Summary.** The summary is read from the values on screen, saved or not: Team rules "BA 40 / Dev 60 · Mon-Fri · ceremony 15% · OK 80-100%"; Locations "Luxembourg, Chennai · 2026 and 2027 calendars"; Story Points to Man-days "11 bands · cover 1-144 ✓"; Project & Release "NWD · release <name> · 3 issue types"; Field mapping "4 of 4 fields mapped"; Team members "2 teams · 7 members"; Team & board mapping "2 teams · 3 boards". A value not yet set reads "not set".
+  - **Several open at once.** Opening a section never closes another.
+  - **Open on arrival.** When the tab is first opened on the page: in Config, Team rules and Locations & office holidays are open and Story Points to Man-days is closed; in JIRA Mapping, Project & Release is open and the other three are closed. When no config has been saved yet, every section is open. Sections keep the state the SM left them in while switching tabs; the state is not saved in the config.
+  - **Problems are never hidden.** A section holding a value that blocks the config Save (FR-3, FR-6, FR-7, FR-33, FR-2 stale key, FR-5 bands) shows "Needs attention" in its header, in the warning colour, open or closed. Clicking Save while a section holds such a value opens that section and scrolls to its first problem. A closed section never holds the only copy of an error message.
+  - **Widths.** At the widths in User Experience the summary moves under the title when it no longer fits beside it; the header never runs past the planner's edge.
 
 #### Tab 2 - Sprint Tickets
 
@@ -264,6 +275,7 @@ Worked example: a sprint from 3 Aug to 21 Aug has 15 working days. With 5 resour
 All six screens are in the [screens folder](screens/), built with the sample Sprint 26 (4-22 Jan 2027, Squad Orion) whose numbers follow the Calculation Rules: [Config](screens/screen-0-config.png), [Sprint Tickets](screens/screen-1-sprint-tickets.png), [Resources & Leave](screens/screen-2-resources-leave.png), [Capacity Planning](screens/screen-3-capacity.png), [Planning Calendar](screens/screen-4-planning-calendar.png), [Published sprint page](screens/screen-5-published-page.png). Where a screen and this PRD disagree, the PRD wins. The JIRA Mapping tab and the backlog table (v0.11) have no screen yet; they are to be added to the canvas in the existing style, and the Config and Sprint Tickets screens redrawn.
 
 - The tabs run in working order and are numbered from 0: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar. Tabs 2-5 are disabled until JIRA Mapping passes the connection test. Inputs are edited in Config, JIRA Mapping, Tab 2 (moves and missing values) and Tab 3; Tab 4 only shows the result.
+- Config and JIRA Mapping show their settings as accordion sections with a one-line summary in each header (FR-41), so a saved config can be checked at a glance without scrolling through every field. Tabs 2-5 keep their cards as they are.
 - The sprint table and the backlog table use the same columns, so a dragged ticket keeps its row as it moves; while dragging, the table it can be dropped on is outlined.
 - Tab 5 follows the Bloompeak layout in the reference screenshot: sprint progress bar with Planned / Done / Target counts, resource rows with load / capacity badges (green within capacity, red above), ticket cards sized by days, Today and Sprint End markers.
 - Dev and BA cards share the ticket key but differ by a small role tag (DEV / BA) and colour, so one ticket's two halves are easy to spot.
@@ -320,6 +332,9 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | The project has no unreleased release with a date today or later, and none without a date | The Release dropdown is empty with a message; Sprint Tickets cannot open a plan until a release exists in Jira |
 | An allocation would take a person above 100% across teams | Refused; the message names the person's other teams and allocations (FR-34) |
 | A board is already mapped to another team | It is not offered for this team (FR-35) |
+| A closed Config or JIRA Mapping section holds a value that blocks the config Save | Its header shows "Needs attention"; clicking Save opens it and scrolls to the first problem (FR-41) |
+| The project key is edited in a closed-by-default layout | Project & Release is open on arrival, so the stale-key notice is in view; the other sections show "Needs attention" until Fetch from Jira runs again (FR-2, FR-41) |
+| A section's summary is too long for the planner's width | It moves under the title and wraps; the header stays inside the planner (FR-41) |
 | A team has no board, or its boards have no future sprint | The team is not offered in Sprint Tickets, or the sprint list says there is no future sprint on its boards |
 | A sprint ticket belongs to another release, or has none | Kept in the sprint table, counted, highlighted with the reason (FR-37) |
 | A backlog ticket is already in another sprint | Listed in the backlog with that sprint's name (FR-36) |
@@ -518,6 +533,7 @@ Added in v0.14 (FR-7 row as revised in v0.15):
 | FR-34 (v0.21) | Role offers Dev, BA, Both; Add is disabled until a location is chosen; the member row shows "BA · Chennai"; role and location are kept by Save and a page reload; adding the same person again updates them | Automated |
 | FR-15 (v0.21) | A mapped member's role and location show as text from JIRA Mapping with no dropdown; a change in JIRA Mapping shows in Resources and in the plan; a ticket-only person keeps both dropdowns; a member saved before v0.21 with no location is pointed to JIRA Mapping | Automated |
 | User Experience (v0.21) | At the five widths, on every tab, the page is never wider than the window; at 850px the Resources cells ("100 %", tags) stay on one line | Automated |
+| FR-41 (v0.24) | Config opens with Team rules and Locations open and Story Points to Man-days closed; JIRA Mapping with Project & Release open and the rest closed; with no saved config every section is open; each header toggles by click, Enter and Space and reports open or closed; two sections can be open at once; each summary matches the values on screen; with ceremony % empty and Team rules closed, its header shows "Needs attention" and Save opens it; Add location opens Locations; the Jira connection card has no toggle; JIRA Mapping shows "Project & Release" and no "Project & team"; at the five widths no header runs past the planner's edge | Automated |
 | FR-40 | After Reload, the sprint JQL names the sprint and starts with `sprint = <ID>` and holds the six-status filter; the backlog shows one JQL line per mapped board with that board's ticket count; the JQL holds the chosen issue types, the team, the release ID and the six-status filter; before the backlog is fetched no backlog JQL shows | Automated |
 
 ### Stop and Escalate
@@ -568,7 +584,10 @@ The platform is settled, so Gate 1 is now about data: the Team field mapped and 
 
 ## Open Questions
 
-No questions open at v0.21. New ones from the pilot SM or the Confluence admin go here.
+| Question | Proposed answer (v0.24) | Owner |
+| --- | --- | --- |
+| Does the Jira connection card become a fifth accordion section? | No: it stays at the top of JIRA Mapping, always shown, because it decides whether Tabs 2-5 open and shows who is connected | Shripathi |
+| Which sections are open on arrival? | Config: Team rules and Locations open, Story Points to Man-days closed. JIRA Mapping: Project & Release open, the rest closed. Every section open while no config is saved | Shripathi |
 
 ### Resolved on 8 Dec 2026
 
@@ -670,6 +689,7 @@ No questions open at v0.21. New ones from the pilot SM or the Confluence admin g
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.24 | 2026-12-10 | Shripathi Raman Radhakrishnan | New FR-41: Config and JIRA Mapping show their settings as accordion sections with a one-line summary per header, several open at once, set sections open on arrival, and "Needs attention" plus auto-open on Save so no blocking problem is hidden; Config sections ordered Team rules, Locations & office holidays, Story Points to Man-days; JIRA Mapping keeps the Jira connection card at the top and orders Project & Release (renamed from Project & team), Field mapping, Team members, Team & board mapping; User Story US-17, User Experience, three Edge Cases, a verification row and two open questions (draft for approval) |
 | 0.23 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-29 the published page adds Capacity (as Tab 4), the read-only Planning calendar with every leave as a neutral "Away" block and office holidays by name, and the sprint tickets of Tab 2 with the plan's markers, after the verdict and around Load per person; older snapshots still open; FR-28 updated to match; FR-34 allocation is a number field (default 100, arrows step 5, 5-100, any whole number); Target Users, Edge Cases, verification rows and resolved questions |
 | 0.22 | 2026-12-08 | Shripathi Raman Radhakrishnan | Tab 4 Capacity Planning reworked at the reviewer's request: top card Net capacity, Work assigned (all sprint tickets) and Remaining capacity (Over by in red), footer of what net already excludes without minus signs, no Gross tile (FR-16, FR-19); table Resource, Role, Location, Net MD, Work assigned, Remaining with a Not-yet-on-a-person row; role cards Net, Assigned, Remaining; Solution Summary, Edge Case and verification rows updated |
 | 0.21 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-34 a team member is added with a role (Dev, BA, Both) and a required location, listed with them; FR-15 Resources shows a member's role and location from JIRA Mapping, read-only, and keeps the dropdowns for others; FR-11, FR-36 and Integration Points: sprint and backlog JQL leave out status UAT, Ready for Deployment, Done, Closed, Cancelled and On Hold instead of statusCategory != Done; User Experience: page never wider than the window, cells on one line, leave labels in full, name column in view on tablet and phone; Edge Cases and verification rows for each |

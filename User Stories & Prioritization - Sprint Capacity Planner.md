@@ -2,11 +2,11 @@
 
 Nov 19, 2026 · @Shripathi Raman R
 
-Version 0.19 (8 Dec 2026, PRD v0.23: US-26 AC-3 allocation as a number field; US-23 AC-3 and AC-6, US-24 AC-2 to AC-5 the published page with capacity, calendar and sprint tickets, leave only as "Away"). Version 0.18 (8 Dec 2026, PRD v0.22: US-15 reworked to net capacity, work assigned and remaining, AC-1 to AC-3 and AC-5 to AC-7). Version 0.17 (8 Dec 2026, PRD v0.21: US-26 AC-8 role and location with each member; US-12 AC-8 and AC-9 Resources shows a member's role and location from JIRA Mapping; US-08 AC-5 and US-28 AC-4 the six left-out statuses). Version 0.16 (8 Dec 2026, PRD v0.20: US-08 AC-5 Done tickets are not in the sprint table). Version 0.15 (8 Dec 2026, PRD v0.19: every save button reads "Save"; US-07 AC-6 a board with no sprints does not stop the team's other sprints; US-20 AC-10 one Save label). Version 0.14 (8 Dec 2026, PRD v0.18: layout at laptop, tablet and phone widths, a PRD User Experience requirement for every story; no story changed). Version 0.13 (8 Dec 2026, PRD v0.17: US-20 AC-7 to AC-9 Save plan also saves unsaved config changes, they are shown, and Publish never saves them). Version 0.12 (8 Dec 2026, PRD v0.16: US-26 AC-7 the Team is filtered in JQL by Jira's ID). Version 0.11 (8 Dec 2026, PRD v0.15: US-05 AC-4 ceremony % in a spin field, AC-5 under-loaded from 75% to 90%). Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.18](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
+Version 0.20 (10 Dec 2026, PRD v0.24: new US-32 accordion sections with a summary on Config and JIRA Mapping; Project & team renamed Project & Release; Config sections ordered Team rules, Locations, Story Points to Man-days; draft for approval). Version 0.19 (8 Dec 2026, PRD v0.23: US-26 AC-3 allocation as a number field; US-23 AC-3 and AC-6, US-24 AC-2 to AC-5 the published page with capacity, calendar and sprint tickets, leave only as "Away"). Version 0.18 (8 Dec 2026, PRD v0.22: US-15 reworked to net capacity, work assigned and remaining, AC-1 to AC-3 and AC-5 to AC-7). Version 0.17 (8 Dec 2026, PRD v0.21: US-26 AC-8 role and location with each member; US-12 AC-8 and AC-9 Resources shows a member's role and location from JIRA Mapping; US-08 AC-5 and US-28 AC-4 the six left-out statuses). Version 0.16 (8 Dec 2026, PRD v0.20: US-08 AC-5 Done tickets are not in the sprint table). Version 0.15 (8 Dec 2026, PRD v0.19: every save button reads "Save"; US-07 AC-6 a board with no sprints does not stop the team's other sprints; US-20 AC-10 one Save label). Version 0.14 (8 Dec 2026, PRD v0.18: layout at laptop, tablet and phone widths, a PRD User Experience requirement for every story; no story changed). Version 0.13 (8 Dec 2026, PRD v0.17: US-20 AC-7 to AC-9 Save plan also saves unsaved config changes, they are shown, and Publish never saves them). Version 0.12 (8 Dec 2026, PRD v0.16: US-26 AC-7 the Team is filtered in JQL by Jira's ID). Version 0.11 (8 Dec 2026, PRD v0.15: US-05 AC-4 ceremony % in a spin field, AC-5 under-loaded from 75% to 90%). Version 0.10 (8 Dec 2026, PRD v0.14: US-05 ceremony % picked from whole numbers 10-20 and threshold limits 75 / 110 (AC-4, AC-5); US-08 AC-4 and US-28 AC-6 show the JQL sent to Jira). Version 0.9 (8 Dec 2026: tabs numbered from 0 for PRD v0.13: 0 · Config, 1 · JIRA Mapping, 2 · Sprint Tickets, 3 · Resources & Leave, 4 · Capacity Planning, 5 · Planning Calendar; every Tab reference renumbered, no story changed). Version 0.8 (8 Dec 2026: US-31 now covers every sprint row's Dev, BA and Story Points, with "changed in plan" for a value Jira holds, for PRD v0.12; US-10, US-11 AC-7 and US-29 AC-3 aligned). Version 0.7 (7 Dec 2026: rewrite scope for PRD v0.11 on branch `feature/rewrite`: new Epic G JIRA Mapping holds US-01 to US-03 and new US-25 to US-27; US-02, US-07, US-08, US-11, US-12 and US-23 revised; new US-28 to US-31 for the backlog, highlights, moves and values set in the plan). Version 0.6 (21 Nov 2026: US-01 and US-20 updated for PRD v0.9, Confluence safeguards from the Release Impact admin tool; sample ticket keys now NWD, as in the dummy). Version 0.5 (20 Nov 2026: US-21 to US-23 notes for PRD v0.8, Epic F as built). Version 0.4 (20 Nov 2026: US-13 updated for PRD v0.7, half-day leave is the morning or the afternoon). Version 0.3 (20 Nov 2026: US-09 notes the SM convention for one person doing both Dev and BA). Version 0.2 (19 Nov 2026: US-01 and US-02 updated for PRD v0.6, typed project key with Fetch from Jira). Version 0.1 was reviewed by 3 Scrum Masters. 31 user stories cover every functional requirement in [PRD v0.18](<PRD Sprint Capacity Planner (Confluence + Jira).md>), grouped in seven epics that follow the tabs. Each epic links to its screen in the [screens folder](screens/). Acceptance criteria are Given/When/Then; the scoring at the end is a first pass to be replaced by your team's and the vendor's numbers.
 
 ## Story index
 
-24 stories are Must for the pilot, 4 Should, 3 Could (US-11 Reload moved to Must on 19 Nov 2026; US-25 to US-31 added as Must on 7 Dec 2026). Estimates are T-shirt sizes as a first guess, to be sized with the vendor at refinement.
+24 stories are Must for the pilot, 5 Should, 3 Could (US-11 Reload moved to Must on 19 Nov 2026; US-25 to US-31 added as Must on 7 Dec 2026; US-32 added as Should on 10 Dec 2026). Estimates are T-shirt sizes as a first guess, to be sized with the vendor at refinement.
 
 | ID | Story | Persona | PRD requirement | PRD priority | MoSCoW | Size |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -41,12 +41,13 @@ Version 0.19 (8 Dec 2026, PRD v0.23: US-26 AC-3 allocation as a number field; US
 | US-29 | See tickets outside the release or the team highlighted | SM | FR-37 | P0 | Must | S |
 | US-30 | Move tickets between sprint and backlog | SM | FR-38 | P0 | Must | L |
 | US-31 | Set Dev, BA or Story Points in the plan | SM | FR-39 | P0 | Must | M |
+| US-32 | Open and close Config and JIRA Mapping sections, each with a summary | SM, PO | FR-41 (PRD US-17) | P1 | Should | M |
 
 Personas follow the PRD: Scrum Master (SM, primary), Product Owner (PO), team members (Dev, BA), Delivery / Change Manager.
 
 ## Epic A — Config
 
-Config holds three cards only: Story Points to Man-days, Team rules and Locations & office holidays (PRD v0.11). They need no Jira data, and Team rules are one set for every team on the page. Config and JIRA Mapping are saved together with the config Save (FR-8).
+Config holds three sections only, in this order: Team rules, Locations & office holidays, and Story Points to Man-days (PRD v0.11; order and accordion sections from PRD v0.24, US-32). They need no Jira data, and Team rules are one set for every team on the page. Config and JIRA Mapping are saved together with the config Save (FR-8).
 
 Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The screen still shows the Jira cards, which move to JIRA Mapping (Epic G); it is to be redrawn.
 
@@ -113,9 +114,41 @@ Screen design: [Config](screens/screen-0-config.png) — US-04 to US-06. The scr
 
 **Out of scope.** Importing holidays from HR or Outlook.
 
+### US-32 · Open and close Config and JIRA Mapping sections, each with a summary
+
+| ID | Persona | Priority | Epic | Size |
+| --- | --- | --- | --- | --- |
+| US-32 | Scrum Master, Product Owner | P1 · Should | Config and JIRA Mapping | M |
+
+**As a** Scrum Master, **I want** the settings on Config and JIRA Mapping in sections I can open and close, each with a one-line summary in its header, **so that** I can check a saved setup at a glance and go straight to the part I need to change without scrolling past the rest.
+
+**Context.** FR-41 (PRD v0.24). Config and JIRA Mapping are set up once and checked now and then; Story Points to Man-days alone fills half of Config. Tabs 2-5 keep their cards: they are worked in every day and Sprint Tickets depends on dragging between two tables that are both in view.
+
+**Acceptance criteria**
+
+- **AC-1 Config order and arrival** — **Given** a saved config, **when** I open Config, **then** I see Team rules, Locations & office holidays and Story Points to Man-days in that order, the first two open and Story Points to Man-days closed.
+- **AC-2 JIRA Mapping order and arrival** — **Given** a saved config, **when** I open JIRA Mapping, **then** the Jira connection card is at the top with no open/close arrow, followed by Project & Release (open), Field mapping, Team members and Team & board mapping (closed), and no section is called Project & team.
+- **AC-3 First use** — **Given** no config has been saved on the page, **when** I open Config or JIRA Mapping, **then** every section is open.
+- **AC-4 Toggle** — **Given** a closed section, **when** I click its header or press Enter or Space on it, **then** it opens, its arrow turns down, and a screen reader hears that it is expanded; doing it again closes it.
+- **AC-5 Several open** — **Given** Team rules is open, **when** I open Story Points to Man-days, **then** Team rules stays open.
+- **AC-6 Summary** — **Given** BA 40 / Dev 60, Mon-Fri, ceremony 15% and thresholds 80 / 100, **when** Team rules is closed, **then** its header reads "BA 40 / Dev 60 · Mon-Fri · ceremony 15% · OK 80-100%"; **and when** I change BA to 30 and Dev to 70 without saving, **then** the summary reads BA 30 / Dev 70. The other six sections summarise as in FR-41, and an empty value reads "not set".
+- **AC-7 Needs attention** — **Given** the ceremony % is empty and Team rules is closed, **when** I look at Config, **then** the Team rules header shows "Needs attention" in the warning colour; **and when** I click Save, **then** Team rules opens, the page scrolls to the ceremony field with its rule shown, and nothing is saved.
+- **AC-8 Stale key** — **Given** I edit the project key after a fetch, **when** I look at JIRA Mapping, **then** Project & Release is open with the stale-key notice and every section whose values are now stale shows "Needs attention" until Fetch from Jira runs.
+- **AC-9 Header buttons** — **Given** Locations & office holidays is closed, **when** I click Add location, **then** the section opens with the new location form, and the click does not also close it.
+- **AC-10 Kept while switching tabs** — **Given** I opened Field mapping, **when** I go to Sprint Tickets and back, **then** Field mapping is still open; **and when** I reload the page, **then** the sections are as in AC-1 and AC-2.
+- **AC-11 Widths** — **Given** a 390px phone, **when** I open Config or JIRA Mapping, **then** each summary sits under its title and no header runs past the planner's edge.
+
+**Design notes.** Header: title on the left, summary beside it in the muted text style, "Needs attention" tag and header buttons on the right, arrow at the far right. Same card look as today; a closed section shows its header only. Config and JIRA Mapping screens to be redrawn with the other screens at the end of the current changes.
+
+**Technical notes.** Open/closed state lives in the page's memory for the session only; nothing new is saved in `scp-config.json`. Every browser test that clicks inside a Config or JIRA Mapping section opens the section first.
+
+**Dependencies.** US-02 to US-06, US-25 to US-27 (the content of the sections).
+
+**Out of scope.** Accordion sections on Tabs 2-5 and on the published page; remembering open sections across page reloads.
+
 ## Epic G — JIRA Mapping
 
-The JIRA Mapping tab sits between Config and Sprint Tickets (PRD v0.11). Its five cards, in order: Jira connection (US-01), Project & team (US-02, US-25), Field mapping (US-03), Team members (US-26), Team & board mapping (US-27). Saved with the config Save. Tabs 2-5 stay disabled until US-01 passes.
+The JIRA Mapping tab sits between Config and Sprint Tickets (PRD v0.11). The Jira connection card (US-01) stays at the top, always shown. Below it, four accordion sections (US-32), in order: Project & Release (US-02, US-25; called Project & team before PRD v0.24), Field mapping (US-03), Team members (US-26), Team & board mapping (US-27). Saved with the config Save. Tabs 2-5 stay disabled until US-01 passes.
 
 Screen design: none yet; to be added to the design canvas in the existing style. Until then the PRD is the reference.
 
@@ -152,12 +185,12 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 
 **As a** Scrum Master, **I want** to type our project key, fetch everything the plan needs from Jira with one click and choose the issue types to plan, **so that** I never type project data by hand and sub-tasks or epics don't inflate the load.
 
-**Context.** FR-2 and FR-3 (PRD v0.11). The Project & team card holds only the project key (upper-cased as typed) and Fetch from Jira; the Board and Team (Squad) selectors are gone, because teams and boards are mapped in US-26 and US-27. Fetch also checks that I can read the project.
+**Context.** FR-2 and FR-3 (PRD v0.11). The Project & Release section holds only the project key (upper-cased as typed) and Fetch from Jira; the Board and Team (Squad) selectors are gone, because teams and boards are mapped in US-26 and US-27. Fetch also checks that I can read the project.
 
 **Acceptance criteria**
 
 - **AC-1 Fetch** — **Given** I am connected and type NWD, **when** I click Fetch from Jira, **then** the project name, issue types, releases (US-25), teams (US-26) and boards (US-27) load, and the field lists for US-03 are filled.
-- **AC-2 No selectors** — **Given** the fetch is done, **when** I look at Project & team, **then** there is no Board or Team dropdown.
+- **AC-2 No selectors** — **Given** the fetch is done, **when** I look at Project & Release, **then** there is no Board or Team dropdown.
 - **AC-3 Issue type toggles** — **Given** the issue types have loaded, **when** I view them, **then** each has a toggle, three to a row, aligned in columns.
 - **AC-4 At least one** — **Given** I switch every issue type off, **when** I click the config Save, **then** save is blocked and the reason is shown next to the toggles.
 - **AC-5 Types filter** — **Given** I switch Bug off, **when** Sprint Tickets loads, **then** no Bug tickets appear in the sprint or the backlog.
@@ -165,7 +198,7 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 - **AC-7 Key edited** — **Given** I fetched NWD, **when** I change the key without fetching again, **then** issue types, releases, teams and boards are marked stale and the config Save is blocked until I fetch.
 - **AC-8 Page load** — **Given** a key is saved in the config, **when** the page loads, **then** the connection test and the fetch run without a click.
 
-**Design notes.** JIRA Mapping tab, card 2 of 5. To be added to the design canvas in the existing style.
+**Design notes.** JIRA Mapping tab, section 1 of 4 (Project & Release), below the Jira connection card. To be added to the design canvas in the existing style.
 
 **Technical notes.** `project/{key}` for the check, name and issue types; `project/{key}/versions`; Agile boards; Team values from a search of the project's open tickets; `field` for the mapping lists (PRD Integration Points). Jira answers 404 both for a missing key and for one the user cannot browse, so AC-6 cannot say which. Code in `scp-tab-mapping.js` and `scp-jira.js`.
 
@@ -189,7 +222,7 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 - **AC-2 Wrong type rejected** — **Given** I pick a text field for Contributor, **when** I confirm, **then** it is rejected with the expected type named.
 - **AC-3 Single or multi-user** — **Given** Contributor is a multi-user picker, **when** I map it, **then** it is accepted.
 
-**Design notes.** JIRA Mapping tab, card 3 of 5.
+**Design notes.** JIRA Mapping tab, section 2 of 4.
 
 **Dependencies.** US-02; Team field identified and filled on tickets (Jira admin, open).
 
@@ -212,7 +245,7 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 - **AC-3 Filters the backlog** — **Given** I choose 2027.02 and save, **when** Sprint Tickets loads, **then** the backlog holds 2027.02 tickets only (US-28).
 - **AC-4 None available** — **Given** the project has no unreleased release dated today or later and none undated, **when** the fetch is done, **then** the dropdown is empty with a message, and Sprint Tickets cannot open a plan.
 
-**Design notes.** In Project & team, below the issue type toggles.
+**Design notes.** In Project & Release, below the issue type toggles.
 
 **Technical notes.** `GET /rest/api/2/project/{key}/versions`, kept when `released` is false and `releaseDate` is today or later or absent.
 
@@ -241,7 +274,7 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 - **AC-7 Team by ID** — **Given** Jira gives Squad Orion the ID 10100, **when** I fetch from Jira and save the config, **then** the ID is saved with the team and every JQL the planner sends reads `cf[11200] = 10100`, not the name; **given** Jira gives a team no ID, **then** its name in quotes is used.
 - **AC-8 Role and location** — **Given** I picked Marc for Orion, **when** no location is chosen, **then** Add is disabled; **when** I choose role BA and location Chennai and click Add, **then** Marc is listed as "BA · Chennai" with his allocation, and both are kept after Save and a page reload (PRD v0.21).
 
-**Design notes.** JIRA Mapping tab, card 4 of 5: Team dropdown, Team member search box, Allocation dropdown, then the list of members per team.
+**Design notes.** JIRA Mapping tab, section 3 of 4: Team dropdown, Team member search box, Allocation dropdown, then the list of members per team.
 
 **Technical notes.** Team values: `GET /rest/api/2/search` on the project's open tickets with the Team field only, paged, distinct values kept. Users: `GET /rest/api/2/user/search?username=` (matches username and display name). Saved in `scp-config.json`.
 
@@ -269,7 +302,7 @@ Screen design: none yet; to be added to the design canvas in the existing style.
 - **AC-2 Exclusive** — **Given** board NWD Scrum is mapped to Orion, **when** I pick Vega, **then** NWD Scrum is not offered.
 - **AC-3 No board, no plan** — **Given** Vega has no board, **when** I open Sprint Tickets, **then** Vega is not offered as a team.
 
-**Design notes.** JIRA Mapping tab, card 5 of 5.
+**Design notes.** JIRA Mapping tab, section 4 of 4.
 
 **Technical notes.** Boards from `GET /rest/agile/1.0/board?projectKeyOrId={key}`. Saved in `scp-config.json`.
 
@@ -859,7 +892,7 @@ The top tier (ICE 504-648) is the configuration and calculation core; the bottom
 | Bucket | Stories | Why |
 | --- | --- | --- |
 | Must | US-01-09, US-11, US-12, US-13, US-15, US-16, US-18, US-20, US-22, US-25-31 | Without any of these the verdict is wrong, can't be produced, or leave data is exposed; US-25 to US-31 are the v0.11 rewrite scope |
-| Should | US-14, US-17, US-21, US-23 | Make the pilot usable week to week; workarounds exist for a short time |
+| Should | US-14, US-17, US-21, US-23, US-32 | Make the pilot usable week to week; workarounds exist for a short time; US-32 (v0.20) makes Config and JIRA Mapping quicker to check |
 | Could | US-10, US-19, US-24 | Useful, but no pilot goal depends on them |
 | Won't (v1) | Jira write-back (next MVP), multi-sprint plans, HR leave import, roles beyond Dev/BA | PRD Out of Scope |
 
