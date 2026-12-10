@@ -7,11 +7,10 @@ published before v0.23 still opens.
 import json
 import sys
 
-import uitest
-from ui_epic_f import design_sprint, open_sprint_page, page_by_title, pages, publish, snapshot
-from uitest import check, run, test
+from ui_epic_f import design_sprint, open_sprint_page, page_by_title, publish, snapshot
+from uitest import _TESTS, check, run, test
 
-uitest._TESTS.clear()   # only this file's tests, not those of ui_epic_f imported above
+_TESTS.clear()   # only this file's tests, not those of ui_epic_f imported above
 
 
 def published(app):

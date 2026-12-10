@@ -133,7 +133,7 @@ class App:
         try:
             self.page.evaluate("() => { if (window.SCP && SCP.state) { SCP.state.planDirty = false; SCP.state.configSavedJson = undefined; } }")
         except Exception:
-            pass
+            pass   # no page loaded yet, or the planner is not on it: nothing to mark as saved
 
     def reload(self, wait_connected=True, page="harness.html"):
         self.leave_quietly()

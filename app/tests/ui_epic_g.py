@@ -97,7 +97,8 @@ def _(app):
 @test("US-01 Out of scope: scp-jira.js only ever sends GET (no write to Jira)")
 def _(app):
     import os
-    src = open(os.path.join(os.path.dirname(__file__), "..", "scp-jira.js")).read()
+    with open(os.path.join(os.path.dirname(__file__), "..", "scp-jira.js")) as f:
+        src = f.read()
     check("method:" not in src and "'POST'" not in src and "'PUT'" not in src, "scp-jira.js must not write")
     app.open("ok")
 

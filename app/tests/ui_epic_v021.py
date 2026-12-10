@@ -6,13 +6,12 @@ Sprint and backlog JQL leave out status UAT, Ready for Deployment, Done, Closed,
 """
 import sys
 
-import uitest
 from fixtures import att, saved_config
 from ui_epic_b import member, open_plan, start, v2_config
 from ui_epic_g import add, fetched
-from uitest import check, run, test
+from uitest import _TESTS, check, run, test
 
-uitest._TESTS.clear()   # only this file's tests, not those of the files imported above
+_TESTS.clear()   # only this file's tests, not those of the files imported above
 
 RESOURCES = "3 · Resources & Leave"
 STATUSES = 'status not in ("UAT","Ready for Deployment","Done","Closed","Cancelled","On Hold")'

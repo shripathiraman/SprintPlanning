@@ -5272,7 +5272,6 @@
       }).join('');
       var endLine = '<div class="scpv-cal__end" style="left:' + (c.W / N * 100).toFixed(3) + '%"></div>';
       var rows = c.rows.map(function (r) {
-        var cls = loadClass(r.pct, { under: 0, over: 100 });
         var away = r.away.map(function (a) {
           return '<div class="scpv-cal__shade scpv-cal__shade--' + a.kind + '" style="' + pos(a.s, a.e) + '" data-test="view-' + a.kind + '">' + esc(a.label) + '</div>';
         }).join('');

@@ -234,9 +234,7 @@ def _(app):
 def _(app):
     start(app)
     open_plan(app)
-    sel = app.page.locator("[data-act=fill][data-key='NWD-418'][data-field=dev]")
-    check(sel.eval_on_selector_all("option", "o => o.map(x => x.text)") if False else
-          app.page.eval_on_selector("[data-act=fill][data-key='NWD-418'][data-field=dev]", "s => [...s.options].map(o => o.text)") == ["Priya", "Marc"], "options")
+    check(app.page.eval_on_selector("[data-act=fill][data-key='NWD-418'][data-field=dev]", "s => [...s.options].map(o => o.text)") == ["Priya", "Marc"], "options")
     check(app.page.eval_on_selector("[data-act=fill][data-key='NWD-418'][data-field=dev]", "s => s.selectedOptions[0].text") == "Priya", "default first")
     t = app.text("[data-test=multi]")
     check("1 ticket has more than one" in t and "NWD-418 lists Priya and Marc · planned on Priya (first listed)" in t, t)

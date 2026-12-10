@@ -4,11 +4,10 @@ sprints (a Kanban board answers HTTP 400), and the one "Save" label on every sav
 """
 import sys
 
-import uitest
 from ui_epic_b import start, v2_config, options
-from uitest import check, run, test
+from uitest import _TESTS, check, run, test
 
-uitest._TESTS.clear()   # only this file's tests, not those of ui_epic_b imported above
+_TESTS.clear()   # only this file's tests, not those of ui_epic_b imported above
 
 
 @test("v0.19 A team with a Kanban board: its other boards' sprints still load, the board is named, New Sprint Planning can be clicked")
