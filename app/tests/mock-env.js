@@ -192,7 +192,7 @@
 
     if (sc === 'proxyblocked') { return text(403, '<html>Forbidden</html>'); }
     // Some Confluence versions want Jira's full URL in "path": 'absolute' mimics that.
-    if (path.indexOf('https://jira.northwind.example') === 0) {
+    if (path.indexOf('https://jira.northwind.example/') === 0) {
       path = path.slice('https://jira.northwind.example'.length);
     } else if (sc === 'absolute') {
       return text(200, '<html>Confluence page, not Jira</html>', { 'Content-Type': 'text/html' });
