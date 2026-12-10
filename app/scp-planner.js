@@ -6518,6 +6518,46 @@
     });
   };
 
+  /**
+   * User Guide modal opened from the top-right help icon.
+   */
+  ui.showHelp = function () {
+    var host = document.createElement('div');
+    host.id = 'scp-modal';
+    host.className = 'scp';
+    host.innerHTML =
+      '<dialog class="scp-confirm scp-help-dialog" data-test="help-dialog" aria-labelledby="scp-help-title">' +
+      '<h2 class="scp-confirm__title" id="scp-help-title">How to Use Sprint Capacity Planner</h2>' +
+      '<div class="scp-confirm__msg scp-help-dialog__body" data-test="help-body">' +
+      '<p>Plan sprint capacity for your squad in six steps, from initial setup to publishing the sprint summary:</p>' +
+      '<ol class="scp-help-list">' +
+      '<li><strong>0 &middot; Config:</strong> Set up your squad name, sprint length, working days, locations, public holidays, and role capacity defaults.</li>' +
+      '<li><strong>1 &middot; JIRA Mapping:</strong> Connect to your Jira board and map the Jira fields (story points, assignee, sprint, status, etc.) used by the planner.</li>' +
+      '<li><strong>2 &middot; Sprint Tickets:</strong> Pull tickets from Jira for the active or upcoming sprint and review their story points and assignees.</li>' +
+      '<li><strong>3 &middot; Resources &amp; Leave:</strong> Assign team members to locations, adjust their capacity %, and record planned leave or holidays.</li>' +
+      '<li><strong>4 &middot; Capacity Planning:</strong> Compare available squad capacity against committed story points and balance the workload.</li>' +
+      '<li><strong>5 &middot; Planning Calendar:</strong> View the day-by-day sprint calendar, team availability, and publish or export the sprint plan.</li>' +
+      '</ol>' +
+      '<p class="scp-help-tip"><strong>Tip:</strong> Use <em>Save plan</em> in the header of tabs 2&ndash;5 to save your changes to Confluence.</p>' +
+      '</div>' +
+      '<div class="scp-confirm__foot">' +
+      '<button type="button" class="scp-btn scp-btn--primary" data-act="help-close">Got it</button>' +
+      '</div></dialog>';
+    document.body.appendChild(host);
+    var dlg = host.firstChild;
+    var done = false;
+    function close() {
+      if (done) { return; }
+      done = true;
+      try { if (dlg.open && dlg.close) { dlg.close(); } } catch { /* already closed */ }
+      if (host.parentNode) { host.parentNode.removeChild(host); }
+    }
+    dlg.querySelector('[data-act="help-close"]').addEventListener('click', close);
+    dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
+    if (typeof dlg.showModal === 'function') { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
+    dlg.querySelector('[data-act="help-close"]').focus();
+  };
+
   /* ------------------------------------------------------------------ */
   /* Accordion sections of Config and JIRA Mapping (FR-41, US-32)        */
   /* ------------------------------------------------------------------ */
@@ -6833,7 +6873,9 @@
 
     root.innerHTML =
       '<div class="scp-topbar">' + accessMarker() +
-      (app.noWrite() ? '<span class="scp-nowrite" data-test="no-write" role="status">' + ui.esc(app.NO_WRITE) + '</span>' : '') + '</div>' +
+      (app.noWrite() ? '<span class="scp-nowrite" data-test="no-write" role="status">' + ui.esc(app.NO_WRITE) + '</span>' : '') +
+      '<button type="button" class="scp-help-btn" data-act="help" data-test="help-btn" aria-label="How to use Sprint Capacity Planner" title="How to use Sprint Capacity Planner">?</button>' +
+      '</div>' +
       '<div class="scp-wrap">' +
       '<header class="scp-head"></header>' +
       '<nav class="scp-tabs" role="tablist">' + nav + '</nav>' +
@@ -6844,6 +6886,8 @@
     root.querySelectorAll('.scp-tab').forEach(function (b) {
       b.addEventListener('click', function () { app.setTab(b.getAttribute('data-tab')); });
     });
+    var helpBtn = root.querySelector('[data-act="help"]');
+    if (helpBtn) { helpBtn.addEventListener('click', ui.showHelp); }
 
     var head = root.querySelector('.scp-head');
     var body = root.querySelector('.scp-body');
