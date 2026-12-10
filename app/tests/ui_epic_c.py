@@ -202,7 +202,7 @@ def _(app):
         c = cell(app, "lorenzo", "2027-01-04")
         states.append(c.get_attribute("aria-label").split(": ")[1])
         texts.append(c.inner_text())
-    check(states == ["Full day", "Morning", "Afternoon", "working"], states)
+    check(states == ["Leave, Full day", "Leave, Morning", "Leave, Afternoon", "working"], states)   # kind first (v0.25)
     check(texts == ["Full day", "Morning", "Afternoon", ""], texts)
     legend = app.text("[data-test=leave] .scp-legend")
     check(all(w in legend for w in ["Full day", "Morning", "Afternoon", "Office holiday"]), legend)

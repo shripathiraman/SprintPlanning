@@ -85,7 +85,7 @@ def _(app):
 def _(app):
     design_sprint(app)
     foot = app.text("[data-test=excludes]")
-    check(foot == "Net capacity already excludes: office holidays 2.0 · personal leave 3.5 · ceremonies 15% 10.4 · availability 2.2 MD.", foot)
+    check(foot == "Net capacity already excludes: office holidays 2.0 · leave, training & travel 3.5 · ceremonies 15% 10.4 · availability 2.2 MD.", foot)
     check(MINUS not in app.text("[data-test=strip]") and "Gross" not in app.text(".scp-body"), "no minus sign, no Gross")
 
 

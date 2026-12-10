@@ -710,3 +710,28 @@
 #scp-root .scp-alloc, #scp-modal .scp-alloc { flex-wrap: nowrap; white-space: nowrap; }
 #scp-root .scp-alloc .scp-input--num, #scp-modal .scp-alloc .scp-input--num { width: 84px; min-width: 0; }
 
+
+/* ---- Days away: Training and Office travel (FR-30, FR-20, PRD v0.25) ---- */
+#scp-root .scp-markas, #scp-modal .scp-markas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 14px; }
+#scp-root .scp-markas .scp-label, #scp-modal .scp-markas .scp-label { margin: 0 4px 0 0; }
+#scp-root .scp-markas__opt, #scp-modal .scp-markas__opt {
+  border: 1px solid var(--scp-line); background: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--scp-text);
+}
+#scp-root .scp-markas__opt.is-on, #scp-modal .scp-markas__opt.is-on { font-weight: 600; color: #fff; }
+#scp-root .scp-markas__opt--leave.is-on, #scp-modal .scp-markas__opt--leave.is-on { background: #5a6474; border-color: #5a6474; }
+#scp-root .scp-markas__opt--training.is-on, #scp-modal .scp-markas__opt--training.is-on { background: #0f766e; border-color: #0f766e; }
+#scp-root .scp-markas__opt--travel.is-on, #scp-modal .scp-markas__opt--travel.is-on { background: #9d174d; border-color: #9d174d; }
+#scp-root .scp-sw--training, #scp-modal .scp-sw--training { background: #0f766e; }
+#scp-root .scp-sw--travel, #scp-modal .scp-sw--travel { background: #9d174d; }
+#scp-root .scp-leave__kind, #scp-modal .scp-leave__kind { display: block; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+#scp-root .scp-leave__part, #scp-modal .scp-leave__part { display: block; }
+#scp-root .scp-leave.is-training.is-full, #scp-modal .scp-leave.is-training.is-full { background: #0f766e; border-color: #0f766e; color: #fff; }
+#scp-root .scp-leave.is-training.is-am, #scp-modal .scp-leave.is-training.is-am { background: linear-gradient(90deg, #99d5cc 50%, #f0faf8 50%); border-color: #0f766e; color: #134e4a; }
+#scp-root .scp-leave.is-training.is-pm, #scp-modal .scp-leave.is-training.is-pm { background: linear-gradient(90deg, #f0faf8 50%, #99d5cc 50%); border-color: #0f766e; color: #134e4a; }
+#scp-root .scp-leave.is-travel.is-full, #scp-modal .scp-leave.is-travel.is-full { background: #9d174d; border-color: #9d174d; color: #fff; }
+#scp-root .scp-leave.is-travel.is-am, #scp-modal .scp-leave.is-travel.is-am { background: linear-gradient(90deg, #f2b8cf 50%, #fdf2f7 50%); border-color: #9d174d; color: #831843; }
+#scp-root .scp-leave.is-travel.is-pm, #scp-modal .scp-leave.is-travel.is-pm { background: linear-gradient(90deg, #fdf2f7 50%, #f2b8cf 50%); border-color: #9d174d; color: #831843; }
+#scp-root .scp-grid__total, #scp-modal .scp-grid__total { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+#scp-root .scp-grid__split, #scp-modal .scp-grid__split { font-size: 10.5px; text-align: right; }
+#scp-root .scp-shade--training, #scp-modal .scp-shade--training { background: repeating-linear-gradient(135deg, #ccebe6 0 4px, #f0faf8 4px 8px); color: #134e4a; }
+#scp-root .scp-shade--travel, #scp-modal .scp-shade--travel { background: repeating-linear-gradient(135deg, #f6d3e1 0 4px, #fdf2f7 4px 8px); color: #831843; }

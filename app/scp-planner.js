@@ -392,6 +392,24 @@
   calc.LEAVE_LABEL = { full: 'Full day', am: 'Morning', pm: 'Afternoon' };
 
   /**
+   * Kinds of a day away (FR-18, PRD v0.25): leave, training or office travel.
+   * All three take the same time out of the sprint. The kind is kept beside the
+   * day in plan.awayType[resource][date]; a day with no kind there is leave, so
+   * plans saved before v0.25 load unchanged.
+   */
+  calc.AWAY_TYPES = ['leave', 'training', 'travel'];
+  calc.AWAY_NAME = { leave: 'Leave', training: 'Training', travel: 'Office travel' };
+  calc.AWAY_SHORT = { leave: 'Leave', training: 'Training', travel: 'Travel' };
+
+  /** Kind of one person's day away: 'leave', 'training', 'travel', or null on a free day. */
+  calc.awayType = function (plan, resourceId, date) {
+    if (!calc.leaveKind(plan, resourceId, date)) { return null; }
+    var m = plan.awayType && plan.awayType[resourceId];
+    var t = m ? m[date] : null;
+    return t === 'training' || t === 'travel' ? t : 'leave';
+  };
+
+  /**
    * Net capacity of one resource (FR-19):
    * (working days - office holidays - leave) x (1 - ceremony %) x availability %.
    * Leave on an office-holiday day is not counted twice.
@@ -401,9 +419,14 @@
   calc.resourceCapacity = function (resource, config, plan) {
     var days = calc.sprintDays(plan, config);
     var hols = calc.sprintHolidays(resource.location, config, plan).map(function (h) { return h.date; });
-    var leave = 0;
+    var leave = 0;                                         // every day away, whatever its kind (v0.25)
+    var byType = { leave: 0, training: 0, travel: 0 };
     days.forEach(function (d) {
-      if (hols.indexOf(d) === -1) { leave += calc.leaveOn(plan, resource.id, d); }
+      if (hols.indexOf(d) === -1) {
+        var on = calc.leaveOn(plan, resource.id, d);
+        leave += on;
+        if (on) { byType[calc.awayType(plan, resource.id, d)] += on; }
+      }
     });
     var avail = isNum(resource.availability) ? resource.availability : 100;
     var base = days.length - hols.length - leave;
@@ -414,6 +437,7 @@
       holidays: hols.length,
       holidayDates: hols,
       leave: leave,
+      awayByType: byType,
       available: base,
       afterCeremonies: afterCer,
       availability: avail,
@@ -472,11 +496,17 @@
     }
     days.forEach(function (d) {
       var k = (holidayDates || []).indexOf(d) === -1 ? calc.leaveKind(plan, resourceId, d) : null;
-      if (k === 'full') {
+      if (k === 'full' && calc.awayType(plan, resourceId, d) === 'leave') {
         if (run) { run.to = d; } else { run = { from: d, to: d }; }
+      } else if (k === 'full') {
+        close();                                   // a full day of training or travel: listed on its own with its kind
+        parts.push(calc.fmtDay(d) + ' (' + calc.AWAY_SHORT[calc.awayType(plan, resourceId, d)] + ' · Full day)');
       } else {
         close();                                   // a free day, holiday or half day ends a run
-        if (k) { parts.push(calc.fmtDay(d) + ' (' + calc.LEAVE_LABEL[k] + ')'); }
+        if (k) {
+          var ty = calc.awayType(plan, resourceId, d);
+          parts.push(calc.fmtDay(d) + ' (' + (ty === 'leave' ? '' : calc.AWAY_SHORT[ty] + ' · ') + calc.LEAVE_LABEL[k] + ')');
+        }
       }
     });
     close();
@@ -660,7 +690,10 @@
       var k = calc.leaveKind(plan, resource.id, d);
       if (k) {
         // A morning off blocks the first half of the day, an afternoon off the second (FR-23).
-        out.push({ s: k === 'pm' ? i + 0.5 : i, e: k === 'am' ? i + 0.5 : i + 1, kind: 'leave', half: k !== 'full', label: calc.LEAVE_LABEL[k] });
+        // Labelled by its kind on the planning page (FR-20, v0.25); the published page shows "Away" (FR-29).
+        var ty = calc.awayType(plan, resource.id, d);
+        out.push({ s: k === 'pm' ? i + 0.5 : i, e: k === 'am' ? i + 0.5 : i + 1, kind: 'leave', type: ty, half: k !== 'full',
+          label: calc.AWAY_SHORT[ty] + (k === 'full' ? '' : ' · ' + calc.LEAVE_LABEL[k]) });
       }
     });
     return out;
@@ -3961,8 +3994,12 @@
 
   var view = {
     oneOffError: null,     // why the last one-off holiday was refused (US-14)
-    addError: null         // why the last "Add resource" was refused
+    addError: null,        // why the last "Add resource" was refused
+    awayType: 'leave'      // Mark as: the kind the next leave-grid clicks enter (FR-30, v0.25)
   };
+
+  /** Mark as starts at Leave each time the tab is opened (FR-30). */
+  tab.onEnter = function () { view.awayType = 'leave'; };
 
   function S() { return SCP.state; }
   function cfg() { return SCP.state.config; }
@@ -4187,6 +4224,7 @@
       var hols = {};
       calc.sprintHolidays(r.location, cfg(), p).forEach(function (h) { hols[h.date] = h.name; });
       var total = 0;
+      var byType = { leave: 0, training: 0, travel: 0 };
       var cells = days.map(function (d) {
         var when = calc.fmtDay(d);
         if (hols[d]) {
@@ -4194,22 +4232,41 @@
             '" aria-label="' + ui.esc(r.name + ', ' + when + ': office holiday') + '">HOL</button>';
         }
         var k = calc.leaveKind(p, r.id, d);
-        total += calc.leaveOn(p, r.id, d);
+        var on = calc.leaveOn(p, r.id, d);
+        var ty = k ? calc.awayType(p, r.id, d) : null;
+        total += on;
+        if (on) { byType[ty] += on; }
         var label = k ? calc.LEAVE_LABEL[k] : '';
-        return '<button type="button" class="scp-leave' + (k ? ' is-' + k : '') + '" data-act="leave" data-id="' + ui.esc(r.id) +
-          '" data-date="' + d + '" data-focus="leave-' + ui.esc(r.id) + '-' + d + '" aria-label="' + ui.esc(r.name + ', ' + when + ': ' + (label || 'working')) + '">' +
-          label + '</button>';
+        // Training and travel say their kind in words as well as colour (FR-30, v0.25).
+        var kindTag = ty && ty !== 'leave' ? '<span class="scp-leave__kind">' + calc.AWAY_SHORT[ty] + '</span>' : '';
+        return '<button type="button" class="scp-leave' + (k ? ' is-' + k : '') + (ty && ty !== 'leave' ? ' is-' + ty : '') + '" data-act="leave" data-id="' + ui.esc(r.id) +
+          '" data-date="' + d + '" data-away="' + (ty || '') + '" data-focus="leave-' + ui.esc(r.id) + '-' + d + '" aria-label="' +
+          ui.esc(r.name + ', ' + when + ': ' + (label ? calc.AWAY_NAME[ty] + ', ' + label : 'working')) + '">' +
+          kindTag + '<span class="scp-leave__part">' + label + '</span></button>';
       }).join('');
+      // Total days away, split by kind once a day is not plain leave (FR-30, US-13 AC-9).
+      var kinds = calc.AWAY_TYPES.filter(function (t) { return byType[t]; });
+      var split = kinds.length > 1 || (kinds.length === 1 && kinds[0] !== 'leave')
+        ? '<span class="scp-grid__split scp-muted" data-test="leave-split">' +
+          kinds.map(function (t) { return t + ' ' + calc.fmt1(byType[t]).replace(/\.0$/, ''); }).join(' · ') + '</span>' : '';
       return '<div class="scp-grid__row" data-test="leave-row" data-id="' + ui.esc(r.id) + '">' +
         '<span class="scp-grid__name">' + ui.esc(r.name) + (r.location ? ' <span class="scp-muted">· ' + ui.esc(locationName(r.location)) + '</span>' : '') + '</span>' +
-        cells + '<b class="num" data-test="leave-total">' + calc.fmt1(total) + '</b></div>';
+        cells + '<span class="num scp-grid__total"><b data-test="leave-total">' + calc.fmt1(total) + '</b>' + split + '</span></div>';
     }).join('');
-    var cols = 'grid-template-columns: var(--scp-leave-name, 170px) repeat(' + days.length + ', minmax(var(--scp-leave-day, 54px), 1fr)) 80px';
+    var cols = 'grid-template-columns: var(--scp-leave-name, 170px) repeat(' + days.length + ', minmax(var(--scp-leave-day, 54px), 1fr)) 96px';
     return '<section class="scp-card" data-test="leave">' +
-      '<div class="scp-card__head"><div><h2>Leave</h2><div class="scp-muted">Click a day: free → Full day → Morning → Afternoon → free. Office holidays are locked.</div></div>' +
-      '<div class="scp-legend"><span><i class="scp-sw scp-sw--full"></i>Full day</span><span><i class="scp-sw scp-sw--am"></i>Morning</span><span><i class="scp-sw scp-sw--pm"></i>Afternoon</span><span><i class="scp-sw scp-sw--hol"></i>Office holiday</span></div></div>' +
+      '<div class="scp-card__head"><div><h2>Leave</h2><div class="scp-muted">Choose what to mark, then click a day: free → Full day → Morning → Afternoon → free. Office holidays are locked.</div></div>' +
+      '<div class="scp-legend"><span><i class="scp-sw scp-sw--full"></i>Full day</span><span><i class="scp-sw scp-sw--am"></i>Morning</span><span><i class="scp-sw scp-sw--pm"></i>Afternoon</span>' +
+      '<span><i class="scp-sw scp-sw--training"></i>Training</span><span><i class="scp-sw scp-sw--travel"></i>Office travel</span><span><i class="scp-sw scp-sw--hol"></i>Office holiday</span></div></div>' +
+      // Mark as: the kind the next clicks enter (FR-30, US-13 AC-6, v0.25).
+      '<div class="scp-markas" role="radiogroup" aria-label="Mark as" data-test="mark-as"><span class="scp-label">Mark as</span>' +
+      calc.AWAY_TYPES.map(function (t) {
+        var on = view.awayType === t;
+        return '<button type="button" role="radio" aria-checked="' + on + '" class="scp-markas__opt scp-markas__opt--' + t + (on ? ' is-on' : '') +
+          '" data-act="mark-as" data-type="' + t + '" data-focus="mark-as-' + t + '">' + calc.AWAY_NAME[t] + '</button>';
+      }).join('') + '</div>' +
       '<div class="scp-scroll"><div class="scp-grid">' +
-      '<div class="scp-grid__row scp-grid__head" style="' + cols + '"><span></span>' + head + '<span class="num">Leave days</span></div>' +
+      '<div class="scp-grid__row scp-grid__head" style="' + cols + '"><span></span>' + head + '<span class="num">Days away</span></div>' +
       rows.replace(/class="scp-grid__row" data-test="leave-row"/g, 'class="scp-grid__row" style="' + cols + '" data-test="leave-row"') +
       '</div></div></section>';
   }
@@ -4289,16 +4346,27 @@
     p.resources = p.resources.filter(function (r) { return r.id !== id; });
     if (p.removed.indexOf(id) === -1) { p.removed.push(id); }
     delete p.leave[id];
+    if (p.awayType) { delete p.awayType[id]; }
     changed();
   }
 
-  /** Free -> Full day -> Morning -> Afternoon -> free (FR-30, US-13 AC-1). */
+  /**
+   * Free -> Full day -> Morning -> Afternoon -> free (FR-30, US-13 AC-1), in the
+   * kind chosen in Mark as; a day of another kind starts again at Full day in the
+   * chosen kind (US-13 AC-8). The kind sits in plan.awayType; leave is not stored.
+   */
   var NEXT_LEAVE = { none: 1, full: 'am', am: 'pm', pm: null };
   function cycleLeave(id, date) {
     var p = plan();
     var l = p.leave[id] || (p.leave[id] = {});
-    var next = NEXT_LEAVE[calc.leaveKind(p, id, date) || 'none'];
+    var now = calc.leaveKind(p, id, date);
+    var want = view.awayType;
+    var next = now && calc.awayType(p, id, date) !== want ? 1 : NEXT_LEAVE[now || 'none'];
+    var types = p.awayType || (p.awayType = {});
+    var mine = types[id] || (types[id] = {});
     if (next) { l[date] = next; } else { delete l[date]; }
+    if (next && want !== 'leave') { mine[date] = want; } else { delete mine[date]; }
+    if (!Object.keys(mine).length) { delete types[id]; }
     changed();
   }
 
@@ -4345,6 +4413,9 @@
     var p = plan();
     if (act === 'leave') {
       cycleLeave(id, el.getAttribute('data-date'));
+    } else if (act === 'mark-as') {
+      view.awayType = el.getAttribute('data-type');
+      setTimeout(function () { SCP.app.render(); }, 0);
     } else if (act === 'confirm') {
       find(p.resources, id).notInTeam = false;
       if (p.team.indexOf(id) === -1) { p.team.push(id); }
@@ -4483,7 +4554,7 @@
         '<span class="scp-stat__note">Dev ' + ui.esc(remainingText(t.remainingDev, false)) + ' · BA ' + ui.esc(remainingText(t.remainingBa, false)) + '</span></div>' +
       '</div>' +
       '<p class="scp-strip__foot scp-muted" data-test="excludes">Net capacity already excludes: office holidays ' + plain(t.holidays) +
-        ' · personal leave ' + plain(t.leave) + ' · ceremonies ' + ui.esc(cfg().ceremonyPct) + '% ' + plain(t.ceremonies) +
+        ' · leave, training & travel ' + plain(t.leave) + ' · ceremonies ' + ui.esc(cfg().ceremonyPct) + '% ' + plain(t.ceremonies) +
         ' · availability ' + plain(t.availabilityLoss) + ' MD.</p>' +
       '</section>';
   }
@@ -4814,7 +4885,8 @@
   function laneHtml(cal, lane, cards, absences, extraCls) {
     var n = cal.dates.length;
     var shades = (absences || []).map(function (a) {
-      return '<div class="scp-shade scp-shade--' + a.kind + (a.half ? ' scp-shade--half' : '') + '" style="' + cols(a.s, a.e) + '">' + ui.esc(a.label) + '</div>';
+      return '<div class="scp-shade scp-shade--' + a.kind + (a.type && a.type !== 'leave' ? ' scp-shade--' + a.type : '') + (a.half ? ' scp-shade--half' : '') +
+        '" data-away="' + ui.esc(a.type || '') + '" style="' + cols(a.s, a.e) + '">' + ui.esc(a.label) + '</div>';
     }).join('') + '<div class="scp-shade scp-shade--after" style="' + cols(cal.W, n) + '"></div>';
     var html = cards.map(function (k) {
       return k.parts.map(function (p, i) { return cardHtml(k, p, i, k.parts.length); }).join('');
@@ -5376,7 +5448,7 @@
           (c.unassigned > 0 ? f1(c.unassigned) + ' MD not yet on a person' : 'all on a person') + '</small></div>' +
         '<div class="scpv-tile scpv-tile--rem' + (over ? ' scpv-tile--over' : '') + '" data-test="view-remaining"><span>Remaining capacity</span><b>' + remText(c.remaining) + ' MD</b><small>Dev ' +
           remText(c.dev.remaining) + ' · BA ' + remText(c.ba.remaining) + '</small></div></div>' +
-        '<p class="scpv-note" data-test="view-excludes">Net capacity already excludes: office holidays ' + f1(x.holidays) + ' · personal leave ' + f1(x.leave) +
+        '<p class="scpv-note" data-test="view-excludes">Net capacity already excludes: office holidays ' + f1(x.holidays) + ' · time away ' + f1(x.leave) +
           ' · ceremonies ' + esc(x.ceremonyPct) + '% ' + f1(x.ceremonies) + ' · availability ' + f1(x.availability) + ' MD.</p>' +
         '<div class="scpv-scroll"><table class="scpv-table" data-test="view-captable"><thead><tr><th>Resource</th><th>Role</th><th>Location</th><th class="num">Net MD</th><th class="num">Work assigned</th><th class="num">Remaining</th></tr></thead>' +
         '<tbody>' + rows + '</tbody><tfoot><tr><th scope="row" colspan="3">Sprint total</th><td class="num">' + f1(c.net) + '</td><td class="num">' + f1(c.assigned) +
@@ -6214,6 +6286,7 @@
 
   app.setTab = function (id) {
     if (!app.isSettingsTab(id) && !app.tabsOpen()) { return; }
+    if (state.tab !== id && SCP.tabs[id] && SCP.tabs[id].onEnter) { SCP.tabs[id].onEnter(); }
     state.tab = id;
     app.notice('', '');
     app.render();

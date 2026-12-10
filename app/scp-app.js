@@ -381,6 +381,7 @@
 
   app.setTab = function (id) {
     if (!app.isSettingsTab(id) && !app.tabsOpen()) { return; }
+    if (state.tab !== id && SCP.tabs[id] && SCP.tabs[id].onEnter) { SCP.tabs[id].onEnter(); }
     state.tab = id;
     app.notice('', '');
     app.render();

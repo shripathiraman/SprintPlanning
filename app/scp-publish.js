@@ -247,7 +247,7 @@
           (c.unassigned > 0 ? f1(c.unassigned) + ' MD not yet on a person' : 'all on a person') + '</small></div>' +
         '<div class="scpv-tile scpv-tile--rem' + (over ? ' scpv-tile--over' : '') + '" data-test="view-remaining"><span>Remaining capacity</span><b>' + remText(c.remaining) + ' MD</b><small>Dev ' +
           remText(c.dev.remaining) + ' · BA ' + remText(c.ba.remaining) + '</small></div></div>' +
-        '<p class="scpv-note" data-test="view-excludes">Net capacity already excludes: office holidays ' + f1(x.holidays) + ' · personal leave ' + f1(x.leave) +
+        '<p class="scpv-note" data-test="view-excludes">Net capacity already excludes: office holidays ' + f1(x.holidays) + ' · time away ' + f1(x.leave) +
           ' · ceremonies ' + esc(x.ceremonyPct) + '% ' + f1(x.ceremonies) + ' · availability ' + f1(x.availability) + ' MD.</p>' +
         '<div class="scpv-scroll"><table class="scpv-table" data-test="view-captable"><thead><tr><th>Resource</th><th>Role</th><th>Location</th><th class="num">Net MD</th><th class="num">Work assigned</th><th class="num">Remaining</th></tr></thead>' +
         '<tbody>' + rows + '</tbody><tfoot><tr><th scope="row" colspan="3">Sprint total</th><td class="num">' + f1(c.net) + '</td><td class="num">' + f1(c.assigned) +

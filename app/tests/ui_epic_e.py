@@ -126,7 +126,7 @@ def _(app):
     check(app.page.locator("[data-lane=lorenzo] .scp-shade--hol").count() == 0, "Luxembourg has no Pongal")
     marc = app.page.eval_on_selector_all("[data-lane=marc] .scp-shade--leave", "e => e.map(x => x.innerText)")
     karthik = app.page.eval_on_selector_all("[data-lane=karthik] .scp-shade--leave", "e => e.map(x => x.innerText)")
-    check(marc == ["Full day", "Full day"] and karthik == ["Morning"], (marc, karthik))
+    check(marc == ["Leave", "Leave"] and karthik == ["Leave · Morning"], (marc, karthik))   # labelled by kind (FR-20, v0.25)
 
 
 @test("US-13 AC-5 Afternoon off in Tab 3: the Tab 5 card runs through the morning, stops at midday, resumes next morning")
@@ -140,7 +140,7 @@ def _(app):
     total = app.page.inner_text("[data-test=leave-row][data-id=gabriela] [data-test=leave-total]")
     check(total == "1.5", "0.5 + the full day on 19 Jan: " + total)
     app.tab(CALENDAR)
-    check(app.page.eval_on_selector_all("[data-lane=gabriela] .scp-shade--leave", "e => e.map(x => x.innerText)") == ["Afternoon", "Full day"], "shades")
+    check(app.page.eval_on_selector_all("[data-lane=gabriela] .scp-shade--leave", "e => e.map(x => x.innerText)") == ["Leave · Afternoon", "Leave"], "shades")   # labelled by kind (FR-20, v0.25)
     check((span(app, "NWD-421|ba", 0), span(app, "NWD-421|ba", 1)) == ((39, 76), (81, 100)), (span(app, "NWD-421|ba", 0), span(app, "NWD-421|ba", 1)))
     check(app.page.inner_text(card(app, "NWD-421|ba", 0)).endswith("BA \u00b7 3.2 \u00b7 1/2"), app.page.inner_text(card(app, "NWD-421|ba", 0)))
 

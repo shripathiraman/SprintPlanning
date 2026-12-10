@@ -32,7 +32,7 @@ def _(app):
     published(app)
     cap = app.text("[data-test=view-capacity]")
     for want in ["56.9 MD", "48.0 MD", "1.2 MD not yet on a person", "8.9 MD", "Dev 4.7 · BA 4.2",
-                 "Net capacity already excludes: office holidays 2.0 · personal leave 3.5 · ceremonies 15% 10.4 · availability 2.2 MD."]:
+                 "Net capacity already excludes: office holidays 2.0 · time away 3.5 · ceremonies 15% 10.4 · availability 2.2 MD."]:
         check(want in cap, "missing " + want)
     marc = app.page.inner_text("[data-test=view-captable] tr[data-person=Marc]")
     check("8.8" in marc and "10.8 · 122%" in marc and "Over by 2.0" in marc and "Luxembourg" in marc, marc)
