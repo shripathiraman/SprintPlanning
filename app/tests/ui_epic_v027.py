@@ -58,7 +58,8 @@ def download(app):
     with app.page.expect_download() as d:
         app.page.click("[data-act=email-download]")
     dl = d.value
-    raw = open(dl.path(), "rb").read()
+    with open(dl.path(), "rb") as f:
+        raw = f.read()
     return dl.suggested_filename, raw, email.message_from_bytes(raw, policy=email.policy.default)
 
 
