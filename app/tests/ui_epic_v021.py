@@ -27,6 +27,7 @@ def mapped(pid, name, role, location, alloc=100):
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     fetched(app)
+    app.section("members")
     roles = app.page.eval_on_selector("[data-act=member-role]", "s => [...s.options].map(o => o.text)")
     check(roles == ["Dev", "BA", "Both"], roles)
     locs = app.page.eval_on_selector("[data-act=member-loc]", "s => [...s.options].map(o => o.text)")

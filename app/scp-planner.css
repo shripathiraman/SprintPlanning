@@ -222,6 +222,46 @@
 #scp-root .scp-sprints, #scp-modal .scp-sprints { margin-top: 12px; font-size: 13px; }
 #scp-root .scp-sprints summary, #scp-modal .scp-sprints summary { cursor: pointer; color: #344054; }
 
+/* ---- Accordion sections of Config and JIRA Mapping (FR-41) -------------- */
+
+#scp-root .scp-acc__head, #scp-modal .scp-acc__head { cursor: pointer; margin-bottom: 0; flex-wrap: nowrap; }
+#scp-root .scp-acc.is-open .scp-acc__head, #scp-modal .scp-acc.is-open .scp-acc__head { margin-bottom: 14px; }
+#scp-root .scp-acc__h, #scp-modal .scp-acc__h { flex: 1 1 auto; min-width: 0; margin: 0; }
+#scp-root .scp-acc__toggle, #scp-modal .scp-acc__toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#scp-root .scp-acc__title, #scp-modal .scp-acc__title { font-size: 17px; font-weight: 600; white-space: nowrap; }
+#scp-root .scp-acc__sum, #scp-modal .scp-acc__sum { font-size: 13px; font-weight: 400; color: var(--scp-muted); min-width: 0; overflow-wrap: anywhere; }
+#scp-root .scp-acc__side, #scp-modal .scp-acc__side { display: inline-flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+#scp-root .scp-acc__arrow, #scp-modal .scp-acc__arrow {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--scp-muted);
+  border-bottom: 2px solid var(--scp-muted);
+  transform: rotate(-45deg);   /* points right: closed */
+  margin: 0 4px;
+  transition: transform .15s;
+}
+#scp-root .scp-acc.is-open .scp-acc__arrow, #scp-modal .scp-acc.is-open .scp-acc__arrow { transform: rotate(45deg); }   /* points down: open */
+#scp-root .scp-acc__note, #scp-modal .scp-acc__note { margin: -6px 0 12px; }
+#scp-root .scp-acc__body[hidden], #scp-modal .scp-acc__body[hidden] { display: none; }   /* a closed section shows its header only */
+/* Narrow planner: the summary goes under the title, header buttons wrap under it (FR-41). */
+@container scp (max-width: 520px) {
+  #scp-root .scp-acc__head, #scp-modal .scp-acc__head { flex-wrap: wrap; }
+  #scp-root .scp-acc__toggle, #scp-modal .scp-acc__toggle { flex-direction: column; align-items: flex-start; }
+}
+
 /* ---- Locations (US-06) -------------------------------------------------- */
 
 #scp-root .scp-loc, #scp-modal .scp-loc { border: 1px solid var(--scp-line); border-radius: 10px; margin-bottom: 10px; }

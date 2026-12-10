@@ -391,6 +391,7 @@ def _(app):
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     fetched(app)
+    app.section("members")
     find(app, "mar")
     res = app.page.eval_on_selector_all("[data-act=member-pick]", "bs => bs.map(b => b.innerText.replace(/\\s+/g, ' ').trim())")
     check(res == ["Marc marc", "Marco Rossi marco"], res)
@@ -405,6 +406,7 @@ def _(app):
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     fetched(app)
+    app.section("members")
     f = "[data-act=member-alloc]"
     attrs = app.page.eval_on_selector(f, "e => [e.type, e.value, e.min, e.max, e.step]")
     check(attrs == ["number", "100", "5", "100", "5"], attrs)
@@ -440,6 +442,7 @@ def _(app):
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     fetched(app)
+    app.section("members")
     add(app, "Squad Orion", "marc", "Marc", 50)
     add(app, "Squad Vega", "marc", "Marc", 75)
     err = app.text("[data-test=member-error]")
@@ -461,6 +464,7 @@ def _(app):
     cfg["jira"]["release"] = {"id": "10012", "name": "2027.02", "date": ""}
     app.open("ok", attachments=att("scp-config.json", cfg))
     fetched(app)
+    app.section("members")
     add(app, "Squad Orion", "marc", "Marc", 100)
     add(app, "Squad Orion", "priya", "Priya", 100)
     app.page.click("[data-act=member-del][data-team='Squad Orion'][data-id=marc]")
@@ -480,6 +484,7 @@ def _(app):
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     fetched(app)
+    app.section("boards")
     app.page.select_option("[data-act=board-add][data-team='Squad Orion']", "43")
     app.settle(500)
     chips = app.page.eval_on_selector_all("[data-test=board-row][data-team='Squad Orion'] [data-test=board-chip]",
@@ -493,6 +498,7 @@ def _(app):
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     fetched(app)
+    app.section("boards")
     vega = app.page.eval_on_selector("[data-act=board-add][data-team='Squad Vega']", "s => [...s.options].map(o => o.text)")
     check("NWD Scrum board" not in vega and "NWD Payments board" in vega, vega)
     app.page.select_option("[data-act=board-add][data-team='Squad Vega']", "44")

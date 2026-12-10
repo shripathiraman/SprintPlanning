@@ -154,6 +154,13 @@ class App:
         """Open the JIRA Mapping tab (connection, project, fields, members, boards)."""
         self.tab("1 · JIRA Mapping")
 
+    def section(self, sid):
+        """Open a Config or JIRA Mapping accordion section if it is closed (FR-41)."""
+        sel = "[data-section='%s']" % sid
+        if "is-open" not in (self.page.get_attribute(sel, "class") or ""):
+            self.page.click(sel + " [data-act=sec-toggle]")
+            self.settle()
+
     def settle(self, ms=150):
         self.page.wait_for_timeout(ms)
 

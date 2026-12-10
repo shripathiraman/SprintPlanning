@@ -15,8 +15,8 @@ from fixtures import att, saved_config
 @test("Config v0.11 Three cards only: Story Points to Man-days, Team rules, Locations; no Jira cards")
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
-    heads = app.page.eval_on_selector_all(".scp-body .scp-card h2", "hs => hs.map(h => h.textContent)")
-    check(sorted(heads) == sorted(["Team rules", "Locations & office holidays", "Story Points \u2192 Man-Days"]), heads)
+    heads = app.page.eval_on_selector_all(".scp-body .scp-card .scp-acc__title", "hs => hs.map(h => h.textContent)")
+    check(heads == ["Team rules", "Locations & office holidays", "Story Points \u2192 Man-Days"], heads)   # in this order (FR-41)
     for sel in ["[data-test=conn-status]", "[data-act=project-key]", "[data-test=field-mapping]", "[data-act=board]", "[data-act=team]"]:
         check(app.page.locator(sel).count() == 0, sel + " is not on Config any more")
     check("One set for every team" in app.text(".scp-body"), "team rules apply to every team")

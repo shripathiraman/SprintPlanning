@@ -1,9 +1,10 @@
 /*
  * scp-tab-mapping.js — Sprint Capacity Planner · JIRA Mapping tab (US-01 to US-03, US-25 to US-27)
  *
- * Five cards, in this order (PRD v0.11):
+ * The Jira connection card, always shown, then four accordion sections in
+ * this order (PRD v0.11; sections, order and names from PRD v0.24 FR-41, US-32):
  *   Jira connection test (FR-1)
- *   Project & team: project key + Fetch from Jira, issue types to plan, release (FR-2, FR-3, FR-33)
+ *   Project & Release: project key + Fetch from Jira, issue types to plan, release (FR-2, FR-3, FR-33)
  *   Field mapping with type check (FR-4)
  *   Team members with allocation, at most 100% per person across teams (FR-34)
  *   Team & board mapping, a board belongs to one team (FR-35)
@@ -442,7 +443,67 @@
       '</div></div></section>';
   }
 
-  /* --- US-02 / US-25 Project & team -------------------------------- */
+  /* --- FR-41 Section summaries and problems -------------------------- */
+
+  /** People over 100% across teams (FR-34). */
+  function overAllocated() {
+    var people = {};
+    cfg().teams.forEach(function (t) {
+      t.members.forEach(function (m) { people[m.id] = (people[m.id] || 0) + m.alloc; });
+    });
+    return Object.keys(people).some(function (id) { return people[id] > 100; });
+  }
+
+  /** One line per section, read from the values on screen, saved or not (FR-41). */
+  var summary = tab.summary = {
+    project: function () {
+      var jc = cfg().jira;
+      if (!jc.projectKey) { return 'not set'; }
+      var n = jc.issueTypes.length;
+      return jc.projectKey + ' · ' + (jc.release ? 'release ' + jc.release.name : 'release not set') + ' · ' + n + ' issue type' + (n === 1 ? '' : 's');
+    },
+    fields: function () {
+      var n = ROLES.filter(function (r) { return !!cfg().fields[r.key]; }).length;
+      return n + ' of ' + ROLES.length + ' fields mapped';
+    },
+    members: function () {
+      var teams = cfg().teams.filter(function (t) { return t.members.length; });
+      if (!teams.length) { return 'not set'; }
+      var n = teams.reduce(function (a, t) { return a + t.members.length; }, 0);
+      return teams.length + ' team' + (teams.length === 1 ? '' : 's') + ' · ' + n + ' member' + (n === 1 ? '' : 's');
+    },
+    boards: function () {
+      var teams = cfg().teams.filter(function (t) { return t.boards && t.boards.length; });
+      if (!teams.length) { return 'not set'; }
+      var n = teams.reduce(function (a, t) { return a + t.boards.length; }, 0);
+      return teams.length + ' team' + (teams.length === 1 ? '' : 's') + ' · ' + n + ' board' + (n === 1 ? '' : 's');
+    }
+  };
+
+  /** Sections holding a value that blocks Save, or a required value that is missing (FR-41). */
+  var attention = tab.attention = {
+    project: function () {
+      var jc = cfg().jira;
+      return tab.isStale() || !!view.projectError || (!!jc.projectKey && (!jc.issueTypes.length || !jc.release));
+    },
+    fields: function () {
+      return ROLES.some(function (r) {
+        var m = cfg().fields[r.key];
+        var f = m && J().fields.filter(function (x) { return x.id === m.id; })[0];
+        return !!(f && !typeOk(r.key, f));
+      });
+    },
+    members: function () {
+      return tab.isStale() || overAllocated() ||
+        cfg().teams.some(function (t) { return t.members.some(function (m) { return !tab.locationName(m.location); }); });
+    },
+    boards: function () { return tab.isStale(); }
+  };
+
+  /** JIRA Mapping's sections in page order; the Jira connection card is not one (FR-41). */
+  tab.SECTIONS = ['project', 'fields', 'members', 'boards'];
+
+  /* --- US-02 / US-25 Project & Release ----------------------------- */
 
   function fmtRelease(r) {
     return r.name + ' · ' + (r.date ? 'release ' + SCP.calc.fmtDay(r.date) + ' ' + r.date.slice(0, 4) : 'no date');
@@ -498,10 +559,10 @@
         (J().boards.length || J().teams.length ? ' · ' + J().issueTypes.length + ' issue types, ' + J().releases.length + ' releases, ' +
           J().teams.length + ' teams, ' + J().boards.length + ' boards fetched' : '') + '</div>';
     }
-    return '<section class="scp-card' + (stale ? ' is-stale' : '') + '" data-test="project-card">' +
-      '<div class="scp-card__head"><h2>Project &amp; team</h2>' +
-      (J().loading.project ? '<span class="scp-muted">Loading from Jira…</span>' : '') + '</div>' +
-      '<div class="scp-field"><span>Project key</span><div class="scp-inline">' +
+    return ui.section({ id: 'project', title: 'Project &amp; Release', label: 'Project and Release', summary: summary.project(), attention: attention.project(),
+      open: ui.sectionOpen('project', true), cls: stale ? 'is-stale' : '', attrs: ' data-test="project-card"',
+      actions: J().loading.project ? '<span class="scp-muted">Loading from Jira…</span>' : '',
+      body: '<div class="scp-field"><span>Project key</span><div class="scp-inline">' +
       '<input class="scp-input scp-input--key" data-act="project-key" data-focus="project-key" value="' + ui.esc(typed) + '" placeholder="e.g. NWD"' +
       ' autocomplete="off" spellcheck="false" aria-label="Jira project key"' + (on ? '' : ' disabled') + '>' +
       '<button type="button" class="scp-btn" data-act="fetch"' + (on && typed && !J().loading.project ? '' : ' disabled') + '>Fetch from Jira</button>' +
@@ -512,8 +573,7 @@
       (types.length ? '<div class="scp-hint ' + (onCount ? 'scp-muted' : 'scp-bad') + '" data-test="types-msg">' +
         (onCount ? onCount + ' of ' + types.length + ' on: ' + ui.esc(jc.issueTypes.join(', ')) + '.' : 'Switch on at least one issue type: Save is blocked while none is on.') +
         '</div>' : '') + '</fieldset>' +
-      renderRelease(dis) +
-      '</section>';
+      renderRelease(dis) });
   }
 
   /* --- US-03 Field mapping ----------------------------------------- */
@@ -551,9 +611,10 @@
         '<td>' + (kind === null ? '' : '<span class="scp-tag">' + (kind ? 'Custom' : 'Standard') + '</span>') + '</td>' +
         '<td>' + check + '</td></tr>';
     }).join('');
-    return '<section class="scp-card"><div class="scp-card__head"><h2>Field mapping</h2></div>' +
-      '<div class="scp-scroll"><table class="scp-table" data-test="field-mapping"><thead><tr><th>Planner role</th><th>Jira field</th><th>Type</th><th>Kind</th><th>Check</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table></div></section>';
+    return ui.section({ id: 'fields', title: 'Field mapping', label: 'Field mapping', summary: summary.fields(), attention: attention.fields(),
+      open: ui.sectionOpen('fields', false),
+      body: '<div class="scp-scroll"><table class="scp-table" data-test="field-mapping"><thead><tr><th>Planner role</th><th>Jira field</th><th>Type</th><th>Kind</th><th>Check</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' });
   }
 
   /* --- US-26 Team members ------------------------------------------- */
@@ -620,10 +681,10 @@
         '<div class="scp-teamlist__head"><b>' + ui.esc(t.name) + '</b><span class="scp-muted">' + t.members.length + ' member' + (t.members.length === 1 ? '' : 's') + '</span></div>' +
         '<ul class="scp-members">' + rows + '</ul></div>';
     }).join('');
-    return '<section class="scp-card" data-test="members-card">' +
-      '<div class="scp-card__head"><h2>Team members</h2><span class="scp-muted">Teams found on ' + ui.esc(cfg().jira.projectKey || 'the project') + '’s open tickets</span></div>' +
-      form + (lists || '<div class="scp-muted">No members yet. Pick a team, find a person and set their allocation.</div>') +
-      '</section>';
+    return ui.section({ id: 'members', title: 'Team members', label: 'Team members', summary: summary.members(), attention: attention.members(),
+      open: ui.sectionOpen('members', false), attrs: ' data-test="members-card"',
+      body: '<div class="scp-hint scp-muted scp-acc__note">Teams found on ' + ui.esc(cfg().jira.projectKey || 'the project') + '’s open tickets</div>' +
+      form + (lists || '<div class="scp-muted">No members yet. Pick a team, find a person and set their allocation.</div>') });
   }
 
   /* --- US-27 Team & board mapping ----------------------------------- */
@@ -648,11 +709,11 @@
         free.map(function (b) { return '<option value="' + ui.esc(b.id) + '">' + ui.esc(b.name) + '</option>'; }).join('') +
         '</select></div></div>';
     }).join('');
-    return '<section class="scp-card" data-test="boards-card">' +
-      '<div class="scp-card__head"><h2>Team &amp; board mapping</h2><span class="scp-muted">A board belongs to one team</span></div>' +
+    return ui.section({ id: 'boards', title: 'Team &amp; board mapping', label: 'Team and board mapping', summary: summary.boards(), attention: attention.boards(),
+      open: ui.sectionOpen('boards', false), attrs: ' data-test="boards-card"',
+      body: '<div class="scp-hint scp-muted scp-acc__note">A board belongs to one team</div>' +
       (rows || '<div class="scp-muted">Fetch a project to map its boards to its teams.</div>') +
-      '<div class="scp-hint scp-muted">Each team’s future sprints in Sprint Tickets come from its own boards only. A team with no board can’t be planned.</div>' +
-      '</section>';
+      '<div class="scp-hint scp-muted">Each team’s future sprints in Sprint Tickets come from its own boards only. A team with no board can’t be planned.</div>' });
   }
 
   tab.render = function (head, body) {
@@ -822,6 +883,7 @@
   }
 
   function bind(body) {
+    ui.bindSections(body);
     body.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target.getAttribute('data-act') === 'project-key') {
         e.preventDefault();
