@@ -18,13 +18,13 @@ import urllib.parse
 from fixtures import att, last_plan, saved_config
 from uitest import check, run, test
 
-TICKETS = "1 · Sprint Tickets"
-CALENDAR = "4 · Planning Calendar"
+TICKETS = "2 · Sprint Tickets"
+CALENDAR = "5 · Planning Calendar"
 CONFLUENCE = "harness-confluence.html"
 
 
 def saved(app):
-    """A saved Sprint 26 plan (the design sprint), opened on Tab 1."""
+    """A saved Sprint 26 plan (the design sprint), opened on Tab 2."""
     a = att("scp-config.json", saved_config())
     a.update(att("scp-plan.json", last_plan()))      # the Sprint 25 plan, closed when Sprint 26 opens
     app.open("ok", attachments=a)
@@ -45,7 +45,7 @@ def posts(app, part):
 def as_attachments(app, settings=None, wait=True):
     """Re-open the page with the planner's files served as attachments of the page, as on Confluence."""
     q = "" if settings is None else "?settings=" + urllib.parse.quote(settings)
-    app.reload(wait_connected=wait, page=CONFLUENCE + q) if wait else app.page.goto(app.base + "/tests/" + CONFLUENCE + q)
+    app.reload(wait_connected=wait, page=CONFLUENCE + q) if wait else (app.leave_quietly(), app.page.goto(app.base + "/tests/" + CONFLUENCE + q))
 
 
 # ---- 1. XSRF header ------------------------------------------------------------------
@@ -98,6 +98,7 @@ def _(app):
     urls = app.page.evaluate("() => window.SCP.loader.urls")
     check(urls == ["/download/attachments/900001/scp-planner.css?api=v2&v=3",
                    "/download/attachments/900001/scp-planner.js?api=v2&v=7"], urls)
+    app.mapping()
     check("Connected as" in app.text("[data-test=conn-status]"), "the planner started")
 
 
@@ -157,7 +158,7 @@ def with_rules(app, css):
 @test("RI-3 Inside Confluence's #main-content.wiki-content, page rules (element, class, ID, !important fonts) do not change the planner")
 def _(app):
     saved(app)
-    app.tab("2 · Resources & Leave")
+    app.tab("3 · Resources & Leave")
     app.page.evaluate(WRAP)
     clean = looks(app)
     check("missing" not in clean.values(), clean)
@@ -189,6 +190,8 @@ def _(app):
     as_attachments(app, settings='{ "jiraServer": "jira.northwind.example", "page": "" }')
     check(app.page.evaluate("() => window.SCP.settings.jiraServer") == "jira.northwind.example", "setting read")
     as_attachments(app, settings='{ "jiraServer": "jira.other.example", "page": "" }', wait=False)
+    app.page.wait_for_selector(".scp-tab >> text=JIRA Mapping", timeout=8000)
+    app.mapping()
     app.page.wait_for_selector("[data-test=conn-status] >> text=No Jira link called", timeout=8000)
 
 
@@ -284,7 +287,7 @@ def _(app):
 @test("RI-7 OK in the dialog carries on: the location still in use is deleted")
 def _(app):
     saved(app)
-    app.tab("Config")
+    app.tab("0 · Config")
     n = app.state("S.config.locations.length")
     app.page.click("[data-act=loc-open][data-loc=lu]")
     app.on_dialog(accept=True)

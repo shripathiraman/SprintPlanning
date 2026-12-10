@@ -23,24 +23,6 @@
     return s.slice(0, end);
   }
 
-  /**
-   * Text without its <tags>, as Jira's value suggestions wrap the match in <b>.
-   * Same result as s.replace(/<[^>]*>/g, ''): a "<" with no ">" after it stays.
-   * An indexOf scan instead of that regex, which is slow on crafted input (Sonar ReDoS rule).
-   */
-  function stripTags(s) {
-    var out = '';
-    var i = 0;
-    while (i < s.length) {
-      var open = s.indexOf('<', i);
-      var close = open === -1 ? -1 : s.indexOf('>', open);
-      if (close === -1) { return out + s.slice(i); }
-      out += s.slice(i, open);
-      i = close + 1;
-    }
-    return out;
-  }
-
   var jira = SCP.jira = {};
 
   function settings() {
@@ -175,6 +157,13 @@
       if (st === 403 && !r.isJson) {
         throw new JiraError('proxyBlocked', 'Confluence refused to pass the call to Jira (HTTP 403)', { status: 403 });
       }
+      // A 400 is Jira's own answer (e.g. "The board does not support sprints"), JSON or not.
+      if (st === 400) {
+        var bb = r.isJson && r.body ? r.body : {};
+        var msg = (bb.errorMessages && bb.errorMessages.join(' ')) ||
+          (typeof r.body === 'string' ? r.body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '');
+        throw new JiraError('http', msg || 'Jira refused the request (HTTP 400)', { status: 400 });
+      }
       if (st >= 500 || (!r.isJson && st !== 404)) {
         throw new JiraError('unreachable', 'Jira did not answer through Confluence (HTTP ' + st + ')', { status: st });
       }
@@ -240,20 +229,81 @@
     return m ? 'cf[' + m[1] + ']' : fieldId;
   };
 
+  /** A Team field value as text: select lists give { value }, other team fields { name } or { title }. */
+  function teamText(v) {
+    if (v === null || v === undefined) { return ''; }
+    if (typeof v === 'string' || typeof v === 'number') { return String(v); }
+    if (Array.isArray(v)) { return v.length ? teamText(v[0]) : ''; }
+    return String(v.value || v.name || v.title || '');
+  }
+  jira.teamText = teamText;
+
   /**
-   * Values of the Team field (FR-2), read from Jira's JQL value suggestions,
-   * which only need Browse rights.
+   * Jira's own ID of a Team field value (PRD v0.16): the option ID of a select
+   * list, or the team ID of a Team field. '' when Jira gives only text.
    */
-  jira.teamValues = function (teamFieldId) {
-    return jira.get('/rest/api/2/jql/autocompletedata/suggestions?fieldName=' +
-      encodeURIComponent(jira.jqlName(teamFieldId)) + '&fieldValue=').then(function (r) {
-      var seen = {};
-      return ((r && r.results) || []).map(function (x) {
-        return stripTags(String(x.value || x.displayName || '')).replace(/^"|"$/g, '');
-      }).filter(function (v) {
-        if (!v || seen[v]) { return false; }
-        seen[v] = true;
-        return true;
+  function teamId(v) {
+    if (v === null || v === undefined || typeof v !== 'object') { return ''; }
+    if (Array.isArray(v)) { return v.length ? teamId(v[0]) : ''; }
+    return v.id !== undefined && v.id !== null ? String(v.id) : '';
+  }
+  jira.teamId = teamId;
+
+  /** Names to Jira IDs of the teams found by the last teamValues call. */
+  jira.teamIds = {};
+
+  /**
+   * Teams of a project (FR-34): the distinct values of the Team field on the
+   * project's open tickets. The field's own list holds every team in Jira, so
+   * it is not used. Reads at most 2,000 tickets, the Team field only.
+   */
+  jira.teamValues = function (teamFieldId, projectKey) {
+    var cf = jira.jqlName(teamFieldId);
+    var jql = 'project = ' + q(projectKey) + ' AND statusCategory != Done AND ' + cf + ' is not EMPTY';
+    var base = '/rest/api/2/search?jql=' + encodeURIComponent(jql) + '&fields=' + encodeURIComponent(teamFieldId);
+    var seen = {};
+    var teams = [];
+    jira.teamIds = {};
+    function next(startAt, guard) {
+      return jira.get(base + '&startAt=' + startAt + '&maxResults=100').then(function (r) {
+        var issues = (r && r.issues) || [];
+        issues.forEach(function (i) {
+          var v = (i.fields || {})[teamFieldId];
+          var t = teamText(v).trim();
+          if (t && !seen[t]) { seen[t] = true; teams.push(t); }
+          if (t && !jira.teamIds[t] && teamId(v)) { jira.teamIds[t] = teamId(v); }
+        });
+        var done = startAt + issues.length;
+        if (issues.length && done < ((r && r.total) || 0) && guard < 19) { return next(done, guard + 1); }
+        return teams.sort(function (a, b) { return a.localeCompare(b); });
+      });
+    }
+    return next(0, 0);
+  };
+
+  /**
+   * Releases to plan (FR-33): not released, dated today or later, or undated;
+   * soonest first, undated last. Overdue releases are left out.
+   */
+  jira.releases = function (projectKey, today) {
+    return jira.get('/rest/api/2/project/' + encodeURIComponent(projectKey) + '/versions').then(function (list) {
+      return (list || []).filter(function (v) {
+        return !v.released && !v.archived && (!v.releaseDate || v.releaseDate >= today);
+      }).map(function (v) {
+        return { id: String(v.id), name: v.name, date: v.releaseDate || '' };
+      }).sort(function (a, b) {
+        if (a.date && b.date) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.name.localeCompare(b.name)); }
+        if (a.date || b.date) { return a.date ? -1 : 1; }
+        return a.name.localeCompare(b.name);
+      });
+    });
+  };
+
+  /** Jira users matching a username (employee code) or a name (FR-34). */
+  jira.userSearch = function (text) {
+    return jira.get('/rest/api/2/user/search?username=' + encodeURIComponent(text) + '&maxResults=10').then(function (list) {
+      return (list || []).filter(function (u) { return u.active !== false; }).map(function (u) {
+        return { id: u.name || u.key, name: u.displayName || u.name };
       });
     });
   };
@@ -269,17 +319,58 @@
   }
 
   /**
-   * Tickets of a sprint, of the ticked issue types and the page's team
+   * Tickets of a sprint, of the ticked issue types and the planned team
    * (Integration Points). Resolves the raw Jira issues.
    */
-  jira.sprintIssues = function (sprintId, config) {
+  /** JQL of the sprint's tickets, as sent and as shown under the sprint table (FR-40). */
+  /** Issue types and team, shared by the sprint and backlog JQL. */
+  function baseJql(config, team) {
     var f = config.fields;
     var jql = 'issuetype in (' + config.jira.issueTypes.map(q).join(',') + ')';
-    if (f.team && config.jira.team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + q(config.jira.team); }
-    var wanted = ['summary', 'issuetype'];
-    ['dev', 'ba', 'sp', 'team'].forEach(function (k) { if (f[k]) { wanted.push(f[k].id); } });
+    if (f.team && team) { jql += ' AND ' + jira.jqlName(f.team.id) + ' = ' + jira.teamJqlValue(config, team); }
+    return jql;
+  }
+
+  /** Statuses left out of the sprint and the backlog (PRD v0.21). */
+  jira.EXCLUDED_STATUSES = ['UAT', 'Ready for Deployment', 'Done', 'Closed', 'Cancelled', 'On Hold'];
+  function statusJql() {
+    return 'status not in (' + jira.EXCLUDED_STATUSES.map(q).join(',') + ')';
+  }
+
+  /** Sprint tickets that are not in one of the excluded statuses. */
+  jira.sprintJql = function (config, team) {
+    return baseJql(config, team) + ' AND ' + statusJql();
+  };
+
+  /**
+   * The Team value in JQL (PRD v0.16): Jira's ID of the team, as saved with the
+   * team in the config or found by the last fetch; the name in quotes only
+   * when Jira has given no ID.
+   */
+  jira.teamJqlValue = function (config, team) {
+    var saved = (config.teams || []).filter(function (t) { return t.name === team; })[0];
+    var id = (saved && saved.jiraId) || jira.teamIds[team] || '';
+    if (!id) { return q(team); }
+    return /^\d+$/.test(id) ? id : q(id);
+  };
+
+  jira.sprintIssues = function (sprintId, config, team) {
+    var jql = jira.sprintJql(config, team);
     var base = '/rest/agile/1.0/sprint/' + encodeURIComponent(sprintId) + '/issue?jql=' + encodeURIComponent(jql) +
-      '&fields=' + encodeURIComponent(wanted.join(','));
+      '&fields=' + encodeURIComponent(wantedFields(config).join(','));
+    return allIssues(base);
+  };
+
+  /** Fields the planner reads from a ticket (Data Requirements). */
+  function wantedFields(config) {
+    var f = config.fields;
+    var wanted = ['summary', 'issuetype', 'fixVersions', 'sprint'];
+    ['dev', 'ba', 'sp', 'team'].forEach(function (k) { if (f[k]) { wanted.push(f[k].id); } });
+    return wanted;
+  }
+
+  /** Every issue of an Agile issue list ({ issues, total }), 100 at a time. */
+  function allIssues(base) {
     var all = [];
     function next(startAt, guard) {
       return jira.get(base + '&startAt=' + startAt + '&maxResults=100').then(function (r) {
@@ -290,6 +381,25 @@
       });
     }
     return next(0, 0);
+  }
+
+  /**
+   * Backlog of one board (FR-36): tickets of the chosen issue types, team and
+   * release that are not done. Tickets in a sprint are included; the caller
+   * leaves out those of the planned sprint and shows the others' sprint.
+   */
+  /** JQL of one board's backlog, as sent and as shown under the backlog table (FR-40). */
+  jira.boardJql = function (config, team) {
+    var jql = baseJql(config, team);
+    if (config.jira.release) { jql += ' AND fixVersion = ' + String(Number(config.jira.release.id) || q(config.jira.release.id)); }
+    return jql + ' AND ' + statusJql();
+  };
+
+  jira.boardIssues = function (boardId, config, team) {
+    var jql = jira.boardJql(config, team);
+    var base = '/rest/agile/1.0/board/' + encodeURIComponent(boardId) + '/issue?jql=' + encodeURIComponent(jql) +
+      '&fields=' + encodeURIComponent(wantedFields(config).join(','));
+    return allIssues(base);
   };
 
   /** People of a user-picker value (single or multi) as [{ id, name }]. */
@@ -302,19 +412,23 @@
 
   /**
    * Raw Jira issue -> the ticket fields the plan stores (key, summary, type,
-   * SP, Dev and BA people). Nothing else of the ticket is kept (Data Requirements).
+   * SP, Dev and BA people, releases, sprint). Nothing else of the ticket is kept (Data Requirements).
    */
   jira.toTicket = function (issue, config) {
     var f = issue.fields || {};
     var m = config.fields;
     var sp = m.sp ? f[m.sp.id] : null;
+    var sprint = Array.isArray(f.sprint) ? f.sprint[f.sprint.length - 1] : f.sprint;
     return {
       key: issue.key,
       summary: f.summary || '',
       type: f.issuetype ? f.issuetype.name : '',
       sp: (sp === null || sp === undefined || sp === '') ? null : Number(sp),
       dev: m.dev ? people(f[m.dev.id]) : [],
-      ba: m.ba ? people(f[m.ba.id]) : []
+      ba: m.ba ? people(f[m.ba.id]) : [],
+      // Releases (fix versions) of the ticket (FR-37) and the sprint it sits in (FR-36).
+      release: (f.fixVersions || []).map(function (v) { return { id: String(v.id), name: v.name }; }),
+      sprint: sprint && sprint.id ? { id: sprint.id, name: sprint.name || '', state: sprint.state || '' } : null
     };
   };
 

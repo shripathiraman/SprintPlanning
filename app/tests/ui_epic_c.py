@@ -1,5 +1,5 @@
 """
-tests/ui_epic_c.py — TEST ONLY. Browser tests for Epic C · Tab 2 Resources & Leave (US-12 to US-14).
+tests/ui_epic_c.py — TEST ONLY. Browser tests for Epic C · Tab 3 Resources & Leave (US-12 to US-14).
 Run: python3 tests/ui_epic_c.py
 """
 import sys
@@ -7,13 +7,13 @@ import sys
 from fixtures import att, last_plan, saved_config
 from uitest import check, run, test
 
-TICKETS = "1 · Sprint Tickets"
-RESOURCES = "2 · Resources & Leave"
-CAPACITY = "3 · Capacity"
+TICKETS = "2 · Sprint Tickets"
+RESOURCES = "3 · Resources & Leave"
+CAPACITY = "4 · Capacity Planning"
 
 
 def start(app, with_last_plan=True, config=None, issues_change=None):
-    """Saved config (+ a saved Sprint 25 plan), then New Sprint Planning for Sprint 26, then Tab 2."""
+    """Saved config (+ a saved Sprint 25 plan), then New Sprint Planning for Sprint 26, then Tab 3."""
     a = att("scp-config.json", config or saved_config())
     if with_last_plan:
         a.update(att("scp-plan.json", last_plan()))
@@ -39,8 +39,9 @@ def start(app, with_last_plan=True, config=None, issues_change=None):
 def rows(app):
     return app.page.eval_on_selector_all("[data-test=resources] tbody tr[data-id]", """trs => trs.map(tr => ({
         id: tr.dataset.id, name: tr.querySelector('th').childNodes[0].textContent.trim(),
-        role: tr.querySelector('[data-act=role]').value,
-        loc: tr.querySelector('[data-act=location]').selectedOptions[0].text,
+        // A mapped member's role and location are shown as text (PRD v0.21), others are dropdowns.
+        role: tr.querySelector('[data-act=role]') ? tr.querySelector('[data-act=role]').value : tr.querySelector('[data-test=role-mapped]').textContent.trim(),
+        loc: tr.querySelector('[data-act=location]') ? tr.querySelector('[data-act=location]').selectedOptions[0].text : tr.querySelector('[data-test=loc-mapped]').textContent.trim(),
         net: tr.querySelector('[data-net]').textContent, tag: !!tr.querySelector('[data-test=not-in-team]') }))""")
 
 
@@ -123,7 +124,7 @@ def _(app):
     check("Chloe" not in [x["name"] for x in rows(app)], "stays removed after Reload")
 
 
-@test("US-12 AC-2 A person new on the tickets after Reload joins Tab 2 with the tag")
+@test("US-12 AC-2 A person new on the tickets after Reload joins Tab 3 with the tag")
 def _(app):
     start(app)
     issues = app.fixture("issues")
@@ -139,7 +140,7 @@ def _(app):
     check(chloe and chloe[0]["tag"] and chloe[0]["role"] == "Dev", rows(app))
 
 
-@test("US-12 AC-3 A resource with no location blocks Tab 3 until one is set")
+@test("US-12 AC-3 A resource with no location blocks Tab 4 until one is set")
 def _(app):
     start(app, with_last_plan=False)
     check("Set a location for Lorenzo" in app.text("[data-test=location-missing]"), app.text("[data-test=resources]"))
@@ -148,13 +149,13 @@ def _(app):
     check("location for every resource" in t and "Lorenzo" in t and "Karthik" in t, t)
     app.page.click("[data-goto=resources]")
     app.settle()
-    check(app.state("S.tab") == "resources", "button opens Tab 2")
+    check(app.state("S.tab") == "resources", "button opens Tab 3")
     for pid, loc in [("lorenzo", "lu"), ("marc", "lu"), ("priya", "ch"), ("gabriela", "lu"), ("karthik", "ch")]:
         app.page.select_option("[data-act=location][data-id=%s]" % pid, loc)
         app.settle()
     check(app.page.locator("[data-test=location-missing]").count() == 0, "message gone")
     app.tab(CAPACITY)
-    check(app.page.locator("[data-test=blocked]").count() == 0, "Tab 3 no longer blocked")
+    check(app.page.locator("[data-test=blocked]").count() == 0, "Tab 4 no longer blocked")
 
 
 @test("US-12 AC-4 Marc set to 80%: his net MD updates on the row while typing")
@@ -311,8 +312,9 @@ def _(app):
     app.settle(300)
     check(app.state("S.tab") == "config", "Config open")
     check(app.page.evaluate("() => document.activeElement.id") == "scp-locations", "locations card focused")
+    # Scrolled as far as the page allows: the card's top is in the window (the v0.11 Config tab is short).
     top = app.page.evaluate("() => document.getElementById('scp-locations').getBoundingClientRect().top")
-    check(0 <= top < 100, "scrolled to the locations card: top=%s" % top)
+    check(0 <= top < 400, "locations card in view: top=%s" % top)
 
 
 @test("US-12/13 Removing a person also removes their leave")
@@ -323,6 +325,68 @@ def _(app):
     app.page.click("tr[data-id=karthik] [data-act=remove]")
     app.settle()
     check(app.state("S.plan.leave.karthik === undefined"), "leave deleted with the person")
+
+
+# ---------------------------------------------------------------- R3 · team members and allocation (US-12, FR-15, FR-18)
+
+def members_config(members):
+    """v0.11 config: Squad Orion on board 41 with these members (id, name, allocation %)."""
+    cfg = saved_config()
+    for k in ("boardId", "boardName", "team"):
+        cfg["jira"].pop(k, None)
+    cfg["schemaVersion"] = 2
+    cfg["teams"] = [{"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board"}],
+                     "members": [{"id": i, "name": n, "alloc": a} for i, n, a in members]}]
+    return cfg
+
+
+TEAM = [("lorenzo", "Lorenzo", 100), ("marc", "Marc", 75), ("priya", "Priya", 100),
+        ("gabriela", "Gabriela", 100), ("karthik", "Karthik", 100), ("marco", "Marco Rossi", 50)]
+
+
+def avail(app, pid):
+    return app.page.input_value("[data-act=availability][data-id='%s']" % pid)
+
+
+@test("US-12 A team member with no ticket is listed (source Team); allocation pre-fills Availability")
+def _(app):
+    start(app, with_last_plan=False, config=members_config(TEAM))
+    r = {x["id"]: x for x in rows(app)}
+    check(sorted(r) == ["gabriela", "karthik", "lorenzo", "marc", "marco", "priya"], sorted(r))
+    check(app.page.inner_text("tr[data-id='marco'] td:nth-child(2)").strip() == "Team", "source Team")
+    check(app.page.inner_text("tr[data-id='marc'] td:nth-child(2)").strip() == "Tickets + team", "source Tickets + team")
+    check((avail(app, "marco"), avail(app, "marc"), avail(app, "lorenzo")) == ("50", "75", "100"), (avail(app, "marco"), avail(app, "marc")))
+    check("max 75% (allocation)" in app.page.inner_text("tr[data-id='marc']"), "cap shown")
+    check(app.page.locator("tr[data-id='lorenzo'] [data-test=alloc-max]").count() == 0, "no cap note at 100%")
+    check(not any(x["tag"] for x in r.values()), "nobody tagged")
+
+
+@test("US-12 Availability can be lowered but not raised above the allocation")
+def _(app):
+    start(app, with_last_plan=False, config=members_config(TEAM))
+    set_value(app, "[data-act=availability][data-id='marco']", "80")
+    check(app.state("S.plan.resources.filter(r => r.id === 'marco')[0].availability") == 50, "kept at 50")
+    set_value(app, "[data-act=availability][data-id='marco']", "25")
+    check(app.state("S.plan.resources.filter(r => r.id === 'marco')[0].availability") == 25, "lowered to 25")
+    check(app.page.get_attribute("[data-act=availability][data-id='marco']", "max") == "50", "input max")
+
+
+@test("US-12 AC-2 With members mapped, a ticket person who is not a member is tagged 'not in team'")
+def _(app):
+    start(app, with_last_plan=False, config=members_config([m for m in TEAM if m[0] != "karthik"]))
+    r = {x["id"]: x for x in rows(app)}
+    check(r["karthik"]["tag"] and not r["marc"]["tag"], r)
+
+
+@test("US-12 A person set in the plan (US-31) joins Resources as on a ticket")
+def _(app):
+    start(app, with_last_plan=False, config=members_config([m for m in TEAM if m[0] != "marco"] + [("marco", "Marco Rossi", 50)]))
+    app.tab(TICKETS)
+    app.page.select_option("[data-act=fill][data-key='NWD-441'][data-field=ba]", "marco")
+    app.settle(250)
+    app.tab(RESOURCES)
+    check(app.page.inner_text("tr[data-id='marco'] td:nth-child(2)").strip() == "Tickets + team", "marco now on a ticket")
+    check(app.state("S.plan.resources.filter(r => r.id === 'marco')[0].role") == "Dev", "role kept as first set")
 
 
 if __name__ == "__main__":

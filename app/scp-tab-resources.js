@@ -1,8 +1,10 @@
 /*
- * scp-tab-resources.js — Sprint Capacity Planner · Tab 2 Resources & Leave (US-12 to US-14)
+ * scp-tab-resources.js — Sprint Capacity Planner · Tab 3 Resources & Leave (US-12 to US-14)
  *
- * Resource list pre-filled from the sprint's Dev and BA people plus the team
+ * Resource list pre-filled from the sprint's Dev and BA people, after moves
+ * and values set in the plan, plus the team's members mapped in JIRA Mapping
  * (FR-15), with role, location, availability % and note per person (FR-18);
+ * a member's availability starts at their allocation and cannot go above it;
  * a day-by-person leave grid (FR-30); the office holidays that fall in the
  * sprint and one-off holidays for chosen locations (FR-17, FR-31).
  *
@@ -39,7 +41,7 @@
   /** Every person named as Dev or BA on the plan's tickets: id -> { name, dev, ba }. */
   function ticketPeople(p) {
     var out = {};
-    (p.tickets || []).forEach(function (t) {
+    calc.planTickets(p).forEach(function (t) {
       [['dev', t.dev], ['ba', t.ba]].forEach(function (k) {
         (k[1] || []).forEach(function (person) {
           var e = out[person.id] || (out[person.id] = { name: person.name, dev: false, ba: false });
@@ -49,6 +51,21 @@
     });
     return out;
   }
+
+  /** Members of the plan's team mapped in JIRA Mapping (FR-34): id -> { name, alloc }. */
+  function members(p) {
+    var t = SCP.app.team(p.squad || SCP.app.planTeam());
+    var out = {};
+    (t ? t.members : []).forEach(function (m) { out[m.id] = m; });
+    return out;
+  }
+
+  /** Highest availability a person may have: their allocation to the team (FR-18), else 100. */
+  tab.maxAvailability = function (id) {
+    var p = plan();
+    var m = p ? members(p)[id] : null;
+    return m ? m.alloc : 100;
+  };
 
   function sourceLabel(onTickets, inTeam) {
     if (onTickets && inTeam) { return 'Tickets + team'; }
@@ -75,10 +92,28 @@
     }
     var prevRes = (prev && prev.resources) || [];
     var onTickets = ticketPeople(p);
+    var mapped = members(p);
+    var useMapped = Object.keys(mapped).length > 0;
+    function isMember(id) { return useMapped ? !!mapped[id] : p.team.indexOf(id) !== -1; }
+    function startAvail(id) { return mapped[id] ? mapped[id].alloc : 100; }
+
+    // Members mapped in JIRA Mapping join even with no ticket (FR-15, FR-34).
+    Object.keys(mapped).forEach(function (id) {
+      if (find(p.resources, id) || p.removed.indexOf(id) !== -1) { return; }
+      var last = find(prevRes, id);
+      var t = onTickets[id];
+      p.resources.push({
+        id: id, name: mapped[id].name,
+        role: mapped[id].role || (last ? last.role : (t ? (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')) : 'Dev')),
+        location: mapped[id].location || (last ? last.location : null),
+        availability: startAvail(id), note: '', source: sourceLabel(!!t, true), notInTeam: false
+      });
+      changed = true;
+    });
 
     // Team members carry over even when no ticket names them this sprint.
     prevRes.forEach(function (r) {
-      if (r.notInTeam || find(p.resources, r.id) || p.removed.indexOf(r.id) !== -1) { return; }
+      if (useMapped || r.notInTeam || find(p.resources, r.id) || p.removed.indexOf(r.id) !== -1) { return; }
       p.resources.push({ id: r.id, name: r.name, role: r.role, location: r.location, availability: 100, note: '',
         source: sourceLabel(!!onTickets[r.id], true), notInTeam: false });
       changed = true;
@@ -87,7 +122,7 @@
     Object.keys(onTickets).forEach(function (id) {
       var t = onTickets[id];
       var existing = find(p.resources, id);
-      var inTeam = p.team.indexOf(id) !== -1;
+      var inTeam = isMember(id);
       if (existing) {
         var src = sourceLabel(true, inTeam || existing.source === 'Added');
         if (existing.source !== src && existing.source !== 'Added') { existing.source = src; changed = true; }
@@ -95,19 +130,37 @@
       }
       if (p.removed.indexOf(id) !== -1) { return; }
       var last = find(prevRes, id);
+      if (mapped[id]) { last = { role: mapped[id].role || (last && last.role) || null, location: mapped[id].location || (last ? last.location : null) }; }
       p.resources.push({
         id: id,
         name: t.name,
-        role: last ? last.role : (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')),
+        role: (last && last.role) || (t.dev && t.ba ? 'Both' : (t.dev ? 'Dev' : 'BA')),
         location: last ? last.location : null,
-        availability: 100,
+        availability: startAvail(id),
         note: '',
         source: sourceLabel(true, inTeam),
-        notInTeam: p.team.length > 0 && !inTeam
+        notInTeam: (useMapped || p.team.length > 0) && !inTeam
       });
       changed = true;
     });
+    // Role and location of a mapped member come from JIRA Mapping and are only
+    // shown here (PRD v0.21); a locked plan keeps what it was committed with.
+    if (!SCP.app.readOnly()) {
+      p.resources.forEach(function (r) {
+        var m = mapped[r.id];
+        if (!m) { return; }
+        var role = m.role || r.role;
+        var loc = m.location || r.location || null;   // a member saved before v0.21 has none: the plan's stays
+        if (r.role !== role || r.location !== loc) { r.role = role; r.location = loc; changed = true; }
+      });
+    }
     return changed;
+  };
+
+  /** Is this resource a member mapped in JIRA Mapping (role and location set there)? */
+  tab.isMapped = function (id) {
+    var p = plan();
+    return !!(p && members(p)[id]);
   };
 
   /** Resources without a location: they block Capacity (US-12 AC-3). */
@@ -147,12 +200,18 @@
       return '<tr data-id="' + id + '">' +
         '<th scope="row">' + ui.esc(r.name) + tag + '</th>' +
         '<td><span class="scp-tag">' + ui.esc(r.source) + '</span></td>' +
-        '<td><select data-act="role" data-id="' + id + '" data-focus="role-' + id + '" aria-label="Role of ' + ui.esc(r.name) + '">' +
-        ROLES.map(function (x) { return '<option' + (x === r.role ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
-        '<td><select data-act="location" data-id="' + id + '" data-focus="loc-' + id + '" class="' + (r.location ? '' : 'is-invalid') + '" aria-label="Location of ' + ui.esc(r.name) + '">' +
-        locOptions + '</select></td>' +
-        '<td><span class="scp-inline"><input class="scp-input scp-input--num" type="number" min="0" max="100" step="5" data-act="availability" data-id="' + id + '" data-focus="avail-' + id + '" value="' +
-        ui.esc(r.availability) + '" aria-label="Availability of ' + ui.esc(r.name) + '"> %</span></td>' +
+        (tab.isMapped(r.id)
+          ? '<td data-test="role-mapped" title="Set in 1 · JIRA Mapping">' + ui.esc(r.role) + '</td>' +
+            '<td data-test="loc-mapped" title="Set in 1 · JIRA Mapping">' + (r.location && locationName(r.location) ? ui.esc(locationName(r.location))
+              : '<span class="scp-bad">Set in 1 · JIRA Mapping</span>') + '</td>'
+          : '<td><select data-act="role" data-id="' + id + '" data-focus="role-' + id + '" aria-label="Role of ' + ui.esc(r.name) + '">' +
+            ROLES.map(function (x) { return '<option' + (x === r.role ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
+            '<td><select data-act="location" data-id="' + id + '" data-focus="loc-' + id + '" class="' + (r.location ? '' : 'is-invalid') + '" aria-label="Location of ' + ui.esc(r.name) + '">' +
+            locOptions + '</select></td>') +
+        '<td><span class="scp-inline"><input class="scp-input scp-input--num" type="number" min="0" max="' + tab.maxAvailability(r.id) + '" step="5" data-act="availability" data-id="' + id + '" data-focus="avail-' + id + '" value="' +
+        ui.esc(r.availability) + '" aria-label="Availability of ' + ui.esc(r.name) + '"> %' +
+        (tab.maxAvailability(r.id) < 100 ? ' <span class="scp-muted" data-test="alloc-max">max ' + tab.maxAvailability(r.id) + '% (allocation)</span>' : '') +
+        '</span></td>' +
         '<td><input class="scp-input scp-input--note" data-act="note" data-id="' + id + '" data-focus="note-' + id + '" value="' + ui.esc(r.note || '') +
         '" placeholder="e.g. support rota" aria-label="Availability note for ' + ui.esc(r.name) + '"></td>' +
         '<td class="num"><b data-net="' + id + '"' + (noCer ? ' title="Set Team ceremony % in Config"' : '') + '>' + netText(r) + '</b></td>' +
@@ -161,10 +220,10 @@
     }).join('');
     var missing = tab.missingLocation();
     return '<section class="scp-card" data-test="resources">' +
-      '<div class="scp-card__head"><div><h2>Resources</h2><div class="scp-muted">Pre-filled from the Dev and BA on this sprint’s tickets plus team members</div></div></div>' +
-      '<table class="scp-table"><thead><tr><th>Name</th><th>Source</th><th>Role</th><th>Location</th><th>Availability</th><th>Availability note</th>' +
+      '<div class="scp-card__head"><div><h2>Resources</h2><div class="scp-muted">Pre-filled from the Dev and BA on this sprint’s tickets plus team members · a team member’s role and location are set in 1\u00a0·\u00a0JIRA\u00a0Mapping</div></div></div>' +
+      '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Name</th><th>Source</th><th>Role</th><th>Location</th><th>Availability</th><th>Availability note</th>' +
       '<th class="num">Net MD</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
-      '<tbody>' + (rows || '<tr><td colspan="8" class="scp-muted">No people yet: the sprint’s tickets name no Dev or BA.</td></tr>') + '</tbody></table>' +
+      '<tbody>' + (rows || '<tr><td colspan="8" class="scp-muted">No people yet: the sprint’s tickets name no Dev or BA.</td></tr>') + '</tbody></table></div>' +
       (missing.length ? '<div class="scp-hint scp-bad" data-test="location-missing">Set a location for ' + ui.esc(missing.map(function (r) { return r.name; }).join(', ')) +
         ': Capacity and the Planning Calendar stay blocked until every resource has one.</div>' : '') +
       (noCer ? '<div class="scp-hint scp-muted">Net MD shows once Team ceremony % is set in Config.</div>' : '') +
@@ -205,7 +264,7 @@
         '<span class="scp-grid__name">' + ui.esc(r.name) + (r.location ? ' <span class="scp-muted">· ' + ui.esc(locationName(r.location)) + '</span>' : '') + '</span>' +
         cells + '<b class="num" data-test="leave-total">' + calc.fmt1(total) + '</b></div>';
     }).join('');
-    var cols = 'grid-template-columns: 170px repeat(' + days.length + ', minmax(36px, 1fr)) 80px';
+    var cols = 'grid-template-columns: var(--scp-leave-name, 170px) repeat(' + days.length + ', minmax(var(--scp-leave-day, 54px), 1fr)) 80px';
     return '<section class="scp-card" data-test="leave">' +
       '<div class="scp-card__head"><div><h2>Leave</h2><div class="scp-muted">Click a day: free → Full day → Morning → Afternoon → free. Office holidays are locked.</div></div>' +
       '<div class="scp-legend"><span><i class="scp-sw scp-sw--full"></i>Full day</span><span><i class="scp-sw scp-sw--am"></i>Morning</span><span><i class="scp-sw scp-sw--pm"></i>Afternoon</span><span><i class="scp-sw scp-sw--hol"></i>Office holiday</span></div></div>' +
@@ -252,8 +311,8 @@
     return '<section class="scp-card" data-test="holidays">' +
       '<div class="scp-card__head"><div><h2>Office holidays in this sprint</h2><div class="scp-muted">From each location’s yearly calendar · ' +
       '<button type="button" class="scp-link scp-link--inline" data-act="edit-calendars">edit yearly calendars in Config</button></div></div></div>' +
-      '<table class="scp-table"><thead><tr><th>Date</th><th>Holiday</th><th>Applies to</th><th>Source</th><th class="num">Capacity effect</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
-      '<tbody>' + (rows || '<tr><td colspan="6" class="scp-muted">No office holiday falls in this sprint.</td></tr>') + '</tbody></table>' +
+      '<div class="scp-scroll"><table class="scp-table"><thead><tr><th>Date</th><th>Holiday</th><th>Applies to</th><th>Source</th><th class="num">Capacity effect</th><th class="num"><span class="scp-sr">Remove</span></th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="6" class="scp-muted">No office holiday falls in this sprint.</td></tr>') + '</tbody></table></div>' +
       '<div class="scp-oneoff"><b>Add a one-off holiday for this sprint only</b>' +
       '<div class="scp-inline">' +
       '<label class="scp-field"><span>Date</span><input class="scp-input" type="date" data-oneoff-date min="' + (days[0] || '') + '" max="' + (days[days.length - 1] || '') + '"></label>' +
@@ -269,7 +328,7 @@
     if (p && tab.sync(p, null)) { SCP.app.markDirty(); }
     SCP.app.planHead(head, { sub: 'Who is on the sprint, where they work, and when they are away · changes recalculate Capacity and the Calendar' });
     if (!p) {
-      body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2><p class="scp-muted">Open a plan in 1 · Sprint Tickets first.</p></div>';
+      body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2><p class="scp-muted">Open a plan in 2 · Sprint Tickets first.</p></div>';
       return;
     }
     body.innerHTML = renderResources(p) + renderLeave(p) + renderHolidays(p);
@@ -376,8 +435,9 @@
     if (!r) { return; }
     if (act === 'availability') {
       var v = ui.num(el.value);
-      r.availability = v === null ? 0 : Math.max(0, Math.min(100, v));
-      var cell = S().root.querySelector('[data-net="' + r.id + '"]');
+      // A member's availability stays within their allocation to the team (FR-18).
+      r.availability = v === null ? 0 : Math.max(0, Math.min(tab.maxAvailability(r.id), v));
+      var cell = S().root.querySelector('[data-net="' + ui.sel(r.id) + '"]');
       if (cell) { cell.textContent = netText(r); }
       SCP.app.markDirty();
     } else if (act === 'note') {

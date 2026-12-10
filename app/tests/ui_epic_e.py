@@ -1,5 +1,5 @@
 """
-tests/ui_epic_e.py — TEST ONLY. Browser tests for Epic E · Tab 4 Planning Calendar
+tests/ui_epic_e.py — TEST ONLY. Browser tests for Epic E · Tab 5 Planning Calendar
 (US-16 to US-19), plus the calendar parts of US-10 AC-4, US-11 AC-2/AC-3 and US-20.
 Run: python3 tests/ui_epic_e.py
 """
@@ -9,10 +9,10 @@ import time
 from fixtures import att, last_plan, saved_config
 from uitest import check, run, test
 
-TICKETS = "1 · Sprint Tickets"
-RESOURCES = "2 · Resources & Leave"
-CAPACITY = "3 · Capacity"
-CALENDAR = "4 · Planning Calendar"
+TICKETS = "2 · Sprint Tickets"
+RESOURCES = "3 · Resources & Leave"
+CAPACITY = "4 · Capacity Planning"
+CALENDAR = "5 · Planning Calendar"
 
 
 def leave(app, pid, date):
@@ -129,7 +129,7 @@ def _(app):
     check(marc == ["Full day", "Full day"] and karthik == ["Morning"], (marc, karthik))
 
 
-@test("US-13 AC-5 Afternoon off in Tab 2: the Tab 4 card runs through the morning, stops at midday, resumes next morning")
+@test("US-13 AC-5 Afternoon off in Tab 3: the Tab 5 card runs through the morning, stops at midday, resumes next morning")
 def _(app):
     design_sprint(app)
     app.tab(RESOURCES)
@@ -143,9 +143,6 @@ def _(app):
     check(app.page.eval_on_selector_all("[data-lane=gabriela] .scp-shade--leave", "e => e.map(x => x.innerText)") == ["Afternoon", "Full day"], "shades")
     check((span(app, "NWD-421|ba", 0), span(app, "NWD-421|ba", 1)) == ((39, 76), (81, 100)), (span(app, "NWD-421|ba", 0), span(app, "NWD-421|ba", 1)))
     check(app.page.inner_text(card(app, "NWD-421|ba", 0)).endswith("BA \u00b7 3.2 \u00b7 1/2"), app.page.inner_text(card(app, "NWD-421|ba", 0)))
-    app.tab(CAPACITY)
-    check(app.text("[data-test=capacity] tr[data-id=gabriela] [data-col=leave]") == "Wed 13 Jan (Afternoon) \u00b7 Tue 19 Jan (Full day)",
-          app.text("[data-test=capacity] tr[data-id=gabriela] [data-col=leave]"))
 
 
 @test("US-16 AC-4 Work past the sprint end: Marc's last card sits in the After sprint end zone; he is done Wed 27")
@@ -264,7 +261,7 @@ def _(app):
     status, title, detail = verdict(app)
     check(status == "atRisk" and title == "At risk — role totals fit, one person is overloaded", (status, title))
     check("Marc planned at 122% (+2.0 MD), finishing 3 days after sprint end (done Wed 27 Jan)" in detail, detail)
-    check("Lorenzo has 4.4 MD free" in detail and "2 tickets flagged in Tab 1 (no BA, no SP)" in detail, detail)
+    check("Lorenzo has 4.4 MD free" in detail and "2 tickets flagged in Tab 2 (no BA, no SP)" in detail, detail)
     check((app.text("[data-test=dev-fit]"), app.text("[data-test=ba-fit]")) == ("28.8 / 33.5 MD", "19.2 / 23.4 MD"), "figures")
     check("Planned 48.0 MD" in app.text("[data-test=progress]") and "84% of net capacity" in app.text("[data-test=progress]"), "progress")
 
@@ -302,10 +299,11 @@ def _(app):
     check(app.page.locator("[data-lane=lorenzo] .scp-ccard.is-onabsence").count() > 0, "cards marked")
 
 
-@test("US-05 AC-2 Raising the overloaded threshold to 125% recolours Marc's badge")
+@test("US-05 AC-2 Raising the under-loaded threshold to 85% recolours Priya's badge")
 def _(app):
-    design_sprint(app, config=saved_config(thresholds={"under": 80, "over": 125}))
-    check(app.page.get_attribute("[data-row=marc] [data-test=row-load]", "data-load") == "ok", "122% is not over 125%")
+    design_sprint(app, config=saved_config(thresholds={"under": 85, "over": 110}))
+    check(app.page.get_attribute("[data-row=priya] [data-test=row-load]", "data-load") == "under", "81% is under 85%")
+    check(app.page.get_attribute("[data-row=marc] [data-test=row-load]", "data-load") == "over", "122% is over 110%")
     check(verdict(app)[0] == "atRisk", "the verdict still uses 100%")
 
 
@@ -334,7 +332,7 @@ def _(app):
 
 # ---------------------------------------------------------------- with other tabs
 
-@test("US-10 AC-4 After a drag, Tab 1 shows the new person marked 'moved in calendar'; Tab 3 Planned follows")
+@test("US-10 AC-4 After a drag, Tab 2 shows the new person marked 'moved in calendar'; Tab 4 Planned follows")
 def _(app):
     design_sprint(app)
     drag(app, "NWD-427|dev", "lorenzo", 12)
@@ -342,7 +340,7 @@ def _(app):
     row = app.text("[data-test=tickets] tr[data-key='NWD-427']")
     check("Lorenzo" in row and "moved in calendar" in row, row)
     app.tab(CAPACITY)
-    check(app.text("[data-test=capacity] tr[data-id=marc] [data-col=planned]").startswith("9.0"), "Tab 3")
+    check(app.text("[data-test=capacity] tr[data-id=marc] [data-col=planned]").startswith("9.0"), "Tab 4")
 
 
 @test("US-20 Calendar moves are saved with Save plan and survive a page reload")
@@ -381,7 +379,7 @@ def _(app):
     check(lane_of(app, "NWD-412|dev") == "lorenzo", "cards before the end stay")
 
 
-@test("US-16 No plan open: Tab 4 says so")
+@test("US-16 No plan open: Tab 5 says so")
 def _(app):
     app.open("ok", attachments=att("scp-config.json", saved_config()))
     app.tab(CALENDAR)

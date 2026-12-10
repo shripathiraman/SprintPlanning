@@ -12,10 +12,10 @@ import sys
 from fixtures import att, last_plan, saved_config
 from uitest import check, run, test
 
-TICKETS = "1 · Sprint Tickets"
-RESOURCES = "2 · Resources & Leave"
-CAPACITY = "3 · Capacity"
-CALENDAR = "4 · Planning Calendar"
+TICKETS = "2 · Sprint Tickets"
+RESOURCES = "3 · Resources & Leave"
+CAPACITY = "4 · Capacity Planning"
+CALENDAR = "5 · Planning Calendar"
 TABS = [TICKETS, RESOURCES, CAPACITY, CALENDAR]
 
 
@@ -92,11 +92,11 @@ def set_sprint_state(app, sprint_id, state):
 
 # ---------------------------------------------------------------- US-20
 
-@test("US-20 AC-1 One save keeps a Tab 1 dropdown choice, Tab 2 leave and a Tab 4 move after a page reload")
+@test("US-20 AC-1 One save keeps a Tab 2 dropdown choice, Tab 3 leave and a Tab 5 move after a page reload")
 def _(app):
     design_sprint(app, save=False)
     app.tab(TICKETS)
-    app.page.select_option("[data-act=pick][data-key=NWD-418][data-role=dev]", "marc")
+    app.page.select_option("[data-act=fill][data-key=NWD-418][data-field=dev]", "marc")
     app.settle()
     app.tab(CALENDAR)
     app.page.evaluate("() => SCP.tabs.calendar.move('NWD-441|dev', 'lorenzo', 11.5)")
@@ -111,7 +111,7 @@ def _(app):
     check({"key": "NWD-441", "role": "dev", "person": "lorenzo", "start": 11.5} in p["cards"], p["cards"])
 
 
-@test("US-20 AC-2 Save plan and Publish sit in the same place on Tabs 1 to 4")
+@test("US-20 AC-2 Save plan and Publish sit in the same place on Tabs 2 to 5")
 def _(app):
     design_sprint(app)
     boxes = []
@@ -252,7 +252,7 @@ def _(app):
     check("scp-view.js" not in app.attachment_names() if hasattr(app, "attachment_names") else True, "viewer not on the planning page")
     planning = json.loads(app.page.evaluate("() => localStorage.getItem('scp-mock-attachments')"))
     check(not any(n.startswith("scp-view") for n in planning), sorted(planning))
-    check(app.attachment("scp-config.json")["publish"] == {"parentId": parent["id"]}, "parent page ID kept in the config")
+    check(app.attachment("scp-config.json")["publish"] == {"parents": {"Squad Orion": parent["id"]}}, "parent page ID kept per team in the config")
     check(app.attachment("scp-plan.json")["published"]["pageId"] == sprint["id"], "sprint page ID kept with the plan")
     check(app.page.get_attribute("[data-test=published-link]", "href").endswith("pageId=" + sprint["id"]), "link")
 
@@ -292,10 +292,20 @@ def _(app):
         elif isinstance(o, list):
             for v in o:
                 yield from keys(v)
+    # Team totals in the Capacity footer are allowed (PRD v0.23); nothing per person, anywhere else.
+    excl = snap.get("capacity", {}).pop("excludes", None)
+    check(excl is None or set(excl) == {"holidays", "leave", "ceremonyPct", "ceremonies", "availability"}, excl)
+    check(excl is None or all(not isinstance(v, (dict, list)) for v in excl.values()), "footer holds team totals only")
     found = {k for k in keys(snap) if re.search(r"leave|availab|holiday|absen", k, re.I)}
     check(found == set(), found)
-    for leak in ["2027-01-07", "2027-01-08", "2027-01-19", "2027-01-21", "2027-01-14", "Pongal", "Full day", "Morning", "Afternoon"]:
+    for leak in ["Full day", "Morning", "Afternoon", "L2 support rota"]:
         check(leak not in raw, "snapshot contains " + leak)
+    # The calendar (v0.23) lists the sprint's days, but an absence holds only where it is and "Away",
+    # or an office holiday's name: never the kind of leave.
+    for r in snap.get("calendar", {}).get("rows", []):
+        for a in r["away"]:
+            check(set(a) == {"s", "e", "kind", "label"} and (a["kind"], a["label"]) in {("away", "Away")} | {("hol", a["label"])}, a)
+            check(a["kind"] == "hol" or a["label"] == "Away", a)
     check(sorted(snap["people"][1]) == ["cards", "load", "name", "net", "pct", "role"], sorted(snap["people"][1]))
     check(snap["people"][1]["name"] == "Marc" and snap["people"][1]["net"] == 8.8, snap["people"][1])
 
@@ -348,10 +358,8 @@ def _(app):
     check(b.is_disabled() and "Save the plan first" in b.get_attribute("title"), b.get_attribute("title"))
     save_plan(app)
     check(app.page.is_enabled("[data-act=publish]"), "enabled once saved")
-    cfg = saved_config()
-    cfg["jira"]["team"] = ""
-    app.page.evaluate("() => { SCP.state.config.jira.team = ''; SCP.app.render(); }")
-    check("Team (squad)" in app.page.get_attribute("[data-act=publish]", "title"), "no team")
+    app.page.evaluate("() => { SCP.state.plan.squad = ''; SCP.state.config.teams = []; SCP.app.render(); }")
+    check("Map a team to a board in JIRA Mapping first" in app.page.get_attribute("[data-act=publish]", "title"), "no team")
 
 
 # ---------------------------------------------------------------- US-24
@@ -372,15 +380,19 @@ def _(app):
     check("Snapshot published by Shripathi Raman Radhakrishnan" in app.text("[data-test=view-published]"), app.text("[data-test=view-published]"))
 
 
-@test("US-24 AC-2 No leave dates or availability % appear anywhere on the published page")
+@test("US-24 AC-2 (v0.23) No leave type, availability % or note on the published page; a day off shows only as 'Away'")
 def _(app):
     design_sprint(app)
     publish(app)
     open_sprint_page(app)
     body = app.text(".scpv")
-    for leak in ["Thu 7", "Fri 8", "Tue 19", "Thu 21", "Pongal", "Full day", "Morning", "Afternoon", "80%", "Leave days"]:
+    for leak in ["Full day", "Morning", "Afternoon", "80%", "Leave days", "L2 support rota", "Availability note"]:
         check(leak not in body, "page shows " + leak)
-    check("Leave dates, availability and personal holidays stay on the restricted planning page" in body, "note")
+    check("a day off shows as “Away”, without the reason" in body, "note")
+    pid = page_by_title(app, "Sprint 26 - Squad Orion")[0]["id"]
+    raw = json.dumps(snapshot(app, pid))
+    for leak in ["Full day", "Morning", "Afternoon", "\"leave\": {", "availability\": 80", "note"]:
+        check(leak not in raw, "snapshot holds " + leak)
 
 
 @test("US-24 A sprint page whose snapshot is missing says so instead of failing silently")
@@ -393,6 +405,83 @@ def _(app):
     app.page.goto(app.base + "/tests/sprint-page.html?page=" + pid)
     app.page.wait_for_selector(".scpv-error")
     check("scp-snapshot.json is not attached" in app.text(".scpv-error"), app.text(".scpv-error"))
+
+
+# ---------------------------------------------------------------- R4 · one parent page per team (US-23 AC-5, FR-29)
+
+def two_teams():
+    """v0.11 config: Squad Orion on board 41, Squad Vega on board 44 with Anna and Chloe."""
+    cfg = saved_config()
+    for k in ("boardId", "boardName", "team"):
+        cfg["jira"].pop(k, None)
+    cfg["schemaVersion"] = 2
+    cfg["teams"] = [
+        {"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board"}], "members": []},
+        {"name": "Squad Vega", "boards": [{"id": 44, "name": "NWD Payments board"}],
+         "members": [{"id": "anna", "name": "Anna Schmit", "alloc": 100, "role": "Dev", "location": "lu"},
+                     {"id": "chloe", "name": "Chloe", "alloc": 100, "role": "BA", "location": "lu"}]},
+    ]
+    return cfg
+
+
+def vega_plan(app):
+    """Close the Orion plan and open Vega 13 for Squad Vega, with locations set, saved."""
+    issues = app.fixture("issues")
+    issues["4402"] = [{"key": "NWD-481", "summary": "Card scheme fee import", "type": "Story", "team": "Squad Vega", "sp": 3, "dev": ["anna"], "ba": ["chloe"]}]
+    app.set_fixture("issues", issues)
+    app.tab(TICKETS)
+    app.page.select_option("[data-act=team]", "Squad Vega")
+    app.page.wait_for_function("() => [...document.querySelector('[data-act=sprint]').options].some(o => o.value === '4402')")
+    app.on_dialog(accept=True)
+    app.page.select_option("[data-act=sprint]", "4402")
+    app.settle(300)
+    if app.page.locator("[data-act=new-plan]").count():
+        app.page.click("[data-act=new-plan]")
+    app.page.wait_for_selector("[data-test=plan-title] >> text=Vega 13")
+    app.tab(RESOURCES)
+    app.settle()
+    # Anna and Chloe are mapped with location lu: Resources shows it (PRD v0.21), nothing to pick.
+    check(app.page.locator("[data-test=location-missing]").count() == 0, "locations come from JIRA Mapping")
+    save_plan(app)
+
+
+@test("US-23 AC-5 One parent per team: Orion and Vega publish under their own 'Sprint plans' page")
+def _(app):
+    design_sprint(app, config=two_teams())
+    publish(app)
+    orion = page_by_title(app, "Sprint plans - Squad Orion")
+    check(len(orion) == 1, orion)
+    vega_plan(app)
+    publish(app)
+    vega = page_by_title(app, "Sprint plans - Squad Vega")
+    sprint = page_by_title(app, "Vega 13 - Squad Vega")
+    check(len(vega) == 1 and len(sprint) == 1, (vega, sprint))
+    check(sprint[0]["parentId"] == vega[0]["id"], "Vega 13 sits under Vega's parent")
+    check(page_by_title(app, "Sprint 26 - Squad Orion")[0]["parentId"] == orion[0]["id"], "Sprint 26 still under Orion's parent")
+    check(sorted(vega[0]["atts"]) == ["scp-view.css", "scp-view.js"], "Vega's parent has the viewer")
+    parents = app.attachment("scp-config.json")["publish"]["parents"]
+    check(parents == {"Squad Orion": orion[0]["id"], "Squad Vega": vega[0]["id"]}, parents)
+
+
+@test("US-23 AC-5 A config saved before v0.11 keeps its parent for its team, and only if the title matches")
+def _(app):
+    cfg = saved_config()
+    design_sprint(app, config=cfg, save=True)
+    publish(app)
+    pid = page_by_title(app, "Sprint plans - Squad Orion")[0]["id"]
+    # Pretend the config was saved by v0.10: one parentId and no per-team list.
+    c = app.attachment("scp-config.json")
+    c["publish"] = {"parentId": pid}
+    app.page.evaluate("(c) => { SCP.state.config = SCP.app.normaliseConfig(c); }", c)
+    check(app.state("S.config.publish.parentId") == pid and app.state("Object.keys(S.config.publish.parents).length") == 0, "migrated as legacy")
+    publish(app)
+    check(len(page_by_title(app, "Sprint plans - Squad Orion")) == 1, "no second Orion parent")
+    check(app.state("S.config.publish.parents['Squad Orion']") == pid and app.state("S.config.publish.parentId === undefined"), "filed by team")
+    # An old parent ID whose page has another title is not taken for this team.
+    app.page.evaluate("() => { SCP.state.config.publish = { parents: {}, parentId: '800001' }; }")
+    publish(app)
+    check(app.state("S.config.publish.parents['Squad Orion']") == pid, "found by title, not the old ID")
+    check(page_by_title(app, "Sprint 26 - Squad Orion")[0]["parentId"] == pid, "sprint page still under Orion's parent")
 
 
 if __name__ == "__main__":

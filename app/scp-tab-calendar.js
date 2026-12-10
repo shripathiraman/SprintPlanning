@@ -1,5 +1,5 @@
 /*
- * scp-tab-calendar.js — Sprint Capacity Planner · Tab 4 Planning Calendar (US-16 to US-19)
+ * scp-tab-calendar.js — Sprint Capacity Planner · Tab 5 Planning Calendar (US-16 to US-19)
  *
  * One row per resource and one column per working day, plus an After sprint
  * end zone (FR-20). Every ticket gives a Dev card and a BA card, drawn in days
@@ -94,7 +94,7 @@
       var k = f.flags[0];
       if (kinds.indexOf(names[k]) === -1) { kinds.push(names[k]); }
     });
-    return flagged.length + (flagged.length === 1 ? ' ticket' : ' tickets') + ' flagged in Tab 1 (' + kinds.join(', ') + ')';
+    return flagged.length + (flagged.length === 1 ? ' ticket' : ' tickets') + ' flagged in Tab 2 (' + kinds.join(', ') + ')';
   }
 
   /* ------------------------------------------------------------------ */
@@ -274,7 +274,7 @@
   function renderSelected(cal) {
     var body;
     var key = view.selected;
-    var t = key ? (plan().tickets || []).filter(function (x) { return x.key === key; })[0] : null;
+    var t = key ? calc.planTickets(plan()).filter(function (x) { return x.key === key; })[0] : null;
     if (!t) {
       body = '<div class="scp-muted">Click a card to see its ticket and its twin.</div>';
     } else {
@@ -423,7 +423,7 @@
 
   /**
    * When the sprint end moves earlier, a card that would now start after the
-   * new end goes to Unassigned. Called by Tab 1 after Reload.
+   * new end goes to Unassigned. Called by Tab 2 after Reload.
    */
   tab.afterReload = function (p, oldSprint) {
     if (!p || !oldSprint || !(p.sprint.end < oldSprint.end)) { return; }
@@ -438,12 +438,12 @@
     });
   };
 
-  /** Who a card was moved to in the calendar, for Tab 1 (US-10 AC-4); null when not moved. */
+  /** Who a card was moved to in the calendar, for Tab 2 (US-10 AC-4); null when not moved. */
   tab.movedTo = function (key, role) {
     var p = plan();
     if (!p || !Array.isArray(p.cards)) { return null; }
     var mv = p.cards.filter(function (c) { return c.key === key && c.role === role; })[0];
-    var t = (p.tickets || []).filter(function (x) { return x.key === key; })[0];
+    var t = calc.planTickets(p).filter(function (x) { return x.key === key; })[0];
     if (!mv || !t) { return null; }
     var m = calc.ticketMd(t, cfg());
     var pick = role === 'dev' ? m.devPerson : m.baPerson;
@@ -527,7 +527,7 @@
     if (!p) {
       SCP.app.planHead(head, {});
       body.innerHTML = '<div class="scp-card scp-empty" data-test="no-plan"><h2>No plan open</h2>' +
-        '<p class="scp-muted">Open a plan in 1 · Sprint Tickets first.</p></div>';
+        '<p class="scp-muted">Open a plan in 2 · Sprint Tickets first.</p></div>';
       return;
     }
     if (SCP.tabs.resources && SCP.tabs.resources.sync(p, null)) { SCP.app.markDirty(); }
@@ -539,8 +539,9 @@
     head.querySelector('[data-act="cal-reload"]').addEventListener('click', function () {
       if (SCP.tabs.tickets && SCP.tabs.tickets.reload) { SCP.tabs.tickets.reload(); }
     });
-    if (view.selected && !(p.tickets || []).some(function (t) { return t.key === view.selected; })) { view.selected = null; }
-    if (view.without && !(p.tickets || []).some(function (t) { return t.key === view.without; })) { view.without = null; }
+    var counted = calc.planTickets(p);
+    if (view.selected && !counted.some(function (t) { return t.key === view.selected; })) { view.selected = null; }
+    if (view.without && !counted.some(function (t) { return t.key === view.without; })) { view.without = null; }
     body.innerHTML = renderBanner(cal) + renderProgress(cal) + renderRows(cal) +
       '<div class="scp-calpanels">' + renderSelected(cal) + renderOverload(cal) + '</div>';
     bind(body);

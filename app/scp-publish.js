@@ -3,7 +3,7 @@
  *
  * Publish makes the plan readable by the whole team without exposing leave:
  *
- *   1. The parent page "Sprint plans - <Squad>" is found by the page ID stored
+ *   1. The team's parent page "Sprint plans - <Squad>" (one per team) is found by the page ID stored
  *      in the config, or by its title; the first Publish creates it next to
  *      the planning page.
  *   2. The read-only viewer (scp-view.css, scp-view.js) is written to that
@@ -14,8 +14,11 @@
  *      or updated when this plan published it before; its body is the small
  *      HTML macro that loads the viewer from the parent page.
  *   4. The snapshot scp-snapshot.json is put on the sprint page. It holds
- *      tickets, cards, load and net capacity per person and the verdict; no
- *      leave dates, availability % or holidays per person (US-23 AC-3).
+ *      the verdict, load and net capacity per person, the Capacity Planning
+ *      figures (net, work assigned, remaining), the sprint table of Tab 2 and
+ *      the Planning Calendar (PRD v0.23). On the calendar every leave is a
+ *      neutral "Away" block: no leave type, availability % or note is
+ *      published; office holidays keep their name (US-23 AC-3).
  *
  * A page that already has the sprint page's title but was not created by this
  * plan is never overwritten: Publish stops, or uses "(plan)" after the title
@@ -34,7 +37,7 @@
   /* ------------------------------------------------------------------ */
 
   publish.squad = function () {
-    return (S().config.jira.team || '').trim();
+    return (SCP.app.planTeam() || '').trim();
   };
 
   publish.parentTitle = function () {
@@ -46,11 +49,11 @@
   };
 
   /* ------------------------------------------------------------------ */
-  /* Snapshot (no leave, availability or holidays per person)            */
+  /* Snapshot: leave only as "Away", no availability % or notes (v0.23) */
   /* ------------------------------------------------------------------ */
 
   /**
-   * What the sprint page shows. Built from the same calendar as Tab 4, so the
+   * What the sprint page shows. Built from the same calendar as Tab 5, so the
    * published numbers are the planner's numbers.
    */
   publish.snapshot = function (plan, config, who, when) {
@@ -58,9 +61,10 @@
     var cal = calc.planCalendar(plan, config);
     var v = SCP.tabs.calendar.verdictText(cal);
     function round(n) { return calc.round1(n); }
-    var sp = (plan.tickets || []).reduce(function (s, t) { return s + (ui.isNum(t.sp) ? t.sp : 0); }, 0);
+    var counted = SCP.calc.planTickets(plan);
+    var sp = counted.reduce(function (s, t) { return s + (ui.isNum(t.sp) ? t.sp : 0); }, 0);
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       squad: publish.squad(),
       sprint: { id: plan.sprint.id, name: plan.sprint.name, goal: plan.sprint.goal || '', start: plan.sprint.start, end: plan.sprint.end, workingDays: cal.W },
       publishedBy: who,
@@ -68,7 +72,7 @@
       thresholds: { under: config.thresholds.under, over: config.thresholds.over },
       verdict: { status: cal.verdict.status, title: v.title, detail: v.detail },
       totals: {
-        planned: round(cal.planned), net: round(cal.capacity.totals.net), tickets: (plan.tickets || []).length, sp: sp,
+        planned: round(cal.planned), net: round(cal.capacity.totals.net), tickets: counted.length, sp: sp,
         dev: { load: round(cal.roles.dev.load), net: round(cal.roles.dev.net) },
         ba: { load: round(cal.roles.ba.load), net: round(cal.roles.ba.net) }
       },
@@ -82,9 +86,81 @@
       unassigned: {
         md: round(cal.unassigned.reduce(function (s, k) { return s + k.md; }, 0)),
         cards: cal.unassigned.map(function (k) { return { key: k.key, role: k.role, md: round(k.md), noSp: k.role === 'none' }; })
-      }
+      },
+      jiraUrl: SCP.jira && SCP.jira.server && SCP.jira.server.url ? String(SCP.jira.server.url).replace(/\/+$/, '') : '',
+      capacity: capacityPart(cal.capacity, config),
+      calendar: calendarPart(cal),
+      tickets: ticketsPart(plan, config)
     };
   };
+
+  /** Tab 4 as published (PRD v0.23): net, work assigned, remaining, per person and per role. */
+  function capacityPart(cap, config) {
+    var calc = SCP.calc;
+    var t = cap.totals;
+    function r1(n) { return calc.round1(n); }
+    function loc(id) {
+      var l = (config.locations || []).filter(function (x) { return x.id === id; })[0];
+      return l ? l.name : '';
+    }
+    return {
+      net: r1(t.net), assigned: r1(t.planned), remaining: r1(t.remaining), unassigned: r1(t.unassigned),
+      assignedPct: t.plannedPct === null ? null : Math.round(t.plannedPct),
+      dev: { net: r1(t.dev), assigned: r1(t.plannedDev), remaining: r1(t.remainingDev) },
+      ba: { net: r1(t.ba), assigned: r1(t.plannedBa), remaining: r1(t.remainingBa) },
+      // Team totals only: no person's own leave or availability (FR-28).
+      excludes: { holidays: r1(t.holidays), leave: r1(t.leave), ceremonyPct: config.ceremonyPct, ceremonies: r1(t.ceremonies), availability: r1(t.availabilityLoss) },
+      people: cap.rows.map(function (c) {
+        return { name: c.resource.name, role: c.resource.role, location: loc(c.resource.location),
+          net: r1(c.net || 0), assigned: r1(c.planned), pct: c.plannedPct === null ? null : Math.round(c.plannedPct), remaining: r1(c.remaining) };
+      })
+    };
+  }
+
+  /** Tab 5 as published: cards in days, office holidays by name, every leave as "Away" (PRD v0.23, option a). */
+  function calendarPart(cal) {
+    var calc = SCP.calc;
+    function r2(n) { return Math.round(n * 100) / 100; }
+    function parts(k) { return k.parts.map(function (p) { return { s: r2(p.s), e: r2(p.e) }; }); }
+    return {
+      W: cal.W, dates: cal.dates,
+      rows: cal.rows.map(function (r) {
+        return {
+          name: r.resource.name, role: r.resource.role, load: calc.round1(r.load), net: calc.round1(r.net),
+          pct: isFinite(r.pct) ? Math.round(r.pct) : null, done: r.done === null ? null : r.doneIndex,
+          away: r.absences.map(function (a) {
+            return { s: r2(a.s), e: r2(a.e), kind: a.kind === 'hol' ? 'hol' : 'away', label: a.kind === 'hol' ? a.label : 'Away' };
+          }),
+          cards: r.cards.map(function (k) { return { key: k.key, role: k.role, md: calc.round1(k.md), parts: parts(k) }; })
+        };
+      }),
+      unassigned: cal.unassigned.map(function (k) { return { key: k.key, role: k.role, md: calc.round1(k.md), parts: parts(k) }; })
+    };
+  }
+
+  /** Tab 2's sprint table as published, with the plan's markers (PRD v0.23). */
+  function ticketsPart(plan, config) {
+    var calc = SCP.calc;
+    function nameOf(list, id) {
+      var x = (list || []).filter(function (p) { return p.id === id; })[0];
+      return x ? x.name : (id || null);
+    }
+    function mark(t, role) {
+      if (!t.inPlan || !t.inPlan[role]) { return null; }
+      return t.changed && t.changed[role] !== undefined ? 'changed' : 'set';
+    }
+    return calc.planTickets(plan).map(function (t) {
+      var m = calc.ticketMd(t, config);
+      return {
+        key: t.key, summary: t.summary || '', type: t.type || '',
+        release: (t.release || []).map(function (x) { return x.name; }).join(', '),
+        dev: m.devPerson ? nameOf(t.dev, m.devPerson) : null, ba: m.baPerson ? nameOf(t.ba, m.baPerson) : null,
+        sp: typeof t.sp === 'number' ? t.sp : null,
+        total: calc.round1(m.total), devMd: calc.round1(m.dev), baMd: calc.round1(m.ba),
+        flags: m.flags, moved: !!t.moved, marks: { dev: mark(t, 'dev'), ba: mark(t, 'ba'), sp: mark(t, 'sp') }
+      };
+    });
+  }
 
   /* ------------------------------------------------------------------ */
   /* Viewer written to the parent page (scp-view.js, scp-view.css)       */
@@ -141,6 +217,105 @@
       return '<div class="scpv-mark" style="left:' + (100 / SCALE * 100).toFixed(1) + '%"></div>';
     }
 
+    function remText(x) { return x < 0 ? 'Over by ' + f1(-x) : f1(x); }
+    function link(base, key) {
+      return base ? '<a href="' + esc(base + '/browse/' + encodeURIComponent(key)) + '" target="_blank" rel="noopener">' + esc(key) + '</a>' : esc(key);
+    }
+    var FLAGS = { noSp: 'no Story Points', outside: 'SP outside bands', noDev: 'no Contributor', noBa: 'no Backup Assignee' };
+
+    /** Tab 4 as on the planner (PRD v0.23): net, work assigned, remaining. */
+    function capacityHtml(c) {
+      if (!c) { return ''; }
+      var over = c.remaining < 0;
+      var x = c.excludes;
+      var rows = c.people.map(function (p) {
+        return '<tr data-person="' + esc(p.name) + '"><th scope="row">' + esc(p.name) + '</th><td>' + esc(p.role) + '</td><td>' + esc(p.location) + '</td>' +
+          '<td class="num"><b>' + f1(p.net) + '</b></td><td class="num">' + f1(p.assigned) + (p.pct === null ? '' : ' · ' + p.pct + '%') + '</td>' +
+          '<td class="num' + (p.remaining < 0 ? ' scpv-over' : '') + '" data-col="remaining">' + remText(p.remaining) + '</td></tr>';
+      }).join('');
+      if (c.unassigned > 0) {
+        rows += '<tr class="scpv-muted"><th scope="row"><i>Not yet on a person</i></th><td></td><td></td><td class="num">—</td><td class="num">' + f1(c.unassigned) + '</td><td class="num">—</td></tr>';
+      }
+      function role(name, r) {
+        return '<div class="scpv-role" data-role="' + name + '"><b>' + name + '</b><span><small>Net</small>' + f1(r.net) + '</span><span><small>Assigned</small>' + f1(r.assigned) +
+          '</span><span' + (r.remaining < 0 ? ' class="scpv-over"' : '') + '><small>Remaining</small>' + remText(r.remaining) + '</span></div>';
+      }
+      return '<div class="scpv-card" data-test="view-capacity"><div class="scpv-card__head"><h2>Capacity</h2><span>Out of net capacity: work assigned and capacity remaining, in MD</span></div>' +
+        '<div class="scpv-tiles">' +
+        '<div class="scpv-tile"><span>Net capacity</span><b>' + f1(c.net) + ' MD</b><small>Dev ' + f1(c.dev.net) + ' · BA ' + f1(c.ba.net) + '</small></div>' +
+        '<div class="scpv-tile"><span>Work assigned</span><b>' + f1(c.assigned) + ' MD</b><small>' +
+          (c.unassigned > 0 ? f1(c.unassigned) + ' MD not yet on a person' : 'all on a person') + '</small></div>' +
+        '<div class="scpv-tile scpv-tile--rem' + (over ? ' scpv-tile--over' : '') + '" data-test="view-remaining"><span>Remaining capacity</span><b>' + remText(c.remaining) + ' MD</b><small>Dev ' +
+          remText(c.dev.remaining) + ' · BA ' + remText(c.ba.remaining) + '</small></div></div>' +
+        '<p class="scpv-note" data-test="view-excludes">Net capacity already excludes: office holidays ' + f1(x.holidays) + ' · personal leave ' + f1(x.leave) +
+          ' · ceremonies ' + esc(x.ceremonyPct) + '% ' + f1(x.ceremonies) + ' · availability ' + f1(x.availability) + ' MD.</p>' +
+        '<div class="scpv-scroll"><table class="scpv-table" data-test="view-captable"><thead><tr><th>Resource</th><th>Role</th><th>Location</th><th class="num">Net MD</th><th class="num">Work assigned</th><th class="num">Remaining</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody><tfoot><tr><th scope="row" colspan="3">Sprint total</th><td class="num">' + f1(c.net) + '</td><td class="num">' + f1(c.assigned) +
+        (c.assignedPct === null ? '' : ' · ' + c.assignedPct + '%') + '</td><td class="num' + (over ? ' scpv-over' : '') + '">' + remText(c.remaining) + '</td></tr></tfoot></table></div>' +
+        '<div class="scpv-roles">' + role('Dev', c.dev) + role('BA', c.ba) + '</div></div>';
+    }
+
+    /** Tab 5, read-only: cards in days; leave shown only as "Away" (PRD v0.23). */
+    function calendarHtml(c, base) {
+      if (!c) { return ''; }
+      var N = c.dates.length;
+      function pos(a, b) { return 'left:' + (a / N * 100).toFixed(3) + '%;width:' + ((b - a) / N * 100).toFixed(3) + '%'; }
+      function cards(list) {
+        return list.map(function (k) {
+          return k.parts.map(function (p, i) {
+            var tag = k.role === 'none' ? 'no SP' : k.role.toUpperCase() + ' · ' + f1(k.md) + (k.parts.length > 1 ? ' · ' + (i + 1) + '/' + k.parts.length : '');
+            var inner = '<b>' + esc(k.key) + '</b><span>' + esc(tag) + '</span>';
+            var href = base ? ' href="' + esc(base + '/browse/' + encodeURIComponent(k.key)) + '" target="_blank" rel="noopener"' : '';
+            return '<a class="scpv-cal__card scpv-cal__card--' + esc(k.role) + '"' + href + ' style="' + pos(p.s, p.e) + '" title="' + esc(k.key + ' · ' + tag) + '" data-card="' + esc(k.key + '|' + k.role) + '">' + inner + '</a>';
+          }).join('');
+        }).join('');
+      }
+      var head = c.dates.map(function (d, i) {
+        var x = day(d);
+        return '<div class="scpv-cal__day' + (i >= c.W ? ' is-after' : '') + '"><span>' + x.dow + '</span><b>' + x.n + '</b></div>';
+      }).join('');
+      var endLine = '<div class="scpv-cal__end" style="left:' + (c.W / N * 100).toFixed(3) + '%"></div>';
+      var rows = c.rows.map(function (r) {
+        var away = r.away.map(function (a) {
+          return '<div class="scpv-cal__shade scpv-cal__shade--' + a.kind + '" style="' + pos(a.s, a.e) + '" data-test="view-' + a.kind + '">' + esc(a.label) + '</div>';
+        }).join('');
+        return '<div class="scpv-cal__row" data-lane="' + esc(r.name) + '"><div class="scpv-cal__who"><b>' + esc(r.name) + '</b><span>' + esc(r.role) + ' · ' + f1(r.load) + ' / ' + f1(r.net) + '</span></div>' +
+          '<div class="scpv-cal__lane">' + away + endLine + cards(r.cards) + '</div></div>';
+      }).join('');
+      if (c.unassigned.length) {
+        rows += '<div class="scpv-cal__row" data-lane=""><div class="scpv-cal__who"><b>Unassigned</b><span>' + c.unassigned.length + ' card' + (c.unassigned.length === 1 ? '' : 's') + '</span></div>' +
+          '<div class="scpv-cal__lane">' + endLine + cards(c.unassigned) + '</div></div>';
+      }
+      return '<div class="scpv-card" data-test="view-calendar"><div class="scpv-card__head"><h2>Planning calendar</h2><span>Cards drawn in days at each person’s rate · “Away” marks a day off, without the reason · click a card to open the ticket</span></div>' +
+        '<div class="scpv-scroll"><div class="scpv-cal" style="min-width:' + (170 + N * 46) + 'px">' +
+        '<div class="scpv-cal__row scpv-cal__row--head"><div class="scpv-cal__who"></div><div class="scpv-cal__lane scpv-cal__days" style="grid-template-columns:repeat(' + N + ',1fr)">' + head + endLine + '</div></div>' +
+        rows + '</div></div></div>';
+    }
+
+    /** Tab 2's sprint table, read-only, with the plan's markers (PRD v0.23). */
+    function ticketsHtml(list, base) {
+      if (!list) { return ''; }
+      var sp = 0, tot = 0, dev = 0, ba = 0, flagged = 0;
+      var rows = list.map(function (t) {
+        sp += t.sp || 0; tot += t.total; dev += t.devMd; ba += t.baMd; if (t.flags.length) { flagged++; }
+        function who(name, mk, miss) {
+          return (name ? esc(name) : '<span class="scpv-over">Missing</span>') + (mk ? ' <span class="scpv-tag">' + (mk === 'changed' ? 'changed in plan' : 'set in plan') + '</span>' : '');
+        }
+        return '<tr data-key="' + esc(t.key) + '"' + (t.flags.length ? ' class="scpv-flagged"' : '') + '><td>' + link(base, t.key) + '</td>' +
+          '<td>' + esc(t.summary) + (t.moved ? ' <span class="scpv-tag" data-test="view-moved">moved in plan</span>' : '') +
+          (t.flags.length ? '<div class="scpv-flags">' + t.flags.map(function (f) { return esc(FLAGS[f] || f); }).join(' · ') + '</div>' : '') + '</td>' +
+          '<td>' + esc(t.type) + '</td><td>' + (t.release ? esc(t.release) : '<span class="scpv-muted">No release</span>') + '</td>' +
+          '<td>' + who(t.dev, t.marks.dev) + '</td><td>' + who(t.ba, t.marks.ba) + '</td>' +
+          '<td class="num">' + (t.sp === null ? '<span class="scpv-over">—</span>' : esc(t.sp)) + (t.marks.sp ? ' <span class="scpv-tag">' + (t.marks.sp === 'changed' ? 'changed in plan' : 'set in plan') + '</span>' : '') + '</td>' +
+          '<td class="num"><b>' + f1(t.total) + '</b></td><td class="num scpv-dev">' + f1(t.devMd) + '</td><td class="num scpv-ba">' + f1(t.baMd) + '</td></tr>';
+      }).join('');
+      return '<div class="scpv-card" data-test="view-tickets"><div class="scpv-card__head"><h2>Sprint tickets</h2><span>As planned: values marked “in plan” are not in Jira yet</span></div>' +
+        '<div class="scpv-scroll"><table class="scpv-table scpv-table--tickets"><thead><tr><th>Ticket</th><th>Summary</th><th>Type</th><th>Release</th><th>Contributor (Dev)</th><th>Backup Assignee (BA)</th>' +
+        '<th class="num">SP</th><th class="num">Total MD</th><th class="num">Dev MD</th><th class="num">BA MD</th></tr></thead><tbody>' + rows + '</tbody>' +
+        '<tfoot><tr><th scope="row">Total</th><td colspan="5">' + list.length + ' tickets · ' + flagged + ' flagged</td><td class="num">' + sp + '</td><td class="num">' + f1(tot) +
+        '</td><td class="num">' + f1(dev) + '</td><td class="num">' + f1(ba) + '</td></tr></tfoot></table></div></div>';
+    }
+
     function draw(s) {
       var t = s.totals;
       var v = s.verdict;
@@ -177,9 +352,12 @@
         '<div class="scpv-figs"><div><span>Planned</span><b>' + f1(t.planned) + ' MD</b></div>' +
         '<div><span>Net capacity</span><b>' + f1(t.net) + ' MD</b></div>' +
         '<div><span>Tickets · SP</span><b>' + t.tickets + ' · ' + t.sp + '</b></div></div></div>' +
-        '<div class="scpv-card"><div class="scpv-card__head"><h2>Load per person</h2><span>Load / net capacity in MD · line marks 100%</span></div>' +
+        capacityHtml(s.capacity) +
+        '<div class="scpv-card" data-test="view-load-card"><div class="scpv-card__head"><h2>Load per person</h2><span>Load / net capacity in MD · line marks 100%</span></div>' +
         rows + '</div>' +
-        '<p class="scpv-foot">This page holds a snapshot only. Leave dates, availability and personal holidays stay on the restricted planning page.</p>' +
+        calendarHtml(s.calendar, s.jiraUrl) +
+        ticketsHtml(s.tickets, s.jiraUrl) +
+        '<p class="scpv-foot">This page holds a snapshot only. On the calendar a day off shows as “Away”, without the reason; leave types and dates, availability % and notes stay on the restricted planning page.</p>' +
         '</div>';
     }
 
@@ -257,6 +435,54 @@
       '#scp-view .scpv-badge--over { background: #fdecea; color: #a3201a; }',
       '#scp-view .scpv-foot { font-size: 12px; color: #5a6474; margin: 0; }',
       '#scp-view .scpv-error { color: #b42318; }',
+      '/* v0.23: capacity, calendar and sprint tickets */',
+      '#scp-view .scpv-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }',
+      '#scp-view .scpv-tile { display: flex; flex-direction: column; gap: 4px; background: #f6f7f9; border-radius: 10px; padding: 14px; }',
+      '#scp-view .scpv-tile span, #scp-view .scpv-tile small { font-size: 12px; color: #5a6474; }',
+      '#scp-view .scpv-tile b { font-size: 22px; }',
+      '#scp-view .scpv-tile--rem { background: #16202e; color: #fff; }',
+      '#scp-view .scpv-tile--rem span, #scp-view .scpv-tile--rem small { color: #c9d0db; }',
+      '#scp-view .scpv-tile--over { background: #b42318; }',
+      '#scp-view .scpv-note { font-size: 12.5px; color: #5a6474; margin: 10px 0 0; }',
+      '#scp-view .scpv-scroll { overflow-x: auto; position: relative; margin-top: 12px; }',
+      '#scp-view .scpv-table { width: 100%; border-collapse: collapse; font-size: 13px; }',
+      '#scp-view .scpv-table th, #scp-view .scpv-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #edf0f4; vertical-align: top; }',
+      '#scp-view .scpv-table thead th { font-weight: 500; color: #5a6474; white-space: nowrap; }',
+      '#scp-view .scpv-table tfoot th, #scp-view .scpv-table tfoot td { background: #f6f7f9; font-weight: 700; border-bottom: 0; }',
+      '#scp-view .scpv-table .num { text-align: right; white-space: nowrap; }',
+      '#scp-view .scpv-table--tickets { min-width: 980px; }',
+      '#scp-view .scpv-table td:first-child, #scp-view .scpv-table tbody th { white-space: nowrap; }',
+      '#scp-view .scpv-flagged td { background: #fffaf0; }',
+      '#scp-view .scpv-flags { font-size: 12px; color: #a3201a; margin-top: 2px; }',
+      '#scp-view .scpv-tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 5px; background: #eef3ff; color: #1d3f91; white-space: nowrap; }',
+      '#scp-view .scpv-over { color: #b42318; font-weight: 700; }',
+      '#scp-view .scpv-muted, #scp-view .scpv-muted th { color: #5a6474; }',
+      '#scp-view .scpv-dev { color: #1d3f91; }',
+      '#scp-view .scpv-ba { color: #7a3e0a; }',
+      '#scp-view .scpv-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }',
+      '#scp-view .scpv-role { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; border: 1px solid #e3e7ee; border-radius: 10px; padding: 12px 16px; }',
+      '#scp-view .scpv-role > b { font-size: 16px; min-width: 32px; }',
+      '#scp-view .scpv-role span { display: flex; flex-direction: column; font-weight: 700; font-size: 17px; }',
+      '#scp-view .scpv-role small { font-size: 12px; font-weight: 400; color: #5a6474; }',
+      '#scp-view .scpv-cal { display: flex; flex-direction: column; gap: 4px; }',
+      '#scp-view .scpv-cal__row { display: grid; grid-template-columns: 170px 1fr; gap: 8px; align-items: stretch; }',
+      '#scp-view .scpv-cal__who { display: flex; flex-direction: column; justify-content: center; position: sticky; left: 0; background: #fff; z-index: 2; padding-right: 6px; }',
+      '#scp-view .scpv-cal__who span { font-size: 12px; color: #5a6474; }',
+      '#scp-view .scpv-cal__lane { position: relative; min-height: 46px; background: #fafbfc; border-radius: 6px; }',
+      '#scp-view .scpv-cal__days { display: grid; background: transparent; min-height: 0; }',
+      '#scp-view .scpv-cal__day { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: #5a6474; }',
+      '#scp-view .scpv-cal__day b { font-size: 13px; color: #16202e; }',
+      '#scp-view .scpv-cal__day.is-after { opacity: .55; }',
+      '#scp-view .scpv-cal__end { position: absolute; top: 0; bottom: 0; width: 2px; background: #b42318; z-index: 1; }',
+      '#scp-view .scpv-cal__shade { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: center; font-size: 10.5px; padding-bottom: 2px; border-radius: 4px; overflow: hidden; }',
+      '#scp-view .scpv-cal__shade--away { background: repeating-linear-gradient(135deg, #eceff3, #eceff3 4px, #f7f8fa 4px, #f7f8fa 8px); color: #5a6474; }',
+      '#scp-view .scpv-cal__shade--hol { background: #ece8fa; color: #5b4a9c; }',
+      '#scp-view .scpv-cal__card { position: absolute; top: 4px; bottom: 4px; display: flex; flex-direction: column; justify-content: center; padding: 0 6px; border-radius: 6px; font-size: 11px; overflow: hidden; white-space: nowrap; text-decoration: none; z-index: 1; border: 1px solid; }',
+      '#scp-view .scpv-cal__card span { font-size: 10.5px; opacity: .85; }',
+      '#scp-view .scpv-cal__card--dev { background: #dce6fb; border-color: #9fb6ea; color: #1d3f91; }',
+      '#scp-view .scpv-cal__card--ba { background: #fce3cc; border-color: #efb98a; color: #7a3e0a; }',
+      '#scp-view .scpv-cal__card--none { background: #f1f3f6; border-color: #d0d5dd; color: #5a6474; }',
+      '@media (max-width: 760px) { #scp-view .scpv-tiles, #scp-view .scpv-roles { grid-template-columns: 1fr; } #scp-view .scpv-cal__row { grid-template-columns: 110px 1fr; } }',
       '@media (max-width: 760px) { #scp-view .scpv-row { grid-template-columns: 1fr; } #scp-view .scpv-badge { justify-self: start; } }'
     ].join('\n') + '\n';
   };
@@ -323,7 +549,7 @@
     var s = S();
     if (SCP.app.noWrite()) { return SCP.app.NO_WRITE; }
     if (!s.plan) { return 'Open a plan first'; }
-    if (!publish.squad()) { return 'Pick the Team (squad) in Config first: it names the published pages'; }
+    if (!publish.squad()) { return 'Map a team to a board in JIRA Mapping first: the team names the published pages'; }
     if (s.planDirty) { return 'Save the plan first: Publish shares the saved plan'; }
     if (s.saving || s.publishing) { return 'Busy…'; }
     var gate = SCP.app.gate('calendar');
@@ -335,15 +561,26 @@
     SCP.app.notice('info', ui.esc(text));
   }
 
-  /** The parent page "Sprint plans - <Squad>": stored ID, else by title, else created (FR-29). */
+  /**
+   * The team's parent page "Sprint plans - <Team>" (FR-29, US-23 AC-5): one per team.
+   * Its stored ID, else the single parent of an older config when its title is this
+   * team's, else a page with that title, else a new one. The ID is kept per team.
+   */
   function parentPage(here) {
     var cfg = S().config;
-    var stored = cfg.publish && cfg.publish.parentId;
+    cfg.publish = cfg.publish || { parents: {} };
+    cfg.publish.parents = cfg.publish.parents || {};
+    var team = publish.squad();
+    var stored = cfg.publish.parents[team];
+    var legacy = !stored && cfg.publish.parentId ? cfg.publish.parentId : null;
     var title = publish.parentTitle();
-    return (stored ? SCP.store.page(stored) : Promise.resolve(null)).then(function (p) {
+    var lookup = stored ? SCP.store.page(stored)
+      : legacy ? SCP.store.page(legacy).then(function (p) { return p && p.title === title ? p : null; })
+      : Promise.resolve(null);
+    return lookup.then(function (p) {
       if (p) { return p; }
       var ask = !stored ? Promise.resolve(true) : ui.confirm({ title: 'Parent page deleted', ok: 'Create a new parent page',
-        message: 'The parent page “' + title + '” that earlier plans were published under was deleted.\n\nCreate a new parent page?' });
+        message: 'The parent page “' + title + '” that earlier plans of ' + team + ' were published under was deleted.\n\nCreate a new parent page?' });
       return ask.then(function (yes) {
         if (!yes) { throw new Error('stopped: the parent page was deleted and no new one was created'); }
         return SCP.store.findPage(here.space, title);
@@ -352,14 +589,28 @@
         var under = here.ancestors.length ? here.ancestors[here.ancestors.length - 1].id : null;
         step('Creating the parent page “' + title + '”…');
         return SCP.store.createPage(here.space, title, under,
-          '<p>Published sprint plans of ' + ui.esc(publish.squad()) + '. Each child page is one sprint, published from the planning page.</p>');
+          '<p>Published sprint plans of ' + ui.esc(team) + '. Each child page is one sprint, published from the planning page.</p>');
       });
     }).then(function (p) {
-      if (cfg.publish && cfg.publish.parentId === p.id) { return p; }
-      // Remember the parent by ID, so a rename or move does not lose it (Edge Cases).
-      cfg.publish = { parentId: p.id };
-      return SCP.store.save('scp-config.json', cfg, S().configMeta ? S().configMeta.version : 0, { comment: 'Parent page of published sprint plans' })
-        .then(function (meta) { S().configMeta = meta; return p; }, function () { return p; });
+      var id = String(p.id);
+      var dropLegacy = cfg.publish.parentId && cfg.publish.parentId === id;
+      if (cfg.publish.parents[team] === id && !dropLegacy) { return p; }
+      // Remember each team's parent by ID, so a rename or move does not lose it (Edge Cases).
+      // Only that ID is written, on top of the config as saved on the page: unsaved
+      // changes in Config or JIRA Mapping stay unsaved until Save config (PRD v0.17).
+      function remember(c) {
+        c.publish = c.publish || { parents: {} };
+        c.publish.parents = c.publish.parents || {};
+        c.publish.parents[team] = id;
+        if (dropLegacy && c.publish.parentId === id) { delete c.publish.parentId; }
+      }
+      remember(cfg);
+      return SCP.store.load('scp-config.json').then(function (saved) {
+        var base = SCP.app.normaliseConfig(saved.data);
+        remember(base);
+        return SCP.store.save('scp-config.json', base, saved.meta ? saved.meta.version : 0, { comment: 'Parent page of ' + team + '’s published sprint plans' })
+          .then(function (meta) { S().configMeta = meta; SCP.app.configSaved(base); return p; });
+      }).then(null, function () { return p; });
     });
   }
 
@@ -433,9 +684,10 @@
       // Keep the sprint page's ID with the plan, so the next Publish updates the same page (US-23 AC-2).
       plan.published = { pageId: page.id, title: page.title, parentId: parent.id, at: when, by: who };
       s.publishing = false;
-      return SCP.app.savePlan(false).then(function () {
+      // The plan only: unsaved Config changes are not saved by Publish (PRD v0.17).
+      return SCP.app.savePlan(false, { planOnly: true }).then(function () {
         SCP.app.notice('ok', 'Published to <a href="' + ui.esc(ui.safeUrl(page.url)) + '" target="_blank" rel="noopener" data-test="published-link">' +
-          ui.esc(page.title) + '</a>, readable by everyone who can view it. Leave and availability are not on it.');
+          ui.esc(page.title) + '</a>, readable by everyone who can view it. A day off shows only as “Away”; leave types, availability % and notes are not on it.');
         return page;
       });
     }).catch(function (err) {

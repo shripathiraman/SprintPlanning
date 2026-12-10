@@ -211,9 +211,25 @@
 
   calc.DEFAULT_THRESHOLDS = { under: 80, over: 100 };
 
+  /** Limits of the thresholds (PRD v0.14). */
+  calc.THRESHOLD_LIMITS = { underMin: 75, underMax: 90, overMax: 110 };
+
   calc.validateThresholds = function (t) {
-    var ok = isNum(t.under) && isNum(t.over) && t.under > 0 && t.under < t.over;
-    return { ok: ok, message: ok ? '' : 'Under-loaded must be below overloaded' };
+    var L = calc.THRESHOLD_LIMITS;
+    if (!isNum(t.under) || !isNum(t.over)) { return { ok: false, message: 'Both thresholds are required' }; }
+    if (t.under < L.underMin || t.under > L.underMax) { return { ok: false, message: 'Under-loaded must be from ' + L.underMin + '% to ' + L.underMax + '%' }; }
+    if (t.over > L.overMax) { return { ok: false, message: 'Overloaded must be at most ' + L.overMax + '%' }; }
+    if (t.under >= t.over) { return { ok: false, message: 'Under-loaded must be below overloaded' }; }
+    return { ok: true, message: '' };
+  };
+
+  /** Team ceremony %: a whole number from 10 to 20 (FR-7, PRD v0.14). */
+  calc.CEREMONY_LIMITS = { min: 10, max: 20 };
+
+  /** The ceremony % when it is a whole number within the limits, else null (not set). */
+  calc.ceremonyOk = function (v) {
+    var L = calc.CEREMONY_LIMITS;
+    return isNum(v) && Math.round(v) === v && v >= L.min && v <= L.max ? v : null;
   };
 
   /** 'under' below the under-loaded %, 'over' above the overloaded %, else 'ok'. */
@@ -280,7 +296,7 @@
     };
   };
 
-  /** Totals row of Tab 1 (FR-11). */
+  /** Totals row of Tab 2 (FR-11). */
   calc.ticketTotals = function (tickets, config) {
     var out = { tickets: tickets.length, flagged: 0, sp: 0, total: 0, dev: 0, ba: 0 };
     tickets.forEach(function (t) {
@@ -350,7 +366,7 @@
     return k === 'full' ? 1 : (k ? 0.5 : 0);
   };
 
-  /** Label of a leave day, as the grid, Tab 3 and Tab 4 show it. */
+  /** Label of a leave day, as the grid, Tab 4 and Tab 5 show it. */
   calc.LEAVE_LABEL = { full: 'Full day', am: 'Morning', pm: 'Afternoon' };
 
   /**
@@ -385,7 +401,7 @@
   };
 
   /* ------------------------------------------------------------------ */
-  /* Tab 3 · Capacity (FR-14, FR-16, FR-19)                              */
+  /* Tab 4 · Capacity Planning (FR-14, FR-16, FR-19)                              */
   /* ------------------------------------------------------------------ */
 
   /** Share of a "Both" resource counted toward Dev; the rest is BA (PRD: default 50 / 50). */
@@ -454,15 +470,16 @@
    */
   calc.capacitySummary = function (plan, config) {
     var days = calc.sprintDays(plan, config);
-    // Planned MD per person follows the calendar: Tab 1 picks, then any calendar move (FR-22).
-    var load = { byPerson: {}, unassigned: 0, total: 0 };
+    // Planned MD per person follows the calendar: Tab 2 picks, then any calendar move (FR-22).
+    var load = { byPerson: {}, unassigned: 0, total: 0, dev: 0, ba: 0 };
     calc.calendarCards(plan, config).forEach(function (k) {
       if (k.person) { load.byPerson[k.person] = (load.byPerson[k.person] || 0) + k.md; } else { load.unassigned += k.md; }
       load.total += k.md;
+      if (k.role === 'dev') { load.dev += k.md; } else { load.ba += k.md; }   // work assigned per role, people and Unassigned (PRD v0.22)
     });
     var t = { days: days.length, people: 0, gross: 0, holidays: 0, leave: 0, available: 0,
       afterCeremonies: 0, ceremonies: 0, availabilityLoss: 0, net: 0, dev: 0, ba: 0,
-      planned: load.total, unassigned: load.unassigned };
+      planned: load.total, unassigned: load.unassigned, plannedDev: load.dev, plannedBa: load.ba };
     var rows = (plan.resources || []).map(function (r) {
       var c = calc.resourceCapacity(r, config, plan);
       c.resource = r;
@@ -484,11 +501,16 @@
     t.ceremonies = t.available - t.afterCeremonies;
     t.availabilityLoss = t.afterCeremonies - t.net;
     t.plannedPct = t.net ? t.planned / t.net * 100 : null;
+    // Remaining = net capacity - work assigned (all sprint tickets), in all and per role (PRD v0.22).
+    t.remaining = t.net - t.planned;
+    t.remainingDev = t.dev - t.plannedDev;
+    t.remainingBa = t.ba - t.plannedBa;
+    rows.forEach(function (c) { c.remaining = (c.net || 0) - c.planned; });
     return { rows: rows, totals: t };
   };
 
   /* ------------------------------------------------------------------ */
-  /* Tab 4 · Planning Calendar (FR-20 to FR-24)                          */
+  /* Tab 5 · Planning Calendar (FR-20 to FR-24)                          */
   /*                                                                     */
   /* Time is measured in working days from the sprint start: day 0 is    */
   /* the first working day, day W the first working day after the end.   */
@@ -511,11 +533,70 @@
     return Math.ceil(x * 2 - EPS) / 2;
   };
 
+  /* ------------------------------------------------------------------ */
+  /* The plan's own changes to Jira's tickets (FR-38, FR-39)             */
+  /* ------------------------------------------------------------------ */
+
+  function moveOf(plan, key) {
+    var m = (plan.moves || {})[key];
+    return m ? m.dir : null;
+  }
+
+  /**
+   * A ticket as the plan sees it: Contributor, Backup Assignee and Story
+   * Points set in the plan where Jira has none (inPlan), whether it was moved
+   * in the plan (moved) and which plan values Jira replaced on the last
+   * Reload (replaced). The Jira ticket itself is never changed.
+   */
+  function asPlanned(plan, t) {
+    var v = (plan.values || {})[t.key];
+    var mv = (plan.moves || {})[t.key];
+    var rep = (plan.replaced || {})[t.key];
+    if (!v && !mv && !rep) { return t; }
+    var c = Object.assign({}, t, { inPlan: {}, moved: !!mv, replaced: rep || null });
+    if (v) {
+      // changed: Jira's own value where the plan replaced one (FR-39 "changed in plan").
+      c.changed = {};
+      if (v.dev) { c.dev = [v.dev]; c.inPlan.dev = true; if ((t.dev || []).length) { c.changed.dev = t.dev; } }
+      if (v.ba) { c.ba = [v.ba]; c.inPlan.ba = true; if ((t.ba || []).length) { c.changed.ba = t.ba; } }
+      if (typeof v.sp === 'number') {
+        c.sp = v.sp; c.inPlan.sp = true;
+        if (t.sp !== null && t.sp !== undefined) { c.changed.sp = t.sp; }
+      }
+    }
+    return c;
+  }
+
+  /**
+   * The tickets the plan counts (FR-38): Jira's sprint tickets not moved to the
+   * backlog, plus backlog tickets moved into the sprint, with the values set
+   * in the plan (FR-39). plan.without leaves one ticket out (US-19 AC-2).
+   */
+  calc.planTickets = function (plan) {
+    return (plan.tickets || []).filter(function (t) { return moveOf(plan, t.key) !== 'out'; })
+      .concat((plan.backlog || []).filter(function (t) { return moveOf(plan, t.key) === 'in'; }))
+      .filter(function (t) { return t.key !== plan.without; })
+      .map(function (t) { return asPlanned(plan, t); });
+  };
+
+  /** How many values Jira holds were changed in the plan, on the counted tickets (FR-39 footer). */
+  calc.changedCount = function (plan) {
+    return calc.planTickets(plan).reduce(function (n, t) { return n + (t.changed ? Object.keys(t.changed).length : 0); }, 0);
+  };
+
+  /** The backlog as the plan sees it: Jira's backlog not moved in, plus sprint tickets moved out (FR-36, FR-38). */
+  calc.planBacklog = function (plan) {
+    if (!plan.backlog) { return null; }
+    return plan.backlog.filter(function (t) { return moveOf(plan, t.key) !== 'in'; })
+      .concat((plan.tickets || []).filter(function (t) { return moveOf(plan, t.key) === 'out'; }))
+      .map(function (t) { return asPlanned(plan, t); });
+  };
+
   /**
    * Every card of the plan. A ticket with MD gives a Dev card on its Contributor
    * and a BA card on its Backup Assignee (FR-21); a ticket with 0 MD (no SP or SP
    * outside the bands) gives one grey card in Unassigned (FR-13). A calendar move
-   * in plan.cards ({ key, role, person, start }) wins over the Tab 1 pick (FR-32).
+   * in plan.cards ({ key, role, person, start }) wins over the Tab 2 pick (FR-32).
    * A person who is not a resource of the plan counts as Unassigned.
    */
   calc.calendarCards = function (plan, config) {
@@ -524,7 +605,7 @@
     var moves = {};
     (Array.isArray(plan.cards) ? plan.cards : []).forEach(function (c) { moves[c.key + '|' + c.role] = c; });
     var out = [];
-    (plan.tickets || []).forEach(function (t, order) {
+    calc.planTickets(plan).forEach(function (t, order) {
       var m = calc.ticketMd(t, config);
       if (!m.total) {
         out.push({ id: t.key + '|none', key: t.key, role: 'none', md: 0, person: null, start: null, moved: false,
@@ -682,7 +763,7 @@
     var cal = {
       W: W, dates: dates, rows: rows, unassigned: un, roles: roles, capacity: cap,
       planned: cards.reduce(function (s, k) { return s + k.md; }, 0),
-      flagged: (plan.tickets || []).map(function (t) { return { key: t.key, flags: calc.ticketMd(t, config).flags }; })
+      flagged: calc.planTickets(plan).map(function (t) { return { key: t.key, flags: calc.ticketMd(t, config).flags }; })
         .filter(function (x) { return x.flags.length; })
     };
     cal.verdict = calc.verdict(cal);
@@ -733,7 +814,7 @@
   /** The calendar as it would be without one ticket (US-19 AC-2). */
   calc.planWithout = function (plan, config, key) {
     var p = Object.assign({}, plan, {
-      tickets: (plan.tickets || []).filter(function (t) { return t.key !== key; }),
+      without: key,
       cards: (Array.isArray(plan.cards) ? plan.cards : []).filter(function (c) { return c.key !== key; })
     });
     return calc.planCalendar(p, config);

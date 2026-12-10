@@ -24,6 +24,12 @@
     });
   };
 
+  /** A value made safe inside a CSS attribute selector: a Jira key or user id may hold quotes. */
+  ui.sel = function (s) {
+    s = String(s === null || s === undefined ? '' : s);
+    return window.CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&');
+  };
+
   /** "19 Nov 2026, 18:55" from an ISO timestamp, in the viewer's time zone. */
   ui.fmtWhen = function (iso) {
     if (!iso) { return ''; }
@@ -105,13 +111,18 @@
   /* ------------------------------------------------------------------ */
 
   var TABS = [
-    { id: 'config', label: 'Config' },
-    { id: 'tickets', label: '1 · Sprint Tickets' },
-    { id: 'resources', label: '2 · Resources & Leave' },
-    { id: 'capacity', label: '3 · Capacity' },
-    { id: 'calendar', label: '4 · Planning Calendar' }
+    { id: 'config', label: '0 · Config' },
+    { id: 'mapping', label: '1 · JIRA Mapping' },
+    { id: 'tickets', label: '2 · Sprint Tickets' },
+    { id: 'resources', label: '3 · Resources & Leave' },
+    { id: 'capacity', label: '4 · Capacity Planning' },
+    { id: 'calendar', label: '5 · Planning Calendar' }
   ];
   app.TABS = TABS;
+
+  /** Tabs that open before the Jira connection test passes: the settings tabs. */
+  var SETTINGS_TABS = { config: true, mapping: true };
+  app.isSettingsTab = function (id) { return !!SETTINGS_TABS[id]; };
 
   var state = SCP.state = {
     config: null,          // scp-config.json content (edited in place by the Config tab)
@@ -119,7 +130,8 @@
     plan: null,            // scp-plan.json content, null if no plan yet
     planMeta: null,
     conn: { status: 'idle', user: '', error: null },
-    jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], loading: {} },
+    jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], releases: [], loading: {} },
+    configErrors: null,    // reasons the last Save config was blocked, shown on Config and JIRA Mapping
     tab: 'config',
     planDirty: false,      // plan changed since last Save plan
     saving: false,
@@ -129,24 +141,68 @@
     root: null
   };
 
-  /** Config with every key present; defaults follow the PRD (FR-5 to FR-7). */
+  /** One team of JIRA Mapping: its boards (FR-35) and members with allocation (FR-34). */
+  function normaliseTeam(t) {
+    return {
+      name: String(t.name || ''),
+      jiraId: t.jiraId ? String(t.jiraId) : '',   // Jira's ID of the team, used in JQL (PRD v0.16)
+      boards: (t.boards || []).map(function (b) { return { id: b.id, name: b.name || '' }; }),
+      members: (t.members || []).map(function (m) {
+        // Role and location of a member (PRD v0.21); a member saved before v0.21 has neither.
+        return { id: m.id, name: m.name || m.id, alloc: Number(m.alloc) || 0,
+          role: ['Dev', 'BA', 'Both'].indexOf(m.role) !== -1 ? m.role : null, location: m.location ? String(m.location) : null };
+      })
+    };
+  }
+
+  /**
+   * Teams of a config. A config saved before v0.11 had one board and one Team
+   * value: it opens with that team as the only one, mapped to that board
+   * (PRD v0.11 Edge Cases).
+   */
+  function teamsOf(c) {
+    if (Array.isArray(c.teams)) { return c.teams.map(normaliseTeam).filter(function (t) { return t.name; }); }
+    var old = c.jira || {};
+    if (!old.team) { return []; }
+    return [normaliseTeam({ name: old.team, boards: old.boardId ? [{ id: old.boardId, name: old.boardName }] : [] })];
+  }
+
+  /** Config with every key present; defaults follow the PRD (FR-5 to FR-7, FR-33 to FR-35). */
+  function normalisePublish(pub) {
+    var out = { parents: {} };
+    var src = (pub && pub.parents) || {};
+    Object.keys(src).forEach(function (k) { if (src[k]) { out.parents[k] = String(src[k]); } });
+    if (pub && pub.parentId) { out.parentId = String(pub.parentId); }
+    return out;
+  }
+
   app.normaliseConfig = function (c) {
     var calc = SCP.calc;
     c = c || {};
+    var j = c.jira || {};
     return {
-      schemaVersion: 1,
-      jira: Object.assign({ projectKey: '', projectName: '', boardId: null, boardName: '', team: '', issueTypes: [] }, c.jira || {}),
+      schemaVersion: 2,
+      jira: {
+        projectKey: j.projectKey || '',
+        projectName: j.projectName || '',
+        issueTypes: (j.issueTypes || []).slice(),
+        release: j.release && j.release.id ? { id: String(j.release.id), name: j.release.name || '', date: j.release.date || '' } : null
+      },
+      teams: teamsOf(c),
       fields: Object.assign({ dev: null, ba: null, sp: null, team: null }, c.fields || {}),
       bands: (c.bands && c.bands.length ? c.bands : calc.DEFAULT_BANDS).map(function (b) { return Object.assign({}, b); }),
       split: Object.assign({ ba: 40, dev: 60 }, c.split || {}),
       workingWeek: (c.workingWeek || calc.DEFAULT_WEEK).slice(),
-      ceremonyPct: ui.isNum(c.ceremonyPct) ? c.ceremonyPct : null,
+      // Only 10-20 in whole steps (FR-7, v0.14); anything else opens empty.
+      ceremonyPct: calc.ceremonyOk(c.ceremonyPct),
       thresholds: Object.assign({}, calc.DEFAULT_THRESHOLDS, c.thresholds || {}),
       locations: (c.locations || []).map(function (l) {
         return { id: l.id, name: l.name, holidays: (l.holidays || []).map(function (h) { return Object.assign({}, h); }) };
       }),
-      // Page ID of "Sprint plans - <Squad>", set by the first Publish (FR-29).
-      publish: { parentId: (c.publish && c.publish.parentId) || null }
+      // Page ID of each team's "Sprint plans - <Team>", set by its first Publish (FR-29: one parent
+      // per team). parentId is the single parent of a config saved before v0.11; Publish uses it
+      // for a team only when that page's title is the team's parent title, then files it by team.
+      publish: normalisePublish(c.publish)
     };
   };
 
@@ -171,7 +227,7 @@
   };
 
   /**
-   * Tabs 1-4 open once the connection test passes (FR-1). When Jira cannot be
+   * Tabs 2-5 open once the connection test passes (FR-1). When Jira cannot be
    * reached but a plan was loaded before, they stay open on the last loaded
    * data with a banner and Reload disabled (US-11 AC-4, Edge Cases).
    */
@@ -203,6 +259,22 @@
     return app.connected() || app.offline();
   };
 
+  /** The JIRA Mapping entry of a team, or null. */
+  app.team = function (name) {
+    return (state.config.teams || []).filter(function (t) { return t.name === name; })[0] || null;
+  };
+
+  /**
+   * The team being planned (plan.squad; plan.team lists its people, US-12): the open plan's team, else the first mapped team
+   * that has a board (FR-9; the team picker on Sprint Tickets comes with R2).
+   */
+  app.planTeam = function () {
+    var p = state.plan;
+    if (p && p.squad) { return p.squad; }
+    var t = (state.config.teams || []).filter(function (x) { return x.boards.length; })[0];
+    return t ? t.name : '';
+  };
+
   /** Message that blocks a tab, or null (US-05 AC-1). */
   app.gate = function (tabId) {
     if (tabId !== 'capacity' && tabId !== 'calendar') { return null; }
@@ -214,13 +286,13 @@
     var missing = SCP.tabs.resources && SCP.tabs.resources.missingLocation ? SCP.tabs.resources.missingLocation() : [];
     if (missing.length) {
       return { msg: 'Capacity needs a location for every resource. Set it for ' + missing.map(function (r) { return r.name; }).join(', ') +
-        ' in 2 \u00b7 Resources & Leave.', tab: 'resources', label: 'Open Resources & Leave' };
+        ' in 3 \u00b7 Resources & Leave.', tab: 'resources', label: 'Open Resources & Leave' };
     }
     return null;
   };
 
   app.setTab = function (id) {
-    if (id !== 'config' && !app.tabsOpen()) { return; }
+    if (!app.isSettingsTab(id) && !app.tabsOpen()) { return; }
     state.tab = id;
     app.notice('', '');
     app.render();
@@ -228,7 +300,7 @@
 
   /** Default header used when a tab draws nothing of its own. */
   app.defaultHead = function (head) {
-    var team = state.config.jira.team || 'Squad';
+    var team = app.planTeam() || 'Squad';
     head.innerHTML =
       '<div class="scp-head__text"><div class="scp-eyebrow">Sprint Capacity Planner</div>' +
       '<h1 class="scp-title">' + ui.esc(team) + '</h1></div>';
@@ -247,7 +319,7 @@
 
     var connected = app.tabsOpen();
     var nav = TABS.map(function (t) {
-      var disabled = t.id !== 'config' && !connected;
+      var disabled = !app.isSettingsTab(t.id) && !connected;
       return '<button type="button" class="scp-tab' + (state.tab === t.id ? ' is-active' : '') + '" data-tab="' + t.id + '"' +
         (disabled ? ' disabled title="Open after the Jira connection test passes"' : '') +
         ' data-focus="tab-' + t.id + '" role="tab" aria-selected="' + (state.tab === t.id) + '">' + ui.esc(t.label) + '</button>';
@@ -289,19 +361,23 @@
       return;
     }
     tab.render(head, body);
-    if (state.tab !== 'config' && app.readOnly()) { lock(head, body); }
-    if (state.tab !== 'config' && app.offline()) {
+    if (!app.isSettingsTab(state.tab) && app.readOnly()) { lock(head, body); }
+    if (!app.isSettingsTab(state.tab) && app.offline()) {
       var e = state.conn.error;
       body.insertAdjacentHTML('afterbegin', '<div class="scp-banner scp-banner--warn" data-test="offline-banner" role="status">' +
         '<b>Jira is not available</b> (' + ui.esc(e && e.message) + '): showing the data last loaded from Jira on ' +
-        ui.esc(ui.fmtWhen(state.plan.loadedAt)) + '. Reload from Jira is disabled until the connection test in Config passes.</div>');
+        ui.esc(ui.fmtWhen(state.plan.loadedAt)) + '. Reload from Jira is disabled until the connection test in JIRA Mapping passes.</div>');
     }
     if (focusKey) {
-      var again = root.querySelector('[data-focus="' + focusKey + '"]');
+      var again = root.querySelector('[data-focus="' + ui.sel(focusKey) + '"]');
       if (again) {
         again.focus();
-        // Select the content as Tab does, so typing replaces it instead of appending.
-        if (again.tagName === 'INPUT' && typeof again.select === 'function') { again.select(); }
+        // Select the content as Tab does, so typing replaces it instead of appending;
+        // a search box keeps typing at the end instead (US-26 member search).
+        if (again.hasAttribute('data-caret-end')) {
+          var n = again.value.length;
+          again.setSelectionRange(n, n);
+        } else if (again.tagName === 'INPUT' && typeof again.select === 'function') { again.select(); }
       }
     }
   };
@@ -333,7 +409,7 @@
     body.insertAdjacentHTML('afterbegin', '<div class="scp-banner scp-banner--lock" data-test="locked-banner" role="status">' +
       '<b>This plan is locked.</b> ' + ui.esc(p.sprint.name) + (p.sprint.state === 'closed' ? ' has closed' : ' has started') +
       ' in Jira, so this plan is the commitment record and can no longer be changed. Publish still works. ' +
-      'To plan the next sprint, pick it in 1 \u00b7 Sprint Tickets.</div>');
+      'To plan the next sprint, pick it in 2 \u00b7 Sprint Tickets.</div>');
     body.querySelectorAll('input, select, textarea, button').forEach(function (el) {
       if (!el.hasAttribute('data-ro-ok')) { el.disabled = true; }
     });
@@ -359,35 +435,87 @@
   };
 
   /**
-   * Header shared by Tabs 1-4: title, optional sub line, the tab's own
+   * The config as last loaded from or saved to scp-config.json (PRD v0.17).
+   * Config and JIRA Mapping change the config in place; comparing with this
+   * tells whether anything there is still unsaved, whichever control changed it.
+   */
+  app.configSaved = function (data) {
+    state.configSavedJson = comparable(data);
+  };
+
+  /**
+   * The config as compared for unsaved changes. Jira's team IDs are left out:
+   * Fetch fills them in on its own (PRD v0.16), and that alone is not a change
+   * the user made; they are saved with the next Save config or Save plan.
+   */
+  function comparable(c) {
+    var n = app.normaliseConfig(c);
+    n.teams.forEach(function (t) { delete t.jiraId; });
+    return JSON.stringify(n);
+  }
+
+  /** Config or JIRA Mapping holds changes not yet in scp-config.json. */
+  app.configDirty = function () {
+    return !!state.config && state.configSavedJson !== undefined && comparable(state.config) !== state.configSavedJson;
+  };
+
+  /** "Unsaved config changes", shown beside Save config and Save plan. */
+  app.configUnsavedTag = function () {
+    return app.configDirty() ? '<span class="scp-unsaved" data-test="config-unsaved">Unsaved config changes</span>' : '';
+  };
+
+  /**
+   * Header shared by Tabs 2-5: title, optional sub line, the tab's own
    * controls (opts.lead), then Save plan and Publish in the same place on
    * every tab (US-20 AC-2).
    */
   app.planHead = function (head, opts) {
     opts = opts || {};
     var plan = state.plan;
-    var team = state.config.jira.team;
+    var team = app.planTeam();
     var title = plan ? plan.sprint.name + (team ? ' \u00b7 ' + team : '') : 'Sprint planning' + (team ? ' \u00b7 ' + team : '');
     head.innerHTML =
       '<div class="scp-head__text"><div class="scp-eyebrow">Sprint Capacity Planner</div>' +
       '<h1 class="scp-title" data-test="plan-title">' + ui.esc(title) + '</h1>' +
       // The sub line is always there (empty if need be), so Save plan and Publish never move (US-20 AC-2).
       '<div class="scp-sub">' + (opts.sub || '&nbsp;') + '</div></div>' +
-      '<div class="scp-head__actions">' + (opts.lead || '') +
+      // The tab's own controls sit on a row above Save plan and Publish, so those two never move (US-20 AC-2).
+      '<div class="scp-head__actions scp-head__actions--plan">' + (opts.lead ? '<div class="scp-head__lead">' + opts.lead + '</div>' : '') +
+      '<div class="scp-head__save">' +
+      app.configUnsavedTag() +
       (state.planDirty ? '<span class="scp-unsaved" data-test="unsaved">Unsaved changes</span>' : '') +
       '<button type="button" class="scp-btn" data-act="save-plan"' + (plan && !state.saving && !app.readOnly() && !app.noWrite() ? '' : ' disabled') +
       (app.noWrite() ? ' title="' + ui.esc(app.NO_WRITE) + '"' : '') + '>' +
-      (state.saving ? 'Saving\u2026' : 'Save plan') + '</button>' +
+      (state.saving ? 'Saving\u2026' : 'Save') + '</button>' +
       publishButton() +
-      '</div>';
+      '</div></div>';
+    head.classList.add('scp-head--plan');
     var save = head.querySelector('[data-act="save-plan"]');
     save.addEventListener('click', function () { app.savePlan(false); });
     head.querySelector('[data-act="publish"]').addEventListener('click', function () { SCP.publish.run(); });
   };
 
-  /** Save plan: one save for Tabs 1-4, with the concurrent-edit check (FR-25). */
-  app.savePlan = function (force) {
+  /**
+   * Save plan: one save for Tabs 2-5, with the concurrent-edit check (FR-25).
+   * Unsaved changes in Config or JIRA Mapping are saved first, by Save config
+   * with its own checks; if that cannot save, the plan is not saved either,
+   * so the two files never disagree (PRD v0.17).
+   * opts.planOnly: write scp-plan.json alone (Publish recording its page),
+   * leaving unsaved config changes unsaved.
+   */
+  app.savePlan = function (force, opts) {
+    opts = opts || {};
     if (!state.plan) { return Promise.resolve(false); }
+    if (!opts.planOnly && !opts.withConfig && app.configDirty()) {
+      return SCP.tabs.config.save(false).then(function (ok) {
+        if (!ok) {
+          app.notice('error', 'Plan not saved: Config or JIRA Mapping has changes that could not be saved. Fix them in 0 \u00b7 Config or 1 \u00b7 JIRA Mapping, then click Save again.');
+          return false;
+        }
+        return app.savePlan(false, { withConfig: true });
+      });
+    }
+    var withConfig = !!opts.withConfig;
     state.saving = true;
     app.render();
     var expected = state.planMeta ? state.planMeta.version : 0;
@@ -396,7 +524,7 @@
       state.planDirty = false;
       state.saving = false;
       app.render();
-      app.notice('ok', 'Plan saved.');
+      app.notice('ok', withConfig ? 'Config and plan saved.' : 'Plan saved.');
       return true;
     }, function (err) {
       state.saving = false;
@@ -405,7 +533,7 @@
         var who = err.current ? ' by ' + (err.current.by || 'someone') + ' on ' + ui.fmtWhen(err.current.when) : '';
         return ui.confirm({ title: 'The plan was changed', ok: 'Save anyway',
           message: 'The plan was changed' + who + ' since you opened it.\n\nSave anyway and overwrite that version?' }).then(function (yes) {
-          if (yes) { return app.savePlan(true); }
+          if (yes) { return app.savePlan(true, opts); }
           app.notice('warn', 'Not saved: the plan changed since you opened it. Reload the page to see the latest version (your changes will be lost).');
           return false;
         });
@@ -454,9 +582,9 @@
 
   app.start = function (root) {
     state.root = root;
-    // Leaving the page with unsaved plan changes asks for confirmation (FR-25, US-20 AC-3).
+    // Leaving the page with unsaved plan or config changes asks for confirmation (FR-25, US-20 AC-3).
     window.addEventListener('beforeunload', function (e) {
-      if (state.planDirty) {
+      if (state.planDirty || app.configDirty()) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -466,6 +594,7 @@
     return SCP.store.load('scp-config.json').then(function (cfg) {
       state.config = app.normaliseConfig(cfg.data);
       state.configMeta = cfg.meta;
+      app.configSaved(cfg.data);
       return SCP.store.load('scp-plan.json').catch(function () { return { data: null, meta: null }; });
     }).then(function (plan) {
       state.plan = plan.data;
@@ -473,10 +602,11 @@
       app.render();
       app.checkAccess();
       app.checkWrite();
-      // Test the Jira connection straight away so Tabs 1-4 open without a click (FR-1).
-      return SCP.tabs.config.testConnection().then(function () { return app.checkSprintState(); });
+      // Test the Jira connection straight away so Tabs 2-5 open without a click (FR-1).
+      return SCP.tabs.mapping.testConnection().then(function () { return app.checkSprintState(); });
     }).catch(function (err) {
       state.config = state.config || app.normaliseConfig(null);
+      if (state.configSavedJson === undefined) { app.configSaved(null); }
       app.render();
       app.notice('error', 'Could not read the page attachments: ' + ui.esc(err.message));
     });

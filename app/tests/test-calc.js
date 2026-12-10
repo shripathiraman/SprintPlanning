@@ -504,5 +504,38 @@ test('US-13 AC-5 afternoon off: Gabriela\'s card runs through the morning of Wed
     'a morning off blocks the first half and counts the same 0.5');
 });
 
+/* ---------------- FR-38 / FR-39 · the plan's view of Jira's tickets ---------------- */
+
+function pt(key, sp, dev, ba, sprint) {
+  return { key: key, sp: sp, dev: dev ? [{ id: dev, name: dev }] : [], ba: ba ? [{ id: ba, name: ba }] : [], sprint: sprint || null };
+}
+
+test('FR-38 planTickets: sprint tickets not moved out, plus backlog tickets moved in', function () {
+  var p = { tickets: [pt('A', 1), pt('B', 2)], backlog: [pt('C', 3), pt('D', 5)],
+            moves: { B: { dir: 'out', base: 1 }, D: { dir: 'in', base: null } } };
+  eq(calc.planTickets(p).map(function (t) { return t.key; }), ['A', 'D']);
+  eq(calc.planBacklog(p).map(function (t) { return t.key; }), ['C', 'B']);
+  eq([calc.planTickets(p)[0].moved, calc.planTickets(p)[1].moved], [undefined, true], 'only a moved ticket is marked');
+});
+
+test('FR-38 planBacklog is null until a backlog is loaded; a plan with no moves is unchanged', function () {
+  var p = { tickets: [pt('A', 1)] };
+  eq(calc.planBacklog(p), null);
+  eq(calc.planTickets(p)[0] === p.tickets[0], true, 'same object when nothing is set in the plan');
+});
+
+test('FR-39 values set in the plan fill the empty fields; the Jira ticket is not changed', function () {
+  var p = { tickets: [pt('E', null, null, 'gabriela')], values: { E: { sp: 5, dev: { id: 'priya', name: 'Priya' } } } };
+  var t = calc.planTickets(p)[0];
+  eq([t.sp, t.dev[0].id, t.ba[0].id, t.inPlan], [5, 'priya', 'gabriela', { dev: true, sp: true }]);
+  eq([p.tickets[0].sp, p.tickets[0].dev.length], [null, 0], 'Jira ticket untouched');
+  eq(calc.ticketMd(t, { bands: B, split: SPLIT }).total, 8, 'SP 5 counts 8 MD');
+});
+
+test('US-19 AC-2 planWithout leaves one ticket out of the plan view, moved-in tickets included', function () {
+  var p = { tickets: [pt('A', 1)], backlog: [pt('D', 5)], moves: { D: { dir: 'in', base: null } }, without: 'D' };
+  eq(calc.planTickets(p).map(function (t) { return t.key; }), ['A']);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

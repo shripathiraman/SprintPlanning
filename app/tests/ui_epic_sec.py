@@ -22,7 +22,7 @@ EVIL = P + Q
 
 def hostile_jira(app):
     """Attack strings in every Jira value the planner shows."""
-    fx = {name: app.fixture(name) for name in ("myself", "users", "sprints", "boards", "project", "teams", "issues", "fields")}
+    fx = {name: app.fixture(name) for name in ("myself", "users", "sprints", "boards", "project", "backlogTeams", "issues", "fields", "versions")}
     fx["myself"]["displayName"] = "Shripathi " + EVIL
     fx["users"] = {k: v + EVIL for k, v in fx["users"].items()}
     for s in fx["sprints"]["41"]:
@@ -31,7 +31,8 @@ def hostile_jira(app):
             s["name"] = s["name"] + EVIL
     fx["boards"]["NWD"][0]["name"] = "NWD Scrum board" + EVIL
     fx["project"]["NWD"]["name"] = "Northwind Orders" + EVIL
-    fx["teams"]["cf[11200]"].append("Squad " + EVIL)
+    fx["backlogTeams"].append("Squad " + EVIL)
+    fx["versions"]["NWD"][2]["name"] = "2027.03" + EVIL
     for i in fx["issues"]["2600"]:
         i["summary"] = i["summary"] + EVIL
     for f in fx["fields"]:
@@ -58,22 +59,22 @@ def _(app):
     app.page.evaluate("v => localStorage.setItem('scp-mock-user', v)", "Tester " + EVIL)
     app.reload()
     app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
-    for label in ("Config",):
+    for label in ("0 · Config", "1 · JIRA Mapping"):
         app.tab(label)
     # Open the Sprint 26 plan (a dialog shows the old plan's sprint name)
-    app.tab("1 · Sprint Tickets")
+    app.tab("2 · Sprint Tickets")
     app.on_dialog(accept=True)
     app.page.select_option("[data-act=sprint]", "2600")
     app.page.wait_for_selector("[data-test=tickets]")
     # A note typed by the user
-    app.tab("2 · Resources & Leave")
+    app.tab("3 · Resources & Leave")
     app.page.fill("[data-act=note][data-id=marc]", "Support " + EVIL)
     app.page.press("[data-act=note][data-id=marc]", "Tab")
     app.settle()
-    for label in ("3 · Capacity", "4 · Planning Calendar", "1 · Sprint Tickets", "Config"):
+    for label in ("4 · Capacity Planning", "5 · Planning Calendar", "2 · Sprint Tickets", "0 · Config", "1 · JIRA Mapping"):
         app.tab(label)
         app.settle(200)
-    app.tab("4 · Planning Calendar")
+    app.tab("5 · Planning Calendar")
     app.page.click("[data-card]")              # selected-ticket panel
     app.settle(200)
     app.page.click("[data-act=save-plan]")
@@ -110,7 +111,7 @@ def publish_saved(app):
     a.update(att("scp-plan.json", last_plan()))
     app.open("ok", attachments=a)
     app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
-    app.tab("1 · Sprint Tickets")
+    app.tab("2 · Sprint Tickets")
     app.on_dialog(accept=True)
     app.page.select_option("[data-act=sprint]", "2600")
     app.page.wait_for_selector("[data-test=tickets]")
@@ -151,12 +152,70 @@ def _(app):
     app.open("unauthorised", wait_connected=False)
     app.page.evaluate("() => localStorage.setItem('scp-mock-auth-uri', 'javascript:window.__xss=1')")
     app.reload(wait_connected=False)
+    app.mapping()
     app.page.wait_for_selector("[data-test=authorise]")
     check(app.page.get_attribute("[data-test=authorise]", "href") == "#", app.page.get_attribute("[data-test=authorise]", "href"))
     app.page.evaluate("() => localStorage.removeItem('scp-mock-auth-uri')")
     app.reload(wait_connected=False)
+    app.mapping()
     app.page.wait_for_selector("[data-test=authorise]")
     check(app.page.get_attribute("[data-test=authorise]", "href").startswith("https://"), "a real address is kept")
+
+
+@test("SEC-4 v0.11/v0.12 surfaces: hostile member names, backlog text and keys stay text through moves, values set or changed in the plan and Reload")
+def _(app):
+    cfg = saved_config()
+    for k in ("boardId", "boardName", "team"):
+        cfg["jira"].pop(k, None)
+    cfg["schemaVersion"] = 2
+    cfg["teams"] = [{"name": "Squad Orion", "boards": [{"id": 41, "name": "NWD Scrum board" + EVIL}],
+                     "members": [{"id": "priya", "name": "Priya" + EVIL, "alloc": 50},
+                                 {"id": "gabriela", "name": "Gabriela" + EVIL, "alloc": 100}]}]
+    a = att("scp-config.json", cfg)
+    app.open("ok", attachments=a, wait_connected=False)
+    hostile_jira(app)
+    b = app.fixture("backlog")
+    for i in b["41"]:
+        i["summary"] = i["summary"] + EVIL
+    b["41"].append({"key": 'NWD-4"99', "summary": "Quote in key" + EVIL, "type": "Story", "team": "Squad Orion", "sp": 2, "dev": ["marc"], "ba": ["karthik"]})
+    app.set_fixture("backlog", b)
+    app.reload()
+    app.page.wait_for_function("() => window.SCP.state.jira.sprints.length > 0")
+    app.tab("2 · Sprint Tickets")
+    app.page.select_option("[data-act=sprint]", "2600")
+    app.settle()
+    app.page.click("[data-act=new-plan]")
+    app.page.wait_for_selector("[data-test=backlog] tbody tr[data-key]")
+    # Moves: a quoted key by keyboard, another by its button
+    app.page.evaluate("""() => { const r = [...document.querySelectorAll('[data-test=backlog] tr[data-key]')].find(x => x.dataset.key === 'NWD-4"99'); r.focus(); }""")
+    app.page.keyboard.press("m")
+    app.settle()
+    app.page.click("tr[data-key='NWD-455'] [data-act=move]")
+    app.settle()
+    # Values: fill an empty one and change a Jira one to hostile-named members
+    app.page.select_option("[data-act=fill][data-key='NWD-441'][data-field=ba]", "gabriela")
+    app.settle()
+    app.page.select_option("[data-act=fill][data-key='NWD-412'][data-field=dev]", "priya")
+    app.settle()
+    app.page.select_option("[data-act=fill][data-key='NWD-444'][data-field=sp]", "5")
+    app.settle()
+    check(app.state("S.plan.moves['NWD-4\"99'] && S.plan.moves['NWD-4\"99'].dir") == "in", "quoted key moved by keyboard")
+    # Jira changes them: replaced by Jira, with hostile names in the change list
+    issues = app.fixture("issues")
+    for i in issues["2600"]:
+        if i["key"] == "NWD-412":
+            i["dev"] = ["marc"]
+        if i["key"] == "NWD-441":
+            i["ba"] = ["karthik"]
+    app.set_fixture("issues", issues)
+    app.page.click("[data-act=reload]")
+    app.page.wait_for_selector("[data-test=replaced]")
+    for label in ("3 · Resources & Leave", "4 · Capacity Planning", "5 · Planning Calendar", "2 · Sprint Tickets", "1 · JIRA Mapping"):
+        app.tab(label)
+        app.settle(200)
+    check(xss_count(app) == 0, "code ran in the planner %d time(s)" % xss_count(app))
+    check(app.page.query_selector("#scp-root img[src=x], #scp-root svg[onload]") is None, "an injected element reached the planner")
+    check("Priya<img" in app.text("#scp-root") or "Priya <img" in app.text("#scp-root") or "<img" in app.text("#scp-root"), "hostile text shown as text")
 
 
 if __name__ == "__main__":

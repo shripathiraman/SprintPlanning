@@ -41,7 +41,8 @@
         { name: 'Story', subtask: false }, { name: 'Incident', subtask: false }] }
     },
     boards: {
-      NWD: [{ id: 41, name: 'NWD Scrum board', type: 'scrum' }, { id: 42, name: 'NWD Kanban', type: 'kanban' }],
+      NWD: [{ id: 41, name: 'NWD Scrum board', type: 'scrum' }, { id: 42, name: 'NWD Kanban', type: 'kanban' },
+        { id: 43, name: 'NWD Support board', type: 'scrum' }, { id: 44, name: 'NWD Payments board', type: 'scrum' }],
       TC316: [{ id: 77, name: 'TC316 board', type: 'scrum' }]
     },
     sprints: {
@@ -52,6 +53,14 @@
         { id: 2700, name: 'Sprint 27', state: 'future', startDate: '2027-01-25T09:00:00.000+01:00', endDate: '2027-02-12T18:00:00.000+01:00', goal: 'Customer portal exports' }
       ],
       42: [],
+      43: [
+        { id: 2600, name: 'Sprint 26', state: 'future', startDate: '2027-01-04T09:00:00.000+01:00', endDate: '2027-01-22T18:00:00.000+01:00', goal: 'Delivery fee lines live for all store customers' },
+        { id: 4309, name: 'Support 9', state: 'future', startDate: '2027-01-04T09:00:00.000+01:00', endDate: '2027-01-15T18:00:00.000+01:00' }
+      ],
+      44: [
+        { id: 4401, name: 'Vega 12', state: 'active', startDate: '2026-12-07T09:00:00.000+01:00', endDate: '2026-12-18T18:00:00.000+01:00' },
+        { id: 4402, name: 'Vega 13', state: 'future', startDate: '2027-01-04T09:00:00.000+01:00', endDate: '2027-01-15T18:00:00.000+01:00' }
+      ],
       77: [{ id: 9100, name: 'TC316 Sprint 3', state: 'future', startDate: '2027-01-04T09:00:00.000+01:00', endDate: '2027-01-15T18:00:00.000+01:00' }]
     },
     fields: [
@@ -63,9 +72,23 @@
       { id: 'customfield_11200', name: 'Team', custom: true, schema: { type: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:select' } },
       { id: 'customfield_10500', name: 'Dev notes', custom: true, schema: { type: 'string', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:textfield' } }
     ],
-    teams: { 'cf[11200]': ['Squad Orion', 'Squad Vega'] },
+    /* Releases of NWD (FR-33). Dates are days from today, so the test data never goes stale:
+       released, overdue, two dated ahead and one undated. */
+    versions: {
+      NWD: [
+        { id: '10010', name: '2026.11', released: true, releaseDateIn: -30 },
+        { id: '10011', name: '2026.12', released: false, releaseDateIn: -7 },
+        { id: '10013', name: '2027.03', released: false, releaseDateIn: 80 },
+        { id: '10012', name: '2027.02', released: false, releaseDateIn: 52 },
+        { id: '10014', name: '2027.Q2 Hotfixes', released: false }
+      ],
+      TC316: []
+    },
+    /* Open NWD tickets outside the sprints, so the Team list holds a team with no sprint ticket (FR-34). */
+    backlogTeams: ['Squad Lyra'],
     users: {
-      lorenzo: 'Lorenzo', marc: 'Marc', priya: 'Priya', gabriela: 'Gabriela', karthik: 'Karthik', chloe: 'Chloe'
+      lorenzo: 'Lorenzo', marc: 'Marc', priya: 'Priya', gabriela: 'Gabriela', karthik: 'Karthik', chloe: 'Chloe',
+      anna: 'Anna Schmit', marco: 'Marco Rossi'
     },
     /* Sprint 26 tickets as on the Sprint Tickets screen (10 tickets, 31 SP, 48.0 MD),
        plus tickets the filters must drop: a Task, and a ticket of Squad Vega. */
@@ -78,7 +101,7 @@
         { key: 'NWD-430', summary: 'Onboarding checklist: address check column', type: 'Story', team: 'Squad Orion', sp: 3, dev: ['priya'], ba: ['gabriela'] },
         { key: 'NWD-433', summary: 'Store-level FX rate override', type: 'Story', team: 'Squad Orion', sp: 3, dev: ['lorenzo'], ba: ['karthik'] },
         { key: 'NWD-435', summary: 'Audit log for user role changes', type: 'Story', team: 'Squad Orion', sp: 2, dev: ['priya'], ba: ['karthik'] },
-        { key: 'NWD-438', summary: 'Email template for payment reminders', type: 'Story', team: 'Squad Orion', sp: 1, dev: ['lorenzo'], ba: ['gabriela'] },
+        { key: 'NWD-438', summary: 'Email template for payment reminders', type: 'Story', team: 'Squad Orion', sp: 1, dev: ['lorenzo'], ba: ['gabriela'], release: '10013' },
         { key: 'NWD-441', summary: 'Duplicate customer on import', type: 'Bug', team: 'Squad Orion', sp: 2, dev: ['marc'], ba: [] },
         { key: 'NWD-444', summary: 'Spike: warehouse feed latency', type: 'Story', team: 'Squad Orion', sp: null, dev: [], ba: [] },
         { key: 'NWD-450', summary: 'Upgrade build agents', type: 'Task', team: 'Squad Orion', sp: 3, dev: ['lorenzo'], ba: ['gabriela'] },
@@ -86,8 +109,29 @@
       ],
       2700: [
         { key: 'NWD-470', summary: 'Customer export v2', type: 'Story', team: 'Squad Orion', sp: 3, dev: ['lorenzo'], ba: ['gabriela'] }
+      ],
+      4309: [
+        { key: 'NWD-459', summary: 'Remove legacy fee table', type: 'Story', team: 'Squad Orion', sp: 2, dev: ['marc'], ba: ['karthik'] }
       ]
-    }
+    },
+    /* Open tickets in no sprint, per board (FR-36). release: version id, default 10012 (2027.02);
+       null = no release. done: true = status category Done. */
+    backlog: {
+      41: [
+        { key: 'NWD-436', summary: 'Bulk price edit for store managers', type: 'Story', team: 'Squad Orion', sp: 5, dev: ['lorenzo'], ba: ['karthik'] },
+        { key: 'NWD-446', summary: 'Card payment retry on timeout', type: 'Story', team: 'Squad Orion', sp: 5, dev: ['lorenzo'], ba: ['gabriela'] },
+        { key: 'NWD-451', summary: 'Archive old invoices', type: 'Story', team: 'Squad Orion', sp: 3, dev: ['priya'], ba: ['gabriela'], release: null },
+        { key: 'NWD-455', summary: 'Fix VAT label on invoices', type: 'Bug', team: 'Squad Orion', sp: 1, dev: ['marc'], ba: ['gabriela'] },
+        { key: 'NWD-456', summary: 'Rename fee codes', type: 'Story', team: 'Squad Orion', sp: 2, dev: ['marc'], ba: ['karthik'], done: true },
+        { key: 'NWD-457', summary: 'Fee line in monthly statement', type: 'Story', team: 'Squad Orion', sp: 8, dev: ['priya'], ba: ['gabriela'], release: '10013' },
+        { key: 'NWD-458', summary: 'Payments dashboard', type: 'Story', team: 'Squad Vega', sp: 3, dev: ['chloe'], ba: ['gabriela'] },
+        { key: 'NWD-462', summary: 'Upgrade build agents', type: 'Task', team: 'Squad Orion', sp: 2, dev: ['lorenzo'], ba: [] }
+      ],
+      44: [
+        { key: 'NWD-480', summary: 'Card scheme fee table', type: 'Story', team: 'Squad Vega', sp: 5, dev: ['anna'], ba: ['chloe'] }
+      ]
+    },
+    versionNames: { '10010': '2026.11', '10011': '2026.12', '10012': '2027.02', '10013': '2027.03', '10014': '2027.Q2 Hotfixes' }
   };
 
   /**
@@ -171,7 +215,12 @@
       return json(200, FIX.project[m[1]]);
     }
     if (p === '/rest/agile/1.0/board') { return json(200, page(FIX.boards[u.searchParams.get('projectKeyOrId')] || [])); }
-    if ((m = /^\/rest\/agile\/1\.0\/board\/(\d+)\/sprint$/.exec(p))) { return json(200, page(FIX.sprints[m[1]] || [])); }
+    if ((m = /^\/rest\/agile\/1\.0\/board\/(\d+)\/sprint$/.exec(p))) {
+      // A Kanban board has no sprints: Jira answers 400, not as JSON through the link proxy.
+      var kb = Object.keys(FIX.boards).some(function (k) { return FIX.boards[k].some(function (b) { return String(b.id) === m[1] && b.type === 'kanban'; }); });
+      if (kb) { return text(400, 'The board does not support sprints', { 'Content-Type': 'text/plain' }); }
+      return json(200, page(FIX.sprints[m[1]] || []));
+    }
     if (p === '/rest/api/2/field') { return json(200, FIX.fields); }
     if ((m = /^\/rest\/agile\/1\.0\/sprint\/(\d+)$/.exec(p))) {
       var sp = [].concat.apply([], Object.keys(FIX.sprints).map(function (b) { return FIX.sprints[b]; }))
@@ -179,36 +228,126 @@
       return sp ? json(200, sp) : json(404, { errorMessages: ['No sprint'] });
     }
     if ((m = /^\/rest\/agile\/1\.0\/sprint\/(\d+)\/issue$/.exec(p))) { return json(200, sprintIssues(m[1], u.searchParams)); }
-    if (p === '/rest/api/2/jql/autocompletedata/suggestions') {
-      var vals = FIX.teams[u.searchParams.get('fieldName')] || [];
-      return json(200, { results: vals.map(function (v) { return { value: '"' + v + '"', displayName: '<b></b>' + v }; }) });
+    if ((m = /^\/rest\/agile\/1\.0\/board\/(\d+)\/issue$/.exec(p))) { return json(200, boardIssues(m[1], u.searchParams)); }
+    if ((m = /^\/rest\/api\/2\/project\/([^/]+)\/versions$/.exec(p))) {
+      return json(200, (FIX.versions[m[1]] || []).map(version));
+    }
+    if (p === '/rest/api/2/search') { return json(200, teamSearch(u.searchParams)); }
+    if (p === '/rest/api/2/user/search') {
+      var typed = (u.searchParams.get('username') || '').toLowerCase();
+      return json(200, Object.keys(FIX.users).filter(function (id) {
+        return id.indexOf(typed) !== -1 || FIX.users[id].toLowerCase().indexOf(typed) !== -1;
+      }).map(function (id) { return { name: id, key: id, displayName: FIX.users[id], active: true }; }));
     }
     return json(404, { errorMessages: ['Mock has no route for ' + p] });
+  }
+
+  /** A Jira version with its release date as YYYY-MM-DD, counted from today. */
+  function version(v) {
+    var out = { id: v.id, name: v.name, released: !!v.released, archived: false };
+    if (typeof v.releaseDateIn === 'number') {
+      var d = new Date(Date.now() + v.releaseDateIn * 86400000);
+      out.releaseDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    return out;
+  }
+
+  /**
+   * /rest/api/2/search for the Team values (FR-34): the project's open tickets
+   * with a Team, Team field only. Tickets of every sprint, plus FIX.backlogTeams.
+   */
+  function teamSearch(params) {
+    var jql = params.get('jql') || '';
+    var key = /project = "([^"]*)"/.exec(jql);
+    MOCK.lastSearchJql = jql;
+    var all = [].concat.apply([], Object.keys(FIX.issues).map(function (k) { return FIX.issues[k]; })
+      .concat(Object.keys(FIX.backlog || {}).map(function (k) { return FIX.backlog[k]; })))
+      .filter(function (i) { return i.team && !i.done && key && i.key.indexOf(key[1] + '-') === 0; });
+    if (key && key[1] === 'NWD') {
+      (FIX.backlogTeams || []).forEach(function (t, n) { all.push({ key: 'NWD-9' + n, team: t }); });
+    }
+    var start = Number(params.get('startAt') || 0);
+    var max = Number(params.get('maxResults') || 50);
+    var issues = all.slice(start, start + max).map(function (i) { return { key: i.key, fields: { customfield_11200: teamValue(i.team) } }; });
+    return { startAt: start, maxResults: max, total: all.length, issues: issues };
+  }
+
+  /* Jira's IDs of the Team field's options (PRD v0.16: the JQL uses the ID). */
+  var TEAM_IDS = { 'Squad Orion': '10100', 'Squad Vega': '10101', 'Squad Lyra': '10102' };
+  function teamValue(name) { return TEAM_IDS[name] ? { value: name, id: TEAM_IDS[name] } : { value: name }; }
+
+  /** Which tickets the JQL the planner sends keeps: issue types, team, release, not done. */
+  function jqlFilter(jql) {
+    var types = /issuetype in \(([^)]*)\)/.exec(jql);
+    var typeList = types ? types[1].split(',').map(function (t) { return t.trim().replace(/^"|"$/g, ''); }) : null;
+    // Team by Jira's ID (cf[11200] = 10100) or, for a team Jira gave no ID, by name in quotes.
+    var team = /cf\[11200\] = (?:"([^"]*)"|(\d+))/.exec(jql);
+    var teamName = team ? (team[1] !== undefined ? team[1] : Object.keys(TEAM_IDS).filter(function (n) { return TEAM_IDS[n] === team[2]; })[0]) : null;
+    var fix = /fixVersion = "?(\w+)"?/.exec(jql);
+    var open = /statusCategory != Done/.test(jql);
+    var notIn = /status not in \(([^)]*)\)/.exec(jql);
+    var excluded = notIn ? notIn[1].split(',').map(function (t) { return t.trim().replace(/^"|"$/g, ''); }) : null;
+    return function (i) {
+      return (!typeList || typeList.indexOf(i.type) !== -1) && (!team || i.team === teamName) &&
+        (!fix || releaseOf(i) === fix[1]) && (!open || !i.done) &&
+        (!excluded || (!i.done && excluded.indexOf(i.status || 'In Progress') === -1));
+    };
+  }
+
+  function releaseOf(i) {
+    return i.release === undefined ? '10012' : i.release;
+  }
+
+  /** A fixture ticket as Jira's REST API returns it, with only the fields asked for. */
+  function toIssue(i, fields, sprint) {
+    function user(id) { return { name: id, key: id, displayName: FIX.users[id] || id }; }
+    var f = { summary: i.summary, issuetype: { name: i.type } };
+    if (fields.indexOf('customfield_10412') !== -1) { f.customfield_10412 = i.dev.length ? i.dev.map(user) : null; }
+    if (fields.indexOf('customfield_10413') !== -1) { f.customfield_10413 = i.ba.length ? user(i.ba[0]) : null; }
+    if (fields.indexOf('customfield_10002') !== -1) { f.customfield_10002 = i.sp; }
+    if (fields.indexOf('customfield_11200') !== -1) { f.customfield_11200 = teamValue(i.team); }
+    if (fields.indexOf('fixVersions') !== -1) {
+      var r = releaseOf(i);
+      f.fixVersions = r ? [{ id: r, name: FIX.versionNames[r] || r }] : [];
+    }
+    if (fields.indexOf('sprint') !== -1) { f.sprint = sprint ? { id: sprint.id, name: sprint.name, state: sprint.state } : null; }
+    return { key: i.key, fields: f };
+  }
+
+  function page50(list, params) {
+    var start = Number(params.get('startAt') || 0);
+    var max = Number(params.get('maxResults') || 50);
+    return { startAt: start, maxResults: max, total: list.length, issues: list.slice(start, start + max) };
+  }
+
+  function sprintById(id) {
+    return [].concat.apply([], Object.keys(FIX.sprints).map(function (b) { return FIX.sprints[b]; }))
+      .filter(function (x) { return String(x.id) === String(id); })[0];
   }
 
   /** Sprint issues filtered by the JQL the planner sends (issue types and team). */
   function sprintIssues(sprintId, params) {
     var jql = params.get('jql') || '';
     var fields = (params.get('fields') || '').split(',');
-    var types = /issuetype in \(([^)]*)\)/.exec(jql);
-    var typeList = types ? types[1].split(',').map(function (t) { return t.trim().replace(/^"|"$/g, ''); }) : null;
-    var team = /cf\[11200\] = "([^"]*)"/.exec(jql);
-    var list = (FIX.issues[sprintId] || []).filter(function (i) {
-      return (!typeList || typeList.indexOf(i.type) !== -1) && (!team || i.team === team[1]);
-    });
-    function user(id) { return { name: id, key: id, displayName: FIX.users[id] || id }; }
-    var issues = list.map(function (i) {
-      var f = { summary: i.summary, issuetype: { name: i.type } };
-      if (fields.indexOf('customfield_10412') !== -1) { f.customfield_10412 = i.dev.length ? i.dev.map(user) : null; }
-      if (fields.indexOf('customfield_10413') !== -1) { f.customfield_10413 = i.ba.length ? user(i.ba[0]) : null; }
-      if (fields.indexOf('customfield_10002') !== -1) { f.customfield_10002 = i.sp; }
-      if (fields.indexOf('customfield_11200') !== -1) { f.customfield_11200 = { value: i.team }; }
-      return { key: i.key, fields: f };
-    });
+    var sprint = sprintById(sprintId);
+    var issues = (FIX.issues[sprintId] || []).filter(jqlFilter(jql)).map(function (i) { return toIssue(i, fields, sprint); });
     MOCK.lastJql = jql;
-    var start = Number(params.get('startAt') || 0);
-    var max = Number(params.get('maxResults') || 50);
-    return { startAt: start, maxResults: max, total: issues.length, issues: issues.slice(start, start + max) };
+    return page50(issues, params);
+  }
+
+  /** Every ticket on a board: its sprints' tickets and its backlog, filtered by the JQL (FR-36). */
+  function boardIssues(boardId, params) {
+    var jql = params.get('jql') || '';
+    var fields = (params.get('fields') || '').split(',');
+    var keep = jqlFilter(jql);
+    var out = [];
+    (FIX.sprints[boardId] || []).forEach(function (s) {
+      if (s.state === 'closed') { return; }
+      (FIX.issues[s.id] || []).filter(keep).forEach(function (i) { out.push(toIssue(i, fields, s)); });
+    });
+    ((FIX.backlog || {})[boardId] || []).filter(keep).forEach(function (i) { out.push(toIssue(i, fields, null)); });
+    MOCK.lastBoardJql = jql;
+    return page50(out, params);
   }
 
   /* ------------------------------------------------------------------ */

@@ -6,3 +6,4 @@ dummy/
 
 # Ship specific folder, never committed
 ship/
+__pycache__/
