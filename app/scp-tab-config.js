@@ -406,7 +406,6 @@
   function onChange(e) {
     var el = e.target;
     var act = el.getAttribute('data-act');
-    var c = cfg();
     if (act === 'split' || act === 'ceremony' || act === 'threshold' || act === 'band' || act === 'loc-name') {
       onInput(e);
       edited();

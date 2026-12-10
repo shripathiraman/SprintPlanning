@@ -7,7 +7,7 @@ import sys
 
 from uitest import check, run, test
 
-from fixtures import BANDS, att, saved_config  # noqa: F401
+from fixtures import att, saved_config
 
 
 # ---------------------------------------------------------------- Config (v0.11)
