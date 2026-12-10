@@ -1,6 +1,6 @@
 # PRD: Sprint Capacity Planner (Confluence + Jira)
 
-Dec 10, 2026 · @Shripathi Raman R · Status: Draft v0.25
+Dec 10, 2026 · @Shripathi Raman R · Status: Draft v0.26
 
 ## Overview
 
@@ -29,6 +29,7 @@ The reference for look and behaviour is Bloompeak's [Sprint Capacity Planner for
 | Product Owner | Reads the verdict and trims scope when the sprint is not feasible |
 | Team members (Dev, BA) | Read the published team view: verdict, capacity, load per person, the planning calendar with days off only as "Away", and the sprint tickets; no leave type, availability % or note |
 | Delivery / Change Manager | Reads plans across sprints to spot chronic overload |
+| Management (email readers) | Read the summary email the SM sends after Publish: sprint, verdict, net capacity against work assigned, up to three risks and the link to the published page; no per-person detail (FR-42 to FR-45, v0.26) |
 
 ## Goals & Success Metrics
 
@@ -78,6 +79,7 @@ Baselines do not exist yet. They are measured manually over the two sprints befo
 | US-15 | As an SM, I want the sprint and the backlog of the chosen release side by side and to drag tickets between them, so that I shape the sprint scope before checking capacity | P0 |
 | US-16 | As an SM, I want to fill a missing Dev, BA or Story Points in the plan, so that the capacity check runs before the ticket is fixed in Jira | P0 |
 | US-17 | As an SM, I want the Config and JIRA Mapping settings in sections I can open and close, each with a one-line summary, so that I can check a saved setup at a glance and reach the part I need without scrolling | P1 |
+| US-18 | As an SM, I want a short summary email of the published plan, as a .eml file or copied to the clipboard, addressed to the team and holding the link to the published page, so that the team and management hear about the plan without me writing the email by hand | P1 |
 
 Acceptance criteria sit in the Functional Requirements below (FR-n).
 
@@ -94,6 +96,7 @@ Acceptance criteria sit in the Functional Requirements below (FR-n).
 - Calendar planning with drag-and-drop, live load per resource, sprint verdict
 - Planning page restricted to SM and PO; plan saved as a page attachment; read-only once the sprint starts
 - Publish creates one read-only page per team and sprint, titled "\<Sprint name> - \<Squad name>", viewable by everyone, without leave detail
+- After a successful Publish, a summary email of the plan with the published page's link, downloaded as a .eml file or copied to the clipboard, addressed to the team's members whose email Jira gives (v0.26)
 
 ### Out of Scope
 
@@ -102,6 +105,7 @@ Acceptance criteria sit in the Functional Requirements below (FR-n).
 - Planning several sprints, or several teams, in one plan
 - Integration with HR leave systems (leave is entered by the SM)
 - Roles other than Dev and BA (QA, Ops) in v1
+- Sending email from the planner: the SM sends the summary from their own mail app; the planner has no mail server and stores no addresses (v0.26)
 
 ### Future Considerations
 
@@ -217,6 +221,10 @@ Screen design: [Published sprint page](screens/screen-5-published-page.png); the
 
 - FR-28: The planning page is restricted to the SM and PO through Confluence page restrictions. Only they can edit the plan and see leave types, availability % and notes; the published page shows a day off only as "Away" (FR-29, v0.23). The planner's top bar shows whether the page has view restrictions of its own (who can view it, on hover) and warns when it has none, since leave would then be visible to everyone who can view the page.
 - FR-29: **Publish** creates, on first use, a new Confluence page titled "\<Sprint name> - \<Squad name>" (squad = the plan's team, FR-9), readable by everyone. It holds a snapshot shown in this order (v0.23): the header and the **verdict**; **Capacity** as on Tab 4 (net capacity, work assigned, remaining, the footer of team totals already excluded, the per-person table with the Not-yet-on-a-person row and the Dev and BA cards, FR-19); **Load per person** (tickets, load and net capacity per resource); the **Planning calendar**, read-only, with cards drawn in days at each person's rate and each card linking to its ticket in Jira; and the **sprint tickets** as in Tab 2's sprint table (FR-11), read-only, with flags, Missing people and the plan's markers (moved, set or changed in plan, FR-38, FR-39). Publishing again updates the same page and never creates a second one. Sprint pages sit under a parent page "Sprint plans - \<Squad name>" in the same space, one parent per team; the first Publish for a team creates that parent if it does not exist. On the published calendar every day away, full day or half day, whether Leave, Training or Office travel, is a neutral **"Away"** block, so the team sees who is out on which days but not why; office holidays keep their name. The kind of day away, leave types, availability % and availability notes are left out of the snapshot; the Capacity footer holds team totals only and names the days away "time away" (v0.25). A sprint page published before v0.23 still opens with what its snapshot holds (header, verdict, load per person) until it is published again. The first Publish for a team writes only that parent page's ID into `scp-config.json`, on top of the config as saved on the page; unsaved Config or JIRA Mapping changes stay unsaved until the config Save or the plan Save. Every Publish also writes the viewer files (scp-view.css, scp-view.js) to the parent page, so a parent page created by Publish works at once and the viewer is never kept on the planning page. Publish needs a saved plan: it is disabled, with the reason shown, while there are unsaved changes or while the user may not add attachments on the planning page (FR-25).
+- FR-42: After a successful Publish (FR-29), the success message beside "Published to …" carries an **Email summary** button. It opens a dialog inside the page (FR-25) for this plan and the page just published. The email is offered only there, because the link to the published page exists only once Publish has succeeded; a later Publish of the same plan offers it again. Nothing in the dialog is saved: closing it drops any edits (v0.26).
+- FR-43: **Risks.** The dialog opens with up to three risks filled in from the plan, one line each, in this order, first three kept: (1) each role whose load is above its net capacity, "Dev work is 3.2 MD over Dev capacity"; (2) the people planned above 100%, as a count with no names, "2 people are planned above their capacity"; (3) work on no person, "4.0 MD of work is not yet on a person"; (4) flagged tickets (FR-13), "3 tickets have missing Story Points, Dev or BA"; (5) people with work but no working time left, as a count. The SM can edit, delete or add lines, up to three, each at most 200 characters. With no line left, the email says "No open risks". The email is built only from what the dialog shows when Download .eml or Copy email is clicked (v0.26).
+- FR-44: **To.** The To field holds the email addresses of the plan's team members (FR-34), read from Jira for each member when the dialog opens. A member for whom Jira gives no address, or a hidden or masked one (Jira's email visibility setting), is left out of To and named in the dialog under "No email from Jira", so the SM adds them in their mail app. When Jira gives no address at all, To is empty and the dialog says so; Download and Copy still work. People outside the team (management) are added by the SM in the mail app; the planner keeps no list of them. The dialog shows the To addresses with **Copy addresses**, since a pasted body carries no recipients (v0.26).
+- FR-45: **The email.** Subject "Sprint plan: \<Sprint name> - \<Squad name>". The body is an executive summary only: the sprint name, squad and dates with working days; the verdict as a coloured badge, Feasible, At risk or Not feasible, in the verdict colours of Tab 5; three figures as on Tab 4, Net capacity, Work assigned and Remaining (Over by when negative), in MD; the risks of FR-43; a **View the full plan in Confluence** button linking to the published page; and a footer line "Published by \<name> on \<date>". It holds no person's days away, availability %, role split, ticket list or names. It is laid out with tables and inline styles, 600px wide, in the planner's colours, so it shows the same in Outlook, Outlook on the web and Gmail. **Download .eml** saves "\<Sprint name> - \<Squad name> - plan summary.eml" with the To, the subject and the body as HTML plus a plain-text copy, marked as unsent so Outlook opens it as a new email ready to send. **Copy email** puts the body on the clipboard as formatted HTML with a plain-text copy, so it pastes styled into a new email; when the browser refuses the clipboard, the dialog says so and selects the preview for the SM to copy by hand. The dialog shows a preview of the body as it will be sent (v0.26).
 
 ### Calculation Rules
 
@@ -348,6 +356,11 @@ All six screens are in the [screens folder](screens/), built with the sample Spr
 | A value set in the plan is changed in Jira, or a moved ticket's sprint is changed in Jira | Jira wins on Reload: the plan's value or move is dropped, shown as "replaced by Jira" and listed (FR-12) |
 | Config saved before v0.11 (one board and one Team value) | Opens with that Team value as the only team, mapped to the saved board; no members and no release yet, so the config Save asks for a release first |
 | Plan saved before v0.11 (no team stored) | Opens for the Team value of the old config; it keeps its tickets, resources, leave and cards |
+| Jira hides or masks a team member's email | The member is left out of To and named under "No email from Jira"; Download and Copy still work (FR-44) |
+| Jira gives no email for any team member, or the lookup fails | To is empty with a message; the email can still be downloaded or copied and addressed in the mail app (FR-44) |
+| The browser refuses the clipboard (an older browser or a page without permission) | Copy email says so and selects the preview for copying by hand (FR-45) |
+| The SM deletes every risk line | The email says "No open risks" (FR-43) |
+| A new notice replaces the Publish success message before the email is made | Publish again: it updates the same page (FR-29) and offers the email again (FR-42) |
 
 ## Technical Considerations
 
@@ -395,7 +408,7 @@ The product is built only from plain HTML, CSS, JavaScript and JSON files: no ou
 | `scp-jira.js` | Every Jira call through the application link (Integration Points) |
 | `scp-store.js` | Reading and writing JSON attachments, with the attachment-version check for concurrent saves |
 | `scp-tab-config.js`, `scp-tab-mapping.js`, `scp-tab-tickets.js`, `scp-tab-resources.js`, `scp-tab-capacity.js`, `scp-tab-calendar.js` | One file per tab |
-| `scp-publish.js` | Creates or updates the sprint page and its snapshot (FR-29) |
+| `scp-publish.js` | Creates or updates the sprint page and its snapshot (FR-29), and the summary email dialog, .eml and clipboard copy (FR-42 to FR-45) |
 | `scp-app.js` | Start-up, tab switching, the plan Save (FR-25); last, so it starts everything |
 
 The viewer files must never sit on the planning page: people outside SM and PO cannot download its attachments, so sprint pages would show nothing.
@@ -414,6 +427,7 @@ The viewer files must never sit on the planning page: people outside SM and PO c
 | Fetch from Jira: boards for the project | `GET /rest/agile/1.0/board?projectKeyOrId={key}` |
 | Fetch from Jira: Team values | `GET /rest/api/2/search?jql=project = {key} AND statusCategory != Done AND cf[{teamId}] is not EMPTY&fields=cf[{teamId}]`, paged; distinct values kept |
 | Team members: user search | `GET /rest/api/2/user/search?username={typed text}` (matches username and display name) |
+| Summary email: a member's address | `GET /rest/api/2/user?username={username}` (`emailAddress`; absent, hidden or masked by Jira's email visibility setting) (FR-44) |
 | Sprint Tickets: future sprints of a team's boards | `GET /rest/agile/1.0/board/{boardId}/sprint?state=future`, for each mapped board, same sprint ID kept once |
 | Backlog of a team's boards | `GET /rest/agile/1.0/board/{boardId}/issue?jql=issuetype in (...) AND {team} = ... AND fixVersion = {release} AND status not in ("UAT","Ready for Deployment","Done","Closed","Cancelled","On Hold")&fields=summary,issuetype,fixVersions,sprint,{dev},{ba},{sp},{team}`, for each mapped board, same ticket kept once |
 | Fields for mapping, standard vs custom | `GET /rest/api/2/field` (`custom` flag and `schema`), loaded once the connection test passes |
@@ -541,6 +555,9 @@ Added in v0.14 (FR-7 row as revised in v0.15):
 | FR-15 (v0.21) | A mapped member's role and location show as text from JIRA Mapping with no dropdown; a change in JIRA Mapping shows in Resources and in the plan; a ticket-only person keeps both dropdowns; a member saved before v0.21 with no location is pointed to JIRA Mapping | Automated |
 | User Experience (v0.21) | At the five widths, on every tab, the page is never wider than the window; at 850px the Resources cells ("100 %", tags) stay on one line | Automated |
 | FR-41 (v0.24) | Config opens with Team rules and Locations open and Story Points to Man-days closed; JIRA Mapping with Project & Release open and the rest closed; with no saved config every section is open; each header toggles by click, Enter and Space and reports open or closed; two sections can be open at once; each summary matches the values on screen; with ceremony % 25 typed and Team rules closed, its header shows "Needs attention" and Save opens it at the ceremony field and saves nothing; Add location opens Locations; the Jira connection card has no toggle; JIRA Mapping shows "Project & Release" and no "Project & team"; at the five widths no header runs past the planner's edge | Automated |
+| FR-42 / FR-43 (v0.26) | After Publish the success message shows Email summary; the dialog opens with the risks of a plan whose Dev is over by 3.2 MD and with 2 people above 100% as "Dev work is 3.2 MD over Dev capacity" and "2 people are planned above their capacity"; a fourth line cannot be added; an edited line is what the .eml holds; with every line deleted the email says "No open risks" | Automated |
+| FR-44 (v0.26) | With three members, one with an email, one masked ("ana at example dot com") and one with none, To holds only the first and the other two are named under "No email from Jira"; Copy addresses copies the To line | Automated |
+| FR-45 (v0.26) | The .eml has To, the subject, X-Unsent, an HTML and a plain-text part; the body holds the verdict, Net capacity, Work assigned, Remaining, the risks and the published page link, and no leave, availability, ticket key or person's name; the HTML is one 600px table with inline styles; it opens as a new email in Outlook desktop and pastes styled into Outlook on the web | Automated + QA |
 | FR-40 | After Reload, the sprint JQL names the sprint and starts with `sprint = <ID>` and holds the six-status filter; the backlog shows one JQL line per mapped board with that board's ticket count; the JQL holds the chosen issue types, the team, the release ID and the six-status filter; before the backlog is fetched no backlog JQL shows | Automated |
 
 ### Stop and Escalate
@@ -591,12 +608,15 @@ The platform is settled, so Gate 1 is now about data: the Team field mapped and 
 
 ## Open Questions
 
-No questions open at v0.24. New ones from the pilot SM or the Confluence admin go here.
+No questions open at v0.26. New ones from the pilot SM or the Confluence admin go here.
 
 ### Resolved on 10 Dec 2026
 
 | Question | Decision |
 | --- | --- |
+| Where does the summary email start? | From the Publish success message only, since the published page's link exists only after Publish (FR-42, v0.26) |
+| Who is in To? | The team's members, with the address Jira gives; anyone Jira hides is named in the dialog; management is added in the mail app (FR-44, v0.26) |
+| Are risks typed or generated? | Generated from the plan, at most three, shown for the SM to change before the email is made (FR-43, v0.26) |
 | Do Training and Office travel cut capacity like leave? | Yes, the same way: a full day gives no capacity, a half day gives half a day for the remaining half (FR-18, v0.25) |
 | How are Training and Office travel shown? | By kind on the planning page (Tab 3 grid and Tab 5 calendar: Training, Travel); as a neutral "Away" on the published page, like leave (FR-20, FR-29, v0.25) |
 | Does the Jira connection card become a fifth accordion section? | No: it stays at the top of JIRA Mapping, always shown, because it decides whether Tabs 2-5 open and shows who is connected (FR-41) |
@@ -702,6 +722,7 @@ No questions open at v0.24. New ones from the pilot SM or the Confluence admin g
 
 | Version | Date | Author | Changes |
 | --- | --- | --- | --- |
+| 0.26 | 2026-12-10 | Shripathi Raman Radhakrishnan | New FR-42 to FR-45: after Publish, an Email summary dialog with up to three risks generated from the plan and editable by the SM, To from the team members' Jira emails (hidden ones named), Download .eml and Copy email of an executive summary (verdict, net capacity, work assigned, remaining, risks, link to the published page) in an Outlook-safe 600px layout; Target Users, User Story US-18, scope, Integration Points, File Structure, five Edge Cases, three verification rows and three resolved decisions |
 | 0.25 | 2026-12-10 | Shripathi Raman Radhakrishnan | Days away come in three kinds, Leave, Training and Office travel, each full day or morning or afternoon, all cutting capacity the same way (FR-18, Calculation Rules Away); FR-30 Mark as choice above the leave grid, kind colour and label, totals split by kind; FR-20 Tab 5 labels Training and Travel; FR-29 published page shows all three as "Away" and leaves the kind out of the snapshot; FR-19 footer "leave, training & travel"; three Edge Cases, two verification rows, two resolved decisions (approved 2026-12-10) |
 | 0.24 | 2026-12-10 | Shripathi Raman Radhakrishnan | New FR-41: Config and JIRA Mapping show their settings as accordion sections with a one-line summary per header, several open at once, set sections open on arrival, and "Needs attention" plus auto-open on Save so no blocking problem is hidden; Config sections ordered Team rules, Locations & office holidays, Story Points to Man-days; JIRA Mapping keeps the Jira connection card at the top and orders Project & Release (renamed from Project & team), Field mapping, Team members, Team & board mapping; User Story US-17, User Experience, three Edge Cases, a verification row and two resolved decisions (approved 2026-12-10) |
 | 0.23 | 2026-12-08 | Shripathi Raman Radhakrishnan | FR-29 the published page adds Capacity (as Tab 4), the read-only Planning calendar with every leave as a neutral "Away" block and office holidays by name, and the sprint tickets of Tab 2 with the plan's markers, after the verdict and around Load per person; older snapshots still open; FR-28 updated to match; FR-34 allocation is a number field (default 100, arrows step 5, 5-100, any whole number); Target Users, Edge Cases, verification rows and resolved questions |
