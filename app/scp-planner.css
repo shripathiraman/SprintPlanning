@@ -735,3 +735,6 @@
 #scp-root .scp-grid__split, #scp-modal .scp-grid__split { font-size: 10.5px; text-align: right; }
 #scp-root .scp-shade--training, #scp-modal .scp-shade--training { background: repeating-linear-gradient(135deg, #ccebe6 0 4px, #f0faf8 4px 8px); color: #134e4a; }
 #scp-root .scp-shade--travel, #scp-modal .scp-shade--travel { background: repeating-linear-gradient(135deg, #f6d3e1 0 4px, #fdf2f7 4px 8px); color: #831843; }
+
+/* Resources & Leave sections (FR-41, PRD v0.26): the card's intro line sits at the top of the section body. */
+#scp-root .scp-acc__intro, #scp-modal .scp-acc__intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; margin-bottom: 12px; }

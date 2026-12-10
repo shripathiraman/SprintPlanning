@@ -100,7 +100,7 @@
     if (errors.length) {
       // Open every section with a problem, Config's and JIRA Mapping's, and show the first on this tab (FR-41).
       var bad = function (t) { return t.SECTIONS.filter(function (id) { return t.attention[id](); }); };
-      var mine = SCP.tabs[S().tab] && SCP.tabs[S().tab].SECTIONS ? SCP.tabs[S().tab] : tab;
+      var mine = S().tab === 'mapping' ? SCP.tabs.mapping : tab;   // Config's or JIRA Mapping's, whichever tab Save was clicked on
       var other = mine === tab ? SCP.tabs.mapping : tab;
       ui.revealSections(bad(mine).concat(other && other.SECTIONS ? bad(other) : []));
       SCP.app.notice('error', 'Save blocked: ' + errors.length + ' item(s) to fix, listed below.');

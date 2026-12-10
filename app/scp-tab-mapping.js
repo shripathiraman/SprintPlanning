@@ -367,6 +367,12 @@
     Object.keys(people).forEach(function (id) {
       if (people[id].total > 100) { errors.push(people[id].name + ' is allocated ' + people[id].total + '% across teams: 100% at most'); }
     });
+    // A member saved before v0.21 may have no location: it blocks Save (FR-34, PRD v0.26).
+    c.teams.forEach(function (t) {
+      t.members.forEach(function (m) {
+        if (!tab.locationName(m.location)) { errors.push('Set a location for ' + m.name + ' in ' + t.name); }
+      });
+    });
     return errors;
   };
 
