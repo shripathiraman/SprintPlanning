@@ -76,7 +76,7 @@
         '<span class="scp-stat__note">Dev ' + ui.esc(remainingText(t.remainingDev, false)) + ' · BA ' + ui.esc(remainingText(t.remainingBa, false)) + '</span></div>' +
       '</div>' +
       '<p class="scp-strip__foot scp-muted" data-test="excludes">Net capacity already excludes: office holidays ' + plain(t.holidays) +
-        ' · personal leave ' + plain(t.leave) + ' · ceremonies ' + ui.esc(cfg().ceremonyPct) + '% ' + plain(t.ceremonies) +
+        ' · leave, training & travel ' + plain(t.leave) + ' · ceremonies ' + ui.esc(cfg().ceremonyPct) + '% ' + plain(t.ceremonies) +
         ' · availability ' + plain(t.availabilityLoss) + ' MD.</p>' +
       '</section>';
   }

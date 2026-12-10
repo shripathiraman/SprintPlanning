@@ -496,7 +496,7 @@ test('US-13 AC-5 afternoon off: Gabriela\'s card runs through the morning of Wed
   var cal = calc.planCalendar(p, CAPCFG);
   var g = rowOf(cal, 'gabriela');
   var abs = g.absences.map(function (a) { return a.s + '-' + a.e + ' ' + a.label; });
-  eq(abs, ['7.5-8 Afternoon']);
+  eq(abs, ['7.5-8 Leave · Afternoon']);   // labelled by kind (FR-20, v0.25)
   eq(geo(g).slice(0, 3), ['NWD-412 0-38 3.2', 'NWD-421 38-75 3.2', 'NWD-421 80-99 1.6']);
   eq([rowOf(cal, 'gabriela').capacity.leave, calc.fmt1(rowOf(cal, 'gabriela').net)], [0.5, '12.3']);
   var am = calc.planCalendar(s26({ tickets: S26TICKETS, cards: [], leave: { gabriela: { '2027-01-13': 'am' } } }), CAPCFG);

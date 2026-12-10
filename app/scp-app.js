@@ -104,6 +104,93 @@
     });
   };
 
+  /* ------------------------------------------------------------------ */
+  /* Accordion sections of Config and JIRA Mapping (FR-41, US-32)        */
+  /* ------------------------------------------------------------------ */
+
+  /**
+   * Whether a section is open. The first time a section is drawn after the
+   * config has loaded, it takes its default: every section is open while no
+   * config is saved on the page, else dflt. From then on it keeps what the
+   * SM left it at for this visit; nothing is saved in the config.
+   */
+  ui.sectionOpen = function (id, dflt) {
+    var st = SCP.state;
+    var open = st.sections;
+    if (open[id] !== undefined) { return open[id]; }
+    var value = !st.configMeta || !!dflt;
+    if (st.configSavedJson !== undefined) { open[id] = value; }   // the config has loaded: keep it
+    return value;
+  };
+
+  /**
+   * One accordion section. o: { id, title (html), summary (text), open,
+   * attention (bool), actions (html of header buttons), body (html),
+   * cls, attrs (extra attributes for the section) }.
+   * The title and summary sit in a button inside the h2, as in the ARIA
+   * accordion pattern; the body is kept in the page, hidden while closed.
+   */
+  ui.section = function (o) {
+    var bodyId = 'scp-sec-' + o.id;
+    return '<section class="scp-card scp-acc' + (o.open ? ' is-open' : '') + (o.cls ? ' ' + o.cls : '') + '" data-section="' + ui.esc(o.id) + '"' + (o.attrs || '') + '>' +
+      '<div class="scp-card__head scp-acc__head">' +
+      '<h2 class="scp-acc__h"><button type="button" class="scp-acc__toggle" data-act="sec-toggle" data-focus="sec-' + ui.esc(o.id) + '"' +
+      ' aria-expanded="' + !!o.open + '" aria-controls="' + bodyId + '">' +
+      '<span class="scp-acc__title">' + o.title + '</span>' +
+      '<span class="scp-acc__sum" data-test="sec-summary">' + ui.esc(o.summary) + '</span></button></h2>' +
+      '<span class="scp-acc__side">' +
+      (o.attention ? '<span class="scp-tag scp-tag--warn" data-test="sec-attention">Needs attention</span>' : '') +
+      (o.actions || '') +
+      '<span class="scp-acc__arrow" aria-hidden="true"></span></span></div>' +
+      '<div class="scp-acc__body" id="' + bodyId + '" role="region" aria-label="' + ui.esc(o.label || '') + '"' + (o.open ? '' : ' hidden') + '>' +
+      o.body + '</div></section>';
+  };
+
+  /**
+   * Header clicks of the sections in body. Call before the tab binds its own
+   * clicks: a header button (Add location, Edit) opens its section and then
+   * does its own work; a click anywhere else on the header opens or closes it.
+   */
+  ui.bindSections = function (body) {
+    body.addEventListener('click', function (e) {
+      var head = e.target.closest('.scp-acc__head');
+      if (!head) { return; }
+      var id = head.closest('[data-section]').getAttribute('data-section');
+      var open = SCP.state.sections;
+      var act = e.target.closest('[data-act]');
+      if (act && act.getAttribute('data-act') !== 'sec-toggle') {
+        open[id] = true;   // the button's own handler re-draws the tab
+        return;
+      }
+      open[id] = !head.closest('[data-section]').classList.contains('is-open');
+      if (!act) {   // the toggle button keeps the focus through the re-draw (data-focus); elsewhere, move it there
+        setTimeout(function () {
+          var b = SCP.state.root.querySelector('[data-focus="sec-' + ui.sel(id) + '"]');
+          if (b) { b.focus(); }
+        }, 0);
+      }
+      SCP.app.render();
+    });
+  };
+
+  /**
+   * After a blocked Save: open every section of ids, then bring the first one
+   * on the open tab into view at its first problem (FR-41).
+   */
+  ui.revealSections = function (ids) {
+    var open = SCP.state.sections;
+    ids.forEach(function (id) { open[id] = true; });
+    SCP.app.render();
+    var root = SCP.state.root;
+    var first = null;
+    ids.some(function (id) { first = root.querySelector('[data-section="' + ui.sel(id) + '"]'); return !!first; });
+    if (!first) { return; }
+    var spot = first.querySelector('.scp-acc__body .is-invalid, .scp-acc__body .scp-bad') || first;
+    if (spot.scrollIntoView) { spot.scrollIntoView({ block: 'center' }); }
+    var field = spot.matches('input, select') ? spot : spot.querySelector('input, select');
+    if (field && !field.disabled) { field.focus({ preventScroll: true }); }
+  };
+
   var LOCK_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="4.5" width="11" height="8" rx="1.5" fill="none" stroke="currentColor"/></svg>';
 
   /* ------------------------------------------------------------------ */
@@ -132,6 +219,7 @@
     conn: { status: 'idle', user: '', error: null },
     jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], releases: [], loading: {} },
     configErrors: null,    // reasons the last Save config was blocked, shown on Config and JIRA Mapping
+    sections: {},          // open (true) or closed (false) accordion sections of Config and JIRA Mapping, this visit only (FR-41)
     tab: 'config',
     planDirty: false,      // plan changed since last Save plan
     saving: false,
@@ -293,6 +381,7 @@
 
   app.setTab = function (id) {
     if (!app.isSettingsTab(id) && !app.tabsOpen()) { return; }
+    if (state.tab !== id && SCP.tabs[id] && SCP.tabs[id].onEnter) { SCP.tabs[id].onEnter(); }
     state.tab = id;
     app.notice('', '');
     app.render();

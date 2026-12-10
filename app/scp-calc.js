@@ -370,6 +370,24 @@
   calc.LEAVE_LABEL = { full: 'Full day', am: 'Morning', pm: 'Afternoon' };
 
   /**
+   * Kinds of a day away (FR-18, PRD v0.25): leave, training or office travel.
+   * All three take the same time out of the sprint. The kind is kept beside the
+   * day in plan.awayType[resource][date]; a day with no kind there is leave, so
+   * plans saved before v0.25 load unchanged.
+   */
+  calc.AWAY_TYPES = ['leave', 'training', 'travel'];
+  calc.AWAY_NAME = { leave: 'Leave', training: 'Training', travel: 'Office travel' };
+  calc.AWAY_SHORT = { leave: 'Leave', training: 'Training', travel: 'Travel' };
+
+  /** Kind of one person's day away: 'leave', 'training', 'travel', or null on a free day. */
+  calc.awayType = function (plan, resourceId, date) {
+    if (!calc.leaveKind(plan, resourceId, date)) { return null; }
+    var m = plan.awayType && plan.awayType[resourceId];
+    var t = m ? m[date] : null;
+    return t === 'training' || t === 'travel' ? t : 'leave';
+  };
+
+  /**
    * Net capacity of one resource (FR-19):
    * (working days - office holidays - leave) x (1 - ceremony %) x availability %.
    * Leave on an office-holiday day is not counted twice.
@@ -379,9 +397,14 @@
   calc.resourceCapacity = function (resource, config, plan) {
     var days = calc.sprintDays(plan, config);
     var hols = calc.sprintHolidays(resource.location, config, plan).map(function (h) { return h.date; });
-    var leave = 0;
+    var leave = 0;                                         // every day away, whatever its kind (v0.25)
+    var byType = { leave: 0, training: 0, travel: 0 };
     days.forEach(function (d) {
-      if (hols.indexOf(d) === -1) { leave += calc.leaveOn(plan, resource.id, d); }
+      if (hols.indexOf(d) === -1) {
+        var on = calc.leaveOn(plan, resource.id, d);
+        leave += on;
+        if (on) { byType[calc.awayType(plan, resource.id, d)] += on; }
+      }
     });
     var avail = isNum(resource.availability) ? resource.availability : 100;
     var base = days.length - hols.length - leave;
@@ -392,6 +415,7 @@
       holidays: hols.length,
       holidayDates: hols,
       leave: leave,
+      awayByType: byType,
       available: base,
       afterCeremonies: afterCer,
       availability: avail,
@@ -450,11 +474,17 @@
     }
     days.forEach(function (d) {
       var k = (holidayDates || []).indexOf(d) === -1 ? calc.leaveKind(plan, resourceId, d) : null;
-      if (k === 'full') {
+      if (k === 'full' && calc.awayType(plan, resourceId, d) === 'leave') {
         if (run) { run.to = d; } else { run = { from: d, to: d }; }
+      } else if (k === 'full') {
+        close();                                   // a full day of training or travel: listed on its own with its kind
+        parts.push(calc.fmtDay(d) + ' (' + calc.AWAY_SHORT[calc.awayType(plan, resourceId, d)] + ' · Full day)');
       } else {
         close();                                   // a free day, holiday or half day ends a run
-        if (k) { parts.push(calc.fmtDay(d) + ' (' + calc.LEAVE_LABEL[k] + ')'); }
+        if (k) {
+          var ty = calc.awayType(plan, resourceId, d);
+          parts.push(calc.fmtDay(d) + ' (' + (ty === 'leave' ? '' : calc.AWAY_SHORT[ty] + ' · ') + calc.LEAVE_LABEL[k] + ')');
+        }
       }
     });
     close();
@@ -638,7 +668,10 @@
       var k = calc.leaveKind(plan, resource.id, d);
       if (k) {
         // A morning off blocks the first half of the day, an afternoon off the second (FR-23).
-        out.push({ s: k === 'pm' ? i + 0.5 : i, e: k === 'am' ? i + 0.5 : i + 1, kind: 'leave', half: k !== 'full', label: calc.LEAVE_LABEL[k] });
+        // Labelled by its kind on the planning page (FR-20, v0.25); the published page shows "Away" (FR-29).
+        var ty = calc.awayType(plan, resource.id, d);
+        out.push({ s: k === 'pm' ? i + 0.5 : i, e: k === 'am' ? i + 0.5 : i + 1, kind: 'leave', type: ty, half: k !== 'full',
+          label: calc.AWAY_SHORT[ty] + (k === 'full' ? '' : ' · ' + calc.LEAVE_LABEL[k]) });
       }
     });
     return out;

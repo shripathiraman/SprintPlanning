@@ -237,7 +237,8 @@
   function laneHtml(cal, lane, cards, absences, extraCls) {
     var n = cal.dates.length;
     var shades = (absences || []).map(function (a) {
-      return '<div class="scp-shade scp-shade--' + a.kind + (a.half ? ' scp-shade--half' : '') + '" style="' + cols(a.s, a.e) + '">' + ui.esc(a.label) + '</div>';
+      return '<div class="scp-shade scp-shade--' + a.kind + (a.type && a.type !== 'leave' ? ' scp-shade--' + a.type : '') + (a.half ? ' scp-shade--half' : '') +
+        '" data-away="' + ui.esc(a.type || '') + '" style="' + cols(a.s, a.e) + '">' + ui.esc(a.label) + '</div>';
     }).join('') + '<div class="scp-shade scp-shade--after" style="' + cols(cal.W, n) + '"></div>';
     var html = cards.map(function (k) {
       return k.parts.map(function (p, i) { return cardHtml(k, p, i, k.parts.length); }).join('');

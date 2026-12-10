@@ -392,6 +392,24 @@
   calc.LEAVE_LABEL = { full: 'Full day', am: 'Morning', pm: 'Afternoon' };
 
   /**
+   * Kinds of a day away (FR-18, PRD v0.25): leave, training or office travel.
+   * All three take the same time out of the sprint. The kind is kept beside the
+   * day in plan.awayType[resource][date]; a day with no kind there is leave, so
+   * plans saved before v0.25 load unchanged.
+   */
+  calc.AWAY_TYPES = ['leave', 'training', 'travel'];
+  calc.AWAY_NAME = { leave: 'Leave', training: 'Training', travel: 'Office travel' };
+  calc.AWAY_SHORT = { leave: 'Leave', training: 'Training', travel: 'Travel' };
+
+  /** Kind of one person's day away: 'leave', 'training', 'travel', or null on a free day. */
+  calc.awayType = function (plan, resourceId, date) {
+    if (!calc.leaveKind(plan, resourceId, date)) { return null; }
+    var m = plan.awayType && plan.awayType[resourceId];
+    var t = m ? m[date] : null;
+    return t === 'training' || t === 'travel' ? t : 'leave';
+  };
+
+  /**
    * Net capacity of one resource (FR-19):
    * (working days - office holidays - leave) x (1 - ceremony %) x availability %.
    * Leave on an office-holiday day is not counted twice.
@@ -401,9 +419,14 @@
   calc.resourceCapacity = function (resource, config, plan) {
     var days = calc.sprintDays(plan, config);
     var hols = calc.sprintHolidays(resource.location, config, plan).map(function (h) { return h.date; });
-    var leave = 0;
+    var leave = 0;                                         // every day away, whatever its kind (v0.25)
+    var byType = { leave: 0, training: 0, travel: 0 };
     days.forEach(function (d) {
-      if (hols.indexOf(d) === -1) { leave += calc.leaveOn(plan, resource.id, d); }
+      if (hols.indexOf(d) === -1) {
+        var on = calc.leaveOn(plan, resource.id, d);
+        leave += on;
+        if (on) { byType[calc.awayType(plan, resource.id, d)] += on; }
+      }
     });
     var avail = isNum(resource.availability) ? resource.availability : 100;
     var base = days.length - hols.length - leave;
@@ -414,6 +437,7 @@
       holidays: hols.length,
       holidayDates: hols,
       leave: leave,
+      awayByType: byType,
       available: base,
       afterCeremonies: afterCer,
       availability: avail,
@@ -472,11 +496,17 @@
     }
     days.forEach(function (d) {
       var k = (holidayDates || []).indexOf(d) === -1 ? calc.leaveKind(plan, resourceId, d) : null;
-      if (k === 'full') {
+      if (k === 'full' && calc.awayType(plan, resourceId, d) === 'leave') {
         if (run) { run.to = d; } else { run = { from: d, to: d }; }
+      } else if (k === 'full') {
+        close();                                   // a full day of training or travel: listed on its own with its kind
+        parts.push(calc.fmtDay(d) + ' (' + calc.AWAY_SHORT[calc.awayType(plan, resourceId, d)] + ' · Full day)');
       } else {
         close();                                   // a free day, holiday or half day ends a run
-        if (k) { parts.push(calc.fmtDay(d) + ' (' + calc.LEAVE_LABEL[k] + ')'); }
+        if (k) {
+          var ty = calc.awayType(plan, resourceId, d);
+          parts.push(calc.fmtDay(d) + ' (' + (ty === 'leave' ? '' : calc.AWAY_SHORT[ty] + ' · ') + calc.LEAVE_LABEL[k] + ')');
+        }
       }
     });
     close();
@@ -660,7 +690,10 @@
       var k = calc.leaveKind(plan, resource.id, d);
       if (k) {
         // A morning off blocks the first half of the day, an afternoon off the second (FR-23).
-        out.push({ s: k === 'pm' ? i + 0.5 : i, e: k === 'am' ? i + 0.5 : i + 1, kind: 'leave', half: k !== 'full', label: calc.LEAVE_LABEL[k] });
+        // Labelled by its kind on the planning page (FR-20, v0.25); the published page shows "Away" (FR-29).
+        var ty = calc.awayType(plan, resource.id, d);
+        out.push({ s: k === 'pm' ? i + 0.5 : i, e: k === 'am' ? i + 0.5 : i + 1, kind: 'leave', type: ty, half: k !== 'full',
+          label: calc.AWAY_SHORT[ty] + (k === 'full' ? '' : ' · ' + calc.LEAVE_LABEL[k]) });
       }
     });
     return out;
@@ -1589,7 +1622,8 @@
 /*
  * scp-tab-config.js — Sprint Capacity Planner · Config tab (US-04 to US-06)
  *
- * Three cards that need no Jira data (PRD v0.11): SP -> MD bands and BA/Dev
+ * Three accordion sections that need no Jira data (PRD v0.11; sections and
+ * their order from PRD v0.24 FR-41, US-32: Team rules, Locations, bands): SP -> MD bands and BA/Dev
  * split (FR-5, FR-6), team rules: working week, ceremony % and load
  * thresholds (FR-7), one set for every team, and locations with yearly
  * office holidays (FR-27). Save config (FR-8) saves this tab and JIRA
@@ -1626,9 +1660,11 @@
   /* Links from other tabs                                               */
   /* ------------------------------------------------------------------ */
 
-  /** Bring the Locations & office holidays card into view (link from Tab 3, US-14 AC-3). */
+  /** Open and bring the Locations & office holidays section into view (link from Tab 3, US-14 AC-3). */
   tab.showLocations = function () {
+    S().sections.locations = true;   // open it if the SM had closed it (FR-41)
     setTimeout(function () {
+      SCP.app.render();
       var el = SCP.state.root && SCP.state.root.querySelector('#scp-locations');
       if (el) {
         if (el.scrollIntoView) { el.scrollIntoView({ block: 'start' }); }
@@ -1683,7 +1719,11 @@
     var errors = tab.validate();
     S().configErrors = errors.length ? errors : null;
     if (errors.length) {
-      SCP.app.render();
+      // Open every section with a problem, Config's and JIRA Mapping's, and show the first on this tab (FR-41).
+      var bad = function (t) { return t.SECTIONS.filter(function (id) { return t.attention[id](); }); };
+      var mine = SCP.tabs[S().tab] && SCP.tabs[S().tab].SECTIONS ? SCP.tabs[S().tab] : tab;
+      var other = mine === tab ? SCP.tabs.mapping : tab;
+      ui.revealSections(bad(mine).concat(other && other.SECTIONS ? bad(other) : []));
       SCP.app.notice('error', 'Save blocked: ' + errors.length + ' item(s) to fix, listed below.');
       return Promise.resolve(false);
     }
@@ -1746,6 +1786,66 @@
     tab.bindSave(head);
   }
 
+  /* --- FR-41 Section summaries and problems -------------------------- */
+
+  /** "Mon–Fri" for a run of days, else the days listed ("Mon, Wed, Fri"). */
+  function weekText(week) {
+    var order = [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return week.indexOf(d) !== -1; });
+    if (!order.length) { return 'no working day'; }
+    var all = [1, 2, 3, 4, 5, 6, 0];
+    var from = all.indexOf(order[0]);
+    var run = order.every(function (d, i) { return all[from + i] === d; });
+    if (run && order.length > 2) { return calc.WEEKDAY_SHORT[order[0]] + '–' + calc.WEEKDAY_SHORT[order[order.length - 1]]; }
+    return order.map(function (d) { return calc.WEEKDAY_SHORT[d]; }).join(', ');
+  }
+
+  /** One line per section, read from the values on screen, saved or not (FR-41). */
+  var summary = tab.summary = {
+    rules: function () {
+      var c = cfg();
+      var t = c.thresholds;
+      var cer = ceremonyBad() ? 'ceremony ' + view.ceremonyRaw + '%' : (ui.isNum(c.ceremonyPct) ? 'ceremony ' + c.ceremonyPct + '%' : 'ceremony not set');
+      return 'BA ' + c.split.ba + ' / Dev ' + c.split.dev + ' · ' + weekText(c.workingWeek) + ' · ' + cer + ' · OK ' + t.under + '–' + t.over + '%';
+    },
+    locations: function () {
+      var locs = cfg().locations || [];
+      if (!locs.length) { return 'not set'; }
+      return locs.map(function (l) { return l.name || 'New location'; }).join(', ') + ' · ' + locs.length + ' location' + (locs.length === 1 ? '' : 's');
+    },
+    bands: function () {
+      var b = cfg().bands;
+      if (!b.length) { return 'not set'; }
+      var v = calc.validateBands(b);
+      var top = Math.max.apply(null, b.map(function (x) { return ui.isNum(x.sp) ? x.sp : 0; }));
+      return b.length + ' band' + (b.length === 1 ? '' : 's') + (v.ok ? ' · cover 1–' + top + ' ✓' : '');
+    }
+  };
+
+  /** Sections holding a value that blocks Save, or a required value that is missing (FR-41). */
+  var attention = tab.attention = {
+    rules: function () {
+      var c = cfg();
+      return !calc.validateSplit(c.split).ok || !calc.validateThresholds(c.thresholds).ok || ceremonyBad() ||
+        !ui.isNum(c.ceremonyPct) || !c.workingWeek.length;
+    },
+    locations: function () {
+      return (cfg().locations || []).some(function (l) { return !String(l.name || '').trim() || holidayErrors(l).length > 0; });
+    },
+    bands: function () { return !calc.validateBands(cfg().bands).ok; }
+  };
+
+  /** Config's sections in page order (FR-41). */
+  tab.SECTIONS = ['rules', 'locations', 'bands'];
+
+  /** Re-write the summaries in place while typing (the tab is re-drawn on change). */
+  function refreshSummaries() {
+    var root = S().root;
+    tab.SECTIONS.forEach(function (id) {
+      var el = root && root.querySelector('[data-section="' + id + '"] [data-test="sec-summary"]');
+      if (el) { el.textContent = summary[id](); }
+    });
+  }
+
   /* --- US-04 / US-05 Team rules ------------------------------------ */
 
   function splitLine() {
@@ -1768,7 +1868,9 @@
     var ceremonyMissing = !ui.isNum(c.ceremonyPct);
     var cBad = ceremonyBad();
     var cShown = view.ceremonyRaw !== null ? view.ceremonyRaw : (ceremonyMissing ? '' : String(c.ceremonyPct));
-    return '<section class="scp-card"><div class="scp-card__head"><h2>Team rules</h2><span class="scp-muted">One set for every team on this page</span></div>' +
+    return ui.section({ id: 'rules', title: 'Team rules', label: 'Team rules', summary: summary.rules(), attention: attention.rules(),
+      open: ui.sectionOpen('rules', true),
+      body: '<div class="scp-hint scp-muted scp-acc__note">One set for every team on this page</div>' +
       '<div class="scp-grid2">' +
       '<div><div class="scp-label">BA / Dev split</div>' +
       '<div class="scp-inline">BA <input class="scp-input scp-input--num" type="number" min="0" max="100" data-act="split" data-key="ba" data-focus="split-ba" value="' + ui.esc(c.split.ba) + '" aria-label="BA %"> %' +
@@ -1785,7 +1887,7 @@
       '<span class="scp-badge scp-badge--ok" data-test="ok-band">OK ' + ui.esc(t.under) + '–' + ui.esc(t.over) + '%</span>' +
       '<span class="scp-badge scp-badge--over">Overloaded &gt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="over" data-focus="th-over" max="' + calc.THRESHOLD_LIMITS.overMax + '" step="1" value="' + ui.esc(t.over) + '" aria-label="Overloaded above %">%</span>' +
       '</div>' + (tv.ok ? '' : '<div class="scp-hint scp-bad">' + ui.esc(tv.message) + '</div>') + '</div>' +
-      '</div></section>';
+      '</div>' });
   }
 
   /* --- US-04 Bands -------------------------------------------------- */
@@ -1817,13 +1919,13 @@
     var head = view.editBands
       ? '<tr><th>SP</th><th>MD band</th><th class="num">MD used</th><th class="num"></th><th class="num"></th></tr>'
       : '<tr><th>SP</th><th>MD band</th><th class="num">MD used</th><th class="num">BA ' + ui.esc(c.split.ba) + '%</th><th class="num">Dev ' + ui.esc(c.split.dev) + '%</th></tr>';
-    return '<section class="scp-card">' +
-      '<div class="scp-card__head"><h2>Story Points → Man-Days</h2><span class="scp-muted">Upper bound is used ' +
-      '<button type="button" class="scp-link" data-act="bands-edit">' + (view.editBands ? 'Done' : 'Edit') + '</button></span></div>' +
+    return ui.section({ id: 'bands', title: 'Story Points → Man-Days', label: 'Story Points to Man-Days', summary: summary.bands(), attention: attention.bands(),
+      open: ui.sectionOpen('bands', false),
+      actions: '<button type="button" class="scp-link" data-act="bands-edit">' + (view.editBands ? 'Done' : 'Edit') + '</button>',
+      body: '<div class="scp-hint scp-muted scp-acc__note">Upper bound is used</div>' +
       '<div class="scp-scroll"><table class="scp-table" data-test="bands"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
       (view.editBands ? '<button type="button" class="scp-link" data-act="band-add">+ Add band</button>' : '') +
-      '<div class="scp-hint ' + (v.ok ? 'scp-good' : 'scp-bad') + '" data-test="bands-msg">' + ui.esc(v.message) + (v.ok ? ' ✓' : '') + '</div>' +
-      '</section>';
+      '<div class="scp-hint ' + (v.ok ? 'scp-good' : 'scp-bad') + '" data-test="bands-msg">' + ui.esc(v.message) + (v.ok ? ' ✓' : '') + '</div>' });
   }
 
   /* --- US-06 Locations ---------------------------------------------- */
@@ -1882,10 +1984,11 @@
         inSprintChip(l) + '</button>' +
         (open ? renderLocationEditor(l) : '') + '</div>';
     }).join('');
-    return '<section class="scp-card" id="scp-locations" data-test="locations-card" tabindex="-1">' +
-      '<div class="scp-card__head"><h2>Locations &amp; office holidays</h2><button type="button" class="scp-btn" data-act="loc-add">Add location</button></div>' +
-      (list || '<div class="scp-muted">No locations yet. Add one per office (e.g. Luxembourg, Chennai) with its holidays for the year.</div>') +
-      '</section>';
+    return ui.section({ id: 'locations', title: 'Locations &amp; office holidays', label: 'Locations and office holidays',
+      summary: summary.locations(), attention: attention.locations(), open: ui.sectionOpen('locations', true),
+      attrs: ' id="scp-locations" data-test="locations-card" tabindex="-1"',
+      actions: '<button type="button" class="scp-btn" data-act="loc-add">Add location</button>',
+      body: list || '<div class="scp-muted">No locations yet. Add one per office (e.g. Luxembourg, Chennai) with its holidays for the year.</div>' });
   }
 
   /* --- Body ---------------------------------------------------------- */
@@ -2021,9 +2124,11 @@
     } else if (act === 'loc-name') {
       findLoc(el.getAttribute('data-loc')).name = el.value;
     }
+    refreshSummaries();
   }
 
   function bind(body) {
+    ui.bindSections(body);
     body.addEventListener('click', onClick);
     body.addEventListener('change', onChange);
     body.addEventListener('input', onInput);
@@ -2035,9 +2140,10 @@
 /*
  * scp-tab-mapping.js — Sprint Capacity Planner · JIRA Mapping tab (US-01 to US-03, US-25 to US-27)
  *
- * Five cards, in this order (PRD v0.11):
+ * The Jira connection card, always shown, then four accordion sections in
+ * this order (PRD v0.11; sections, order and names from PRD v0.24 FR-41, US-32):
  *   Jira connection test (FR-1)
- *   Project & team: project key + Fetch from Jira, issue types to plan, release (FR-2, FR-3, FR-33)
+ *   Project & Release: project key + Fetch from Jira, issue types to plan, release (FR-2, FR-3, FR-33)
  *   Field mapping with type check (FR-4)
  *   Team members with allocation, at most 100% per person across teams (FR-34)
  *   Team & board mapping, a board belongs to one team (FR-35)
@@ -2476,7 +2582,67 @@
       '</div></div></section>';
   }
 
-  /* --- US-02 / US-25 Project & team -------------------------------- */
+  /* --- FR-41 Section summaries and problems -------------------------- */
+
+  /** People over 100% across teams (FR-34). */
+  function overAllocated() {
+    var people = {};
+    cfg().teams.forEach(function (t) {
+      t.members.forEach(function (m) { people[m.id] = (people[m.id] || 0) + m.alloc; });
+    });
+    return Object.keys(people).some(function (id) { return people[id] > 100; });
+  }
+
+  /** One line per section, read from the values on screen, saved or not (FR-41). */
+  var summary = tab.summary = {
+    project: function () {
+      var jc = cfg().jira;
+      if (!jc.projectKey) { return 'not set'; }
+      var n = jc.issueTypes.length;
+      return jc.projectKey + ' · ' + (jc.release ? 'release ' + jc.release.name : 'release not set') + ' · ' + n + ' issue type' + (n === 1 ? '' : 's');
+    },
+    fields: function () {
+      var n = ROLES.filter(function (r) { return !!cfg().fields[r.key]; }).length;
+      return n + ' of ' + ROLES.length + ' fields mapped';
+    },
+    members: function () {
+      var teams = cfg().teams.filter(function (t) { return t.members.length; });
+      if (!teams.length) { return 'not set'; }
+      var n = teams.reduce(function (a, t) { return a + t.members.length; }, 0);
+      return teams.length + ' team' + (teams.length === 1 ? '' : 's') + ' · ' + n + ' member' + (n === 1 ? '' : 's');
+    },
+    boards: function () {
+      var teams = cfg().teams.filter(function (t) { return t.boards && t.boards.length; });
+      if (!teams.length) { return 'not set'; }
+      var n = teams.reduce(function (a, t) { return a + t.boards.length; }, 0);
+      return teams.length + ' team' + (teams.length === 1 ? '' : 's') + ' · ' + n + ' board' + (n === 1 ? '' : 's');
+    }
+  };
+
+  /** Sections holding a value that blocks Save, or a required value that is missing (FR-41). */
+  var attention = tab.attention = {
+    project: function () {
+      var jc = cfg().jira;
+      return tab.isStale() || !!view.projectError || (!!jc.projectKey && (!jc.issueTypes.length || !jc.release));
+    },
+    fields: function () {
+      return ROLES.some(function (r) {
+        var m = cfg().fields[r.key];
+        var f = m && J().fields.filter(function (x) { return x.id === m.id; })[0];
+        return !!(f && !typeOk(r.key, f));
+      });
+    },
+    members: function () {
+      return tab.isStale() || overAllocated() ||
+        cfg().teams.some(function (t) { return t.members.some(function (m) { return !tab.locationName(m.location); }); });
+    },
+    boards: function () { return tab.isStale(); }
+  };
+
+  /** JIRA Mapping's sections in page order; the Jira connection card is not one (FR-41). */
+  tab.SECTIONS = ['project', 'fields', 'members', 'boards'];
+
+  /* --- US-02 / US-25 Project & Release ----------------------------- */
 
   function fmtRelease(r) {
     return r.name + ' · ' + (r.date ? 'release ' + SCP.calc.fmtDay(r.date) + ' ' + r.date.slice(0, 4) : 'no date');
@@ -2532,10 +2698,10 @@
         (J().boards.length || J().teams.length ? ' · ' + J().issueTypes.length + ' issue types, ' + J().releases.length + ' releases, ' +
           J().teams.length + ' teams, ' + J().boards.length + ' boards fetched' : '') + '</div>';
     }
-    return '<section class="scp-card' + (stale ? ' is-stale' : '') + '" data-test="project-card">' +
-      '<div class="scp-card__head"><h2>Project &amp; team</h2>' +
-      (J().loading.project ? '<span class="scp-muted">Loading from Jira…</span>' : '') + '</div>' +
-      '<div class="scp-field"><span>Project key</span><div class="scp-inline">' +
+    return ui.section({ id: 'project', title: 'Project &amp; Release', label: 'Project and Release', summary: summary.project(), attention: attention.project(),
+      open: ui.sectionOpen('project', true), cls: stale ? 'is-stale' : '', attrs: ' data-test="project-card"',
+      actions: J().loading.project ? '<span class="scp-muted">Loading from Jira…</span>' : '',
+      body: '<div class="scp-field"><span>Project key</span><div class="scp-inline">' +
       '<input class="scp-input scp-input--key" data-act="project-key" data-focus="project-key" value="' + ui.esc(typed) + '" placeholder="e.g. NWD"' +
       ' autocomplete="off" spellcheck="false" aria-label="Jira project key"' + (on ? '' : ' disabled') + '>' +
       '<button type="button" class="scp-btn" data-act="fetch"' + (on && typed && !J().loading.project ? '' : ' disabled') + '>Fetch from Jira</button>' +
@@ -2546,8 +2712,7 @@
       (types.length ? '<div class="scp-hint ' + (onCount ? 'scp-muted' : 'scp-bad') + '" data-test="types-msg">' +
         (onCount ? onCount + ' of ' + types.length + ' on: ' + ui.esc(jc.issueTypes.join(', ')) + '.' : 'Switch on at least one issue type: Save is blocked while none is on.') +
         '</div>' : '') + '</fieldset>' +
-      renderRelease(dis) +
-      '</section>';
+      renderRelease(dis) });
   }
 
   /* --- US-03 Field mapping ----------------------------------------- */
@@ -2585,9 +2750,10 @@
         '<td>' + (kind === null ? '' : '<span class="scp-tag">' + (kind ? 'Custom' : 'Standard') + '</span>') + '</td>' +
         '<td>' + check + '</td></tr>';
     }).join('');
-    return '<section class="scp-card"><div class="scp-card__head"><h2>Field mapping</h2></div>' +
-      '<div class="scp-scroll"><table class="scp-table" data-test="field-mapping"><thead><tr><th>Planner role</th><th>Jira field</th><th>Type</th><th>Kind</th><th>Check</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table></div></section>';
+    return ui.section({ id: 'fields', title: 'Field mapping', label: 'Field mapping', summary: summary.fields(), attention: attention.fields(),
+      open: ui.sectionOpen('fields', false),
+      body: '<div class="scp-scroll"><table class="scp-table" data-test="field-mapping"><thead><tr><th>Planner role</th><th>Jira field</th><th>Type</th><th>Kind</th><th>Check</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' });
   }
 
   /* --- US-26 Team members ------------------------------------------- */
@@ -2654,10 +2820,10 @@
         '<div class="scp-teamlist__head"><b>' + ui.esc(t.name) + '</b><span class="scp-muted">' + t.members.length + ' member' + (t.members.length === 1 ? '' : 's') + '</span></div>' +
         '<ul class="scp-members">' + rows + '</ul></div>';
     }).join('');
-    return '<section class="scp-card" data-test="members-card">' +
-      '<div class="scp-card__head"><h2>Team members</h2><span class="scp-muted">Teams found on ' + ui.esc(cfg().jira.projectKey || 'the project') + '’s open tickets</span></div>' +
-      form + (lists || '<div class="scp-muted">No members yet. Pick a team, find a person and set their allocation.</div>') +
-      '</section>';
+    return ui.section({ id: 'members', title: 'Team members', label: 'Team members', summary: summary.members(), attention: attention.members(),
+      open: ui.sectionOpen('members', false), attrs: ' data-test="members-card"',
+      body: '<div class="scp-hint scp-muted scp-acc__note">Teams found on ' + ui.esc(cfg().jira.projectKey || 'the project') + '’s open tickets</div>' +
+      form + (lists || '<div class="scp-muted">No members yet. Pick a team, find a person and set their allocation.</div>') });
   }
 
   /* --- US-27 Team & board mapping ----------------------------------- */
@@ -2682,11 +2848,11 @@
         free.map(function (b) { return '<option value="' + ui.esc(b.id) + '">' + ui.esc(b.name) + '</option>'; }).join('') +
         '</select></div></div>';
     }).join('');
-    return '<section class="scp-card" data-test="boards-card">' +
-      '<div class="scp-card__head"><h2>Team &amp; board mapping</h2><span class="scp-muted">A board belongs to one team</span></div>' +
+    return ui.section({ id: 'boards', title: 'Team &amp; board mapping', label: 'Team and board mapping', summary: summary.boards(), attention: attention.boards(),
+      open: ui.sectionOpen('boards', false), attrs: ' data-test="boards-card"',
+      body: '<div class="scp-hint scp-muted scp-acc__note">A board belongs to one team</div>' +
       (rows || '<div class="scp-muted">Fetch a project to map its boards to its teams.</div>') +
-      '<div class="scp-hint scp-muted">Each team’s future sprints in Sprint Tickets come from its own boards only. A team with no board can’t be planned.</div>' +
-      '</section>';
+      '<div class="scp-hint scp-muted">Each team’s future sprints in Sprint Tickets come from its own boards only. A team with no board can’t be planned.</div>' });
   }
 
   tab.render = function (head, body) {
@@ -2856,6 +3022,7 @@
   }
 
   function bind(body) {
+    ui.bindSections(body);
     body.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target.getAttribute('data-act') === 'project-key') {
         e.preventDefault();
@@ -3827,8 +3994,12 @@
 
   var view = {
     oneOffError: null,     // why the last one-off holiday was refused (US-14)
-    addError: null         // why the last "Add resource" was refused
+    addError: null,        // why the last "Add resource" was refused
+    awayType: 'leave'      // Mark as: the kind the next leave-grid clicks enter (FR-30, v0.25)
   };
+
+  /** Mark as starts at Leave each time the tab is opened (FR-30). */
+  tab.onEnter = function () { view.awayType = 'leave'; };
 
   function S() { return SCP.state; }
   function cfg() { return SCP.state.config; }
@@ -4053,6 +4224,7 @@
       var hols = {};
       calc.sprintHolidays(r.location, cfg(), p).forEach(function (h) { hols[h.date] = h.name; });
       var total = 0;
+      var byType = { leave: 0, training: 0, travel: 0 };
       var cells = days.map(function (d) {
         var when = calc.fmtDay(d);
         if (hols[d]) {
@@ -4060,22 +4232,41 @@
             '" aria-label="' + ui.esc(r.name + ', ' + when + ': office holiday') + '">HOL</button>';
         }
         var k = calc.leaveKind(p, r.id, d);
-        total += calc.leaveOn(p, r.id, d);
+        var on = calc.leaveOn(p, r.id, d);
+        var ty = k ? calc.awayType(p, r.id, d) : null;
+        total += on;
+        if (on) { byType[ty] += on; }
         var label = k ? calc.LEAVE_LABEL[k] : '';
-        return '<button type="button" class="scp-leave' + (k ? ' is-' + k : '') + '" data-act="leave" data-id="' + ui.esc(r.id) +
-          '" data-date="' + d + '" data-focus="leave-' + ui.esc(r.id) + '-' + d + '" aria-label="' + ui.esc(r.name + ', ' + when + ': ' + (label || 'working')) + '">' +
-          label + '</button>';
+        // Training and travel say their kind in words as well as colour (FR-30, v0.25).
+        var kindTag = ty && ty !== 'leave' ? '<span class="scp-leave__kind">' + calc.AWAY_SHORT[ty] + '</span>' : '';
+        return '<button type="button" class="scp-leave' + (k ? ' is-' + k : '') + (ty && ty !== 'leave' ? ' is-' + ty : '') + '" data-act="leave" data-id="' + ui.esc(r.id) +
+          '" data-date="' + d + '" data-away="' + (ty || '') + '" data-focus="leave-' + ui.esc(r.id) + '-' + d + '" aria-label="' +
+          ui.esc(r.name + ', ' + when + ': ' + (label ? calc.AWAY_NAME[ty] + ', ' + label : 'working')) + '">' +
+          kindTag + '<span class="scp-leave__part">' + label + '</span></button>';
       }).join('');
+      // Total days away, split by kind once a day is not plain leave (FR-30, US-13 AC-9).
+      var kinds = calc.AWAY_TYPES.filter(function (t) { return byType[t]; });
+      var split = kinds.length > 1 || (kinds.length === 1 && kinds[0] !== 'leave')
+        ? '<span class="scp-grid__split scp-muted" data-test="leave-split">' +
+          kinds.map(function (t) { return t + ' ' + calc.fmt1(byType[t]).replace(/\.0$/, ''); }).join(' · ') + '</span>' : '';
       return '<div class="scp-grid__row" data-test="leave-row" data-id="' + ui.esc(r.id) + '">' +
         '<span class="scp-grid__name">' + ui.esc(r.name) + (r.location ? ' <span class="scp-muted">· ' + ui.esc(locationName(r.location)) + '</span>' : '') + '</span>' +
-        cells + '<b class="num" data-test="leave-total">' + calc.fmt1(total) + '</b></div>';
+        cells + '<span class="num scp-grid__total"><b data-test="leave-total">' + calc.fmt1(total) + '</b>' + split + '</span></div>';
     }).join('');
-    var cols = 'grid-template-columns: var(--scp-leave-name, 170px) repeat(' + days.length + ', minmax(var(--scp-leave-day, 54px), 1fr)) 80px';
+    var cols = 'grid-template-columns: var(--scp-leave-name, 170px) repeat(' + days.length + ', minmax(var(--scp-leave-day, 54px), 1fr)) 96px';
     return '<section class="scp-card" data-test="leave">' +
-      '<div class="scp-card__head"><div><h2>Leave</h2><div class="scp-muted">Click a day: free → Full day → Morning → Afternoon → free. Office holidays are locked.</div></div>' +
-      '<div class="scp-legend"><span><i class="scp-sw scp-sw--full"></i>Full day</span><span><i class="scp-sw scp-sw--am"></i>Morning</span><span><i class="scp-sw scp-sw--pm"></i>Afternoon</span><span><i class="scp-sw scp-sw--hol"></i>Office holiday</span></div></div>' +
+      '<div class="scp-card__head"><div><h2>Leave</h2><div class="scp-muted">Choose what to mark, then click a day: free → Full day → Morning → Afternoon → free. Office holidays are locked.</div></div>' +
+      '<div class="scp-legend"><span><i class="scp-sw scp-sw--full"></i>Full day</span><span><i class="scp-sw scp-sw--am"></i>Morning</span><span><i class="scp-sw scp-sw--pm"></i>Afternoon</span>' +
+      '<span><i class="scp-sw scp-sw--training"></i>Training</span><span><i class="scp-sw scp-sw--travel"></i>Office travel</span><span><i class="scp-sw scp-sw--hol"></i>Office holiday</span></div></div>' +
+      // Mark as: the kind the next clicks enter (FR-30, US-13 AC-6, v0.25).
+      '<div class="scp-markas" role="radiogroup" aria-label="Mark as" data-test="mark-as"><span class="scp-label">Mark as</span>' +
+      calc.AWAY_TYPES.map(function (t) {
+        var on = view.awayType === t;
+        return '<button type="button" role="radio" aria-checked="' + on + '" class="scp-markas__opt scp-markas__opt--' + t + (on ? ' is-on' : '') +
+          '" data-act="mark-as" data-type="' + t + '" data-focus="mark-as-' + t + '">' + calc.AWAY_NAME[t] + '</button>';
+      }).join('') + '</div>' +
       '<div class="scp-scroll"><div class="scp-grid">' +
-      '<div class="scp-grid__row scp-grid__head" style="' + cols + '"><span></span>' + head + '<span class="num">Leave days</span></div>' +
+      '<div class="scp-grid__row scp-grid__head" style="' + cols + '"><span></span>' + head + '<span class="num">Days away</span></div>' +
       rows.replace(/class="scp-grid__row" data-test="leave-row"/g, 'class="scp-grid__row" style="' + cols + '" data-test="leave-row"') +
       '</div></div></section>';
   }
@@ -4155,16 +4346,27 @@
     p.resources = p.resources.filter(function (r) { return r.id !== id; });
     if (p.removed.indexOf(id) === -1) { p.removed.push(id); }
     delete p.leave[id];
+    if (p.awayType) { delete p.awayType[id]; }
     changed();
   }
 
-  /** Free -> Full day -> Morning -> Afternoon -> free (FR-30, US-13 AC-1). */
+  /**
+   * Free -> Full day -> Morning -> Afternoon -> free (FR-30, US-13 AC-1), in the
+   * kind chosen in Mark as; a day of another kind starts again at Full day in the
+   * chosen kind (US-13 AC-8). The kind sits in plan.awayType; leave is not stored.
+   */
   var NEXT_LEAVE = { none: 1, full: 'am', am: 'pm', pm: null };
   function cycleLeave(id, date) {
     var p = plan();
     var l = p.leave[id] || (p.leave[id] = {});
-    var next = NEXT_LEAVE[calc.leaveKind(p, id, date) || 'none'];
+    var now = calc.leaveKind(p, id, date);
+    var want = view.awayType;
+    var next = now && calc.awayType(p, id, date) !== want ? 1 : NEXT_LEAVE[now || 'none'];
+    var types = p.awayType || (p.awayType = {});
+    var mine = types[id] || (types[id] = {});
     if (next) { l[date] = next; } else { delete l[date]; }
+    if (next && want !== 'leave') { mine[date] = want; } else { delete mine[date]; }
+    if (!Object.keys(mine).length) { delete types[id]; }
     changed();
   }
 
@@ -4211,6 +4413,9 @@
     var p = plan();
     if (act === 'leave') {
       cycleLeave(id, el.getAttribute('data-date'));
+    } else if (act === 'mark-as') {
+      view.awayType = el.getAttribute('data-type');
+      setTimeout(function () { SCP.app.render(); }, 0);
     } else if (act === 'confirm') {
       find(p.resources, id).notInTeam = false;
       if (p.team.indexOf(id) === -1) { p.team.push(id); }
@@ -4349,7 +4554,7 @@
         '<span class="scp-stat__note">Dev ' + ui.esc(remainingText(t.remainingDev, false)) + ' · BA ' + ui.esc(remainingText(t.remainingBa, false)) + '</span></div>' +
       '</div>' +
       '<p class="scp-strip__foot scp-muted" data-test="excludes">Net capacity already excludes: office holidays ' + plain(t.holidays) +
-        ' · personal leave ' + plain(t.leave) + ' · ceremonies ' + ui.esc(cfg().ceremonyPct) + '% ' + plain(t.ceremonies) +
+        ' · leave, training & travel ' + plain(t.leave) + ' · ceremonies ' + ui.esc(cfg().ceremonyPct) + '% ' + plain(t.ceremonies) +
         ' · availability ' + plain(t.availabilityLoss) + ' MD.</p>' +
       '</section>';
   }
@@ -4680,7 +4885,8 @@
   function laneHtml(cal, lane, cards, absences, extraCls) {
     var n = cal.dates.length;
     var shades = (absences || []).map(function (a) {
-      return '<div class="scp-shade scp-shade--' + a.kind + (a.half ? ' scp-shade--half' : '') + '" style="' + cols(a.s, a.e) + '">' + ui.esc(a.label) + '</div>';
+      return '<div class="scp-shade scp-shade--' + a.kind + (a.type && a.type !== 'leave' ? ' scp-shade--' + a.type : '') + (a.half ? ' scp-shade--half' : '') +
+        '" data-away="' + ui.esc(a.type || '') + '" style="' + cols(a.s, a.e) + '">' + ui.esc(a.label) + '</div>';
     }).join('') + '<div class="scp-shade scp-shade--after" style="' + cols(cal.W, n) + '"></div>';
     var html = cards.map(function (k) {
       return k.parts.map(function (p, i) { return cardHtml(k, p, i, k.parts.length); }).join('');
@@ -5242,7 +5448,7 @@
           (c.unassigned > 0 ? f1(c.unassigned) + ' MD not yet on a person' : 'all on a person') + '</small></div>' +
         '<div class="scpv-tile scpv-tile--rem' + (over ? ' scpv-tile--over' : '') + '" data-test="view-remaining"><span>Remaining capacity</span><b>' + remText(c.remaining) + ' MD</b><small>Dev ' +
           remText(c.dev.remaining) + ' · BA ' + remText(c.ba.remaining) + '</small></div></div>' +
-        '<p class="scpv-note" data-test="view-excludes">Net capacity already excludes: office holidays ' + f1(x.holidays) + ' · personal leave ' + f1(x.leave) +
+        '<p class="scpv-note" data-test="view-excludes">Net capacity already excludes: office holidays ' + f1(x.holidays) + ' · time away ' + f1(x.leave) +
           ' · ceremonies ' + esc(x.ceremonyPct) + '% ' + f1(x.ceremonies) + ' · availability ' + f1(x.availability) + ' MD.</p>' +
         '<div class="scpv-scroll"><table class="scpv-table" data-test="view-captable"><thead><tr><th>Resource</th><th>Role</th><th>Location</th><th class="num">Net MD</th><th class="num">Work assigned</th><th class="num">Remaining</th></tr></thead>' +
         '<tbody>' + rows + '</tbody><tfoot><tr><th scope="row" colspan="3">Sprint total</th><td class="num">' + f1(c.net) + '</td><td class="num">' + f1(c.assigned) +
@@ -5803,6 +6009,93 @@
     });
   };
 
+  /* ------------------------------------------------------------------ */
+  /* Accordion sections of Config and JIRA Mapping (FR-41, US-32)        */
+  /* ------------------------------------------------------------------ */
+
+  /**
+   * Whether a section is open. The first time a section is drawn after the
+   * config has loaded, it takes its default: every section is open while no
+   * config is saved on the page, else dflt. From then on it keeps what the
+   * SM left it at for this visit; nothing is saved in the config.
+   */
+  ui.sectionOpen = function (id, dflt) {
+    var st = SCP.state;
+    var open = st.sections;
+    if (open[id] !== undefined) { return open[id]; }
+    var value = !st.configMeta || !!dflt;
+    if (st.configSavedJson !== undefined) { open[id] = value; }   // the config has loaded: keep it
+    return value;
+  };
+
+  /**
+   * One accordion section. o: { id, title (html), summary (text), open,
+   * attention (bool), actions (html of header buttons), body (html),
+   * cls, attrs (extra attributes for the section) }.
+   * The title and summary sit in a button inside the h2, as in the ARIA
+   * accordion pattern; the body is kept in the page, hidden while closed.
+   */
+  ui.section = function (o) {
+    var bodyId = 'scp-sec-' + o.id;
+    return '<section class="scp-card scp-acc' + (o.open ? ' is-open' : '') + (o.cls ? ' ' + o.cls : '') + '" data-section="' + ui.esc(o.id) + '"' + (o.attrs || '') + '>' +
+      '<div class="scp-card__head scp-acc__head">' +
+      '<h2 class="scp-acc__h"><button type="button" class="scp-acc__toggle" data-act="sec-toggle" data-focus="sec-' + ui.esc(o.id) + '"' +
+      ' aria-expanded="' + !!o.open + '" aria-controls="' + bodyId + '">' +
+      '<span class="scp-acc__title">' + o.title + '</span>' +
+      '<span class="scp-acc__sum" data-test="sec-summary">' + ui.esc(o.summary) + '</span></button></h2>' +
+      '<span class="scp-acc__side">' +
+      (o.attention ? '<span class="scp-tag scp-tag--warn" data-test="sec-attention">Needs attention</span>' : '') +
+      (o.actions || '') +
+      '<span class="scp-acc__arrow" aria-hidden="true"></span></span></div>' +
+      '<div class="scp-acc__body" id="' + bodyId + '" role="region" aria-label="' + ui.esc(o.label || '') + '"' + (o.open ? '' : ' hidden') + '>' +
+      o.body + '</div></section>';
+  };
+
+  /**
+   * Header clicks of the sections in body. Call before the tab binds its own
+   * clicks: a header button (Add location, Edit) opens its section and then
+   * does its own work; a click anywhere else on the header opens or closes it.
+   */
+  ui.bindSections = function (body) {
+    body.addEventListener('click', function (e) {
+      var head = e.target.closest('.scp-acc__head');
+      if (!head) { return; }
+      var id = head.closest('[data-section]').getAttribute('data-section');
+      var open = SCP.state.sections;
+      var act = e.target.closest('[data-act]');
+      if (act && act.getAttribute('data-act') !== 'sec-toggle') {
+        open[id] = true;   // the button's own handler re-draws the tab
+        return;
+      }
+      open[id] = !head.closest('[data-section]').classList.contains('is-open');
+      if (!act) {   // the toggle button keeps the focus through the re-draw (data-focus); elsewhere, move it there
+        setTimeout(function () {
+          var b = SCP.state.root.querySelector('[data-focus="sec-' + ui.sel(id) + '"]');
+          if (b) { b.focus(); }
+        }, 0);
+      }
+      SCP.app.render();
+    });
+  };
+
+  /**
+   * After a blocked Save: open every section of ids, then bring the first one
+   * on the open tab into view at its first problem (FR-41).
+   */
+  ui.revealSections = function (ids) {
+    var open = SCP.state.sections;
+    ids.forEach(function (id) { open[id] = true; });
+    SCP.app.render();
+    var root = SCP.state.root;
+    var first = null;
+    ids.some(function (id) { first = root.querySelector('[data-section="' + ui.sel(id) + '"]'); return !!first; });
+    if (!first) { return; }
+    var spot = first.querySelector('.scp-acc__body .is-invalid, .scp-acc__body .scp-bad') || first;
+    if (spot.scrollIntoView) { spot.scrollIntoView({ block: 'center' }); }
+    var field = spot.matches('input, select') ? spot : spot.querySelector('input, select');
+    if (field && !field.disabled) { field.focus({ preventScroll: true }); }
+  };
+
   var LOCK_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="4.5" width="11" height="8" rx="1.5" fill="none" stroke="currentColor"/></svg>';
 
   /* ------------------------------------------------------------------ */
@@ -5831,6 +6124,7 @@
     conn: { status: 'idle', user: '', error: null },
     jira: { boards: [], sprints: [], issueTypes: [], fields: [], teams: [], releases: [], loading: {} },
     configErrors: null,    // reasons the last Save config was blocked, shown on Config and JIRA Mapping
+    sections: {},          // open (true) or closed (false) accordion sections of Config and JIRA Mapping, this visit only (FR-41)
     tab: 'config',
     planDirty: false,      // plan changed since last Save plan
     saving: false,
@@ -5992,6 +6286,7 @@
 
   app.setTab = function (id) {
     if (!app.isSettingsTab(id) && !app.tabsOpen()) { return; }
+    if (state.tab !== id && SCP.tabs[id] && SCP.tabs[id].onEnter) { SCP.tabs[id].onEnter(); }
     state.tab = id;
     app.notice('', '');
     app.render();

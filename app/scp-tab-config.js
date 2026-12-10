@@ -1,7 +1,8 @@
 /*
  * scp-tab-config.js — Sprint Capacity Planner · Config tab (US-04 to US-06)
  *
- * Three cards that need no Jira data (PRD v0.11): SP -> MD bands and BA/Dev
+ * Three accordion sections that need no Jira data (PRD v0.11; sections and
+ * their order from PRD v0.24 FR-41, US-32: Team rules, Locations, bands): SP -> MD bands and BA/Dev
  * split (FR-5, FR-6), team rules: working week, ceremony % and load
  * thresholds (FR-7), one set for every team, and locations with yearly
  * office holidays (FR-27). Save config (FR-8) saves this tab and JIRA
@@ -38,9 +39,11 @@
   /* Links from other tabs                                               */
   /* ------------------------------------------------------------------ */
 
-  /** Bring the Locations & office holidays card into view (link from Tab 3, US-14 AC-3). */
+  /** Open and bring the Locations & office holidays section into view (link from Tab 3, US-14 AC-3). */
   tab.showLocations = function () {
+    S().sections.locations = true;   // open it if the SM had closed it (FR-41)
     setTimeout(function () {
+      SCP.app.render();
       var el = SCP.state.root && SCP.state.root.querySelector('#scp-locations');
       if (el) {
         if (el.scrollIntoView) { el.scrollIntoView({ block: 'start' }); }
@@ -95,7 +98,11 @@
     var errors = tab.validate();
     S().configErrors = errors.length ? errors : null;
     if (errors.length) {
-      SCP.app.render();
+      // Open every section with a problem, Config's and JIRA Mapping's, and show the first on this tab (FR-41).
+      var bad = function (t) { return t.SECTIONS.filter(function (id) { return t.attention[id](); }); };
+      var mine = SCP.tabs[S().tab] && SCP.tabs[S().tab].SECTIONS ? SCP.tabs[S().tab] : tab;
+      var other = mine === tab ? SCP.tabs.mapping : tab;
+      ui.revealSections(bad(mine).concat(other && other.SECTIONS ? bad(other) : []));
       SCP.app.notice('error', 'Save blocked: ' + errors.length + ' item(s) to fix, listed below.');
       return Promise.resolve(false);
     }
@@ -158,6 +165,66 @@
     tab.bindSave(head);
   }
 
+  /* --- FR-41 Section summaries and problems -------------------------- */
+
+  /** "Mon–Fri" for a run of days, else the days listed ("Mon, Wed, Fri"). */
+  function weekText(week) {
+    var order = [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return week.indexOf(d) !== -1; });
+    if (!order.length) { return 'no working day'; }
+    var all = [1, 2, 3, 4, 5, 6, 0];
+    var from = all.indexOf(order[0]);
+    var run = order.every(function (d, i) { return all[from + i] === d; });
+    if (run && order.length > 2) { return calc.WEEKDAY_SHORT[order[0]] + '–' + calc.WEEKDAY_SHORT[order[order.length - 1]]; }
+    return order.map(function (d) { return calc.WEEKDAY_SHORT[d]; }).join(', ');
+  }
+
+  /** One line per section, read from the values on screen, saved or not (FR-41). */
+  var summary = tab.summary = {
+    rules: function () {
+      var c = cfg();
+      var t = c.thresholds;
+      var cer = ceremonyBad() ? 'ceremony ' + view.ceremonyRaw + '%' : (ui.isNum(c.ceremonyPct) ? 'ceremony ' + c.ceremonyPct + '%' : 'ceremony not set');
+      return 'BA ' + c.split.ba + ' / Dev ' + c.split.dev + ' · ' + weekText(c.workingWeek) + ' · ' + cer + ' · OK ' + t.under + '–' + t.over + '%';
+    },
+    locations: function () {
+      var locs = cfg().locations || [];
+      if (!locs.length) { return 'not set'; }
+      return locs.map(function (l) { return l.name || 'New location'; }).join(', ') + ' · ' + locs.length + ' location' + (locs.length === 1 ? '' : 's');
+    },
+    bands: function () {
+      var b = cfg().bands;
+      if (!b.length) { return 'not set'; }
+      var v = calc.validateBands(b);
+      var top = Math.max.apply(null, b.map(function (x) { return ui.isNum(x.sp) ? x.sp : 0; }));
+      return b.length + ' band' + (b.length === 1 ? '' : 's') + (v.ok ? ' · cover 1–' + top + ' ✓' : '');
+    }
+  };
+
+  /** Sections holding a value that blocks Save, or a required value that is missing (FR-41). */
+  var attention = tab.attention = {
+    rules: function () {
+      var c = cfg();
+      return !calc.validateSplit(c.split).ok || !calc.validateThresholds(c.thresholds).ok || ceremonyBad() ||
+        !ui.isNum(c.ceremonyPct) || !c.workingWeek.length;
+    },
+    locations: function () {
+      return (cfg().locations || []).some(function (l) { return !String(l.name || '').trim() || holidayErrors(l).length > 0; });
+    },
+    bands: function () { return !calc.validateBands(cfg().bands).ok; }
+  };
+
+  /** Config's sections in page order (FR-41). */
+  tab.SECTIONS = ['rules', 'locations', 'bands'];
+
+  /** Re-write the summaries in place while typing (the tab is re-drawn on change). */
+  function refreshSummaries() {
+    var root = S().root;
+    tab.SECTIONS.forEach(function (id) {
+      var el = root && root.querySelector('[data-section="' + id + '"] [data-test="sec-summary"]');
+      if (el) { el.textContent = summary[id](); }
+    });
+  }
+
   /* --- US-04 / US-05 Team rules ------------------------------------ */
 
   function splitLine() {
@@ -180,7 +247,9 @@
     var ceremonyMissing = !ui.isNum(c.ceremonyPct);
     var cBad = ceremonyBad();
     var cShown = view.ceremonyRaw !== null ? view.ceremonyRaw : (ceremonyMissing ? '' : String(c.ceremonyPct));
-    return '<section class="scp-card"><div class="scp-card__head"><h2>Team rules</h2><span class="scp-muted">One set for every team on this page</span></div>' +
+    return ui.section({ id: 'rules', title: 'Team rules', label: 'Team rules', summary: summary.rules(), attention: attention.rules(),
+      open: ui.sectionOpen('rules', true),
+      body: '<div class="scp-hint scp-muted scp-acc__note">One set for every team on this page</div>' +
       '<div class="scp-grid2">' +
       '<div><div class="scp-label">BA / Dev split</div>' +
       '<div class="scp-inline">BA <input class="scp-input scp-input--num" type="number" min="0" max="100" data-act="split" data-key="ba" data-focus="split-ba" value="' + ui.esc(c.split.ba) + '" aria-label="BA %"> %' +
@@ -197,7 +266,7 @@
       '<span class="scp-badge scp-badge--ok" data-test="ok-band">OK ' + ui.esc(t.under) + '–' + ui.esc(t.over) + '%</span>' +
       '<span class="scp-badge scp-badge--over">Overloaded &gt; <input class="scp-input scp-input--tiny" type="number" data-act="threshold" data-key="over" data-focus="th-over" max="' + calc.THRESHOLD_LIMITS.overMax + '" step="1" value="' + ui.esc(t.over) + '" aria-label="Overloaded above %">%</span>' +
       '</div>' + (tv.ok ? '' : '<div class="scp-hint scp-bad">' + ui.esc(tv.message) + '</div>') + '</div>' +
-      '</div></section>';
+      '</div>' });
   }
 
   /* --- US-04 Bands -------------------------------------------------- */
@@ -229,13 +298,13 @@
     var head = view.editBands
       ? '<tr><th>SP</th><th>MD band</th><th class="num">MD used</th><th class="num"></th><th class="num"></th></tr>'
       : '<tr><th>SP</th><th>MD band</th><th class="num">MD used</th><th class="num">BA ' + ui.esc(c.split.ba) + '%</th><th class="num">Dev ' + ui.esc(c.split.dev) + '%</th></tr>';
-    return '<section class="scp-card">' +
-      '<div class="scp-card__head"><h2>Story Points → Man-Days</h2><span class="scp-muted">Upper bound is used ' +
-      '<button type="button" class="scp-link" data-act="bands-edit">' + (view.editBands ? 'Done' : 'Edit') + '</button></span></div>' +
+    return ui.section({ id: 'bands', title: 'Story Points → Man-Days', label: 'Story Points to Man-Days', summary: summary.bands(), attention: attention.bands(),
+      open: ui.sectionOpen('bands', false),
+      actions: '<button type="button" class="scp-link" data-act="bands-edit">' + (view.editBands ? 'Done' : 'Edit') + '</button>',
+      body: '<div class="scp-hint scp-muted scp-acc__note">Upper bound is used</div>' +
       '<div class="scp-scroll"><table class="scp-table" data-test="bands"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
       (view.editBands ? '<button type="button" class="scp-link" data-act="band-add">+ Add band</button>' : '') +
-      '<div class="scp-hint ' + (v.ok ? 'scp-good' : 'scp-bad') + '" data-test="bands-msg">' + ui.esc(v.message) + (v.ok ? ' ✓' : '') + '</div>' +
-      '</section>';
+      '<div class="scp-hint ' + (v.ok ? 'scp-good' : 'scp-bad') + '" data-test="bands-msg">' + ui.esc(v.message) + (v.ok ? ' ✓' : '') + '</div>' });
   }
 
   /* --- US-06 Locations ---------------------------------------------- */
@@ -294,10 +363,11 @@
         inSprintChip(l) + '</button>' +
         (open ? renderLocationEditor(l) : '') + '</div>';
     }).join('');
-    return '<section class="scp-card" id="scp-locations" data-test="locations-card" tabindex="-1">' +
-      '<div class="scp-card__head"><h2>Locations &amp; office holidays</h2><button type="button" class="scp-btn" data-act="loc-add">Add location</button></div>' +
-      (list || '<div class="scp-muted">No locations yet. Add one per office (e.g. Luxembourg, Chennai) with its holidays for the year.</div>') +
-      '</section>';
+    return ui.section({ id: 'locations', title: 'Locations &amp; office holidays', label: 'Locations and office holidays',
+      summary: summary.locations(), attention: attention.locations(), open: ui.sectionOpen('locations', true),
+      attrs: ' id="scp-locations" data-test="locations-card" tabindex="-1"',
+      actions: '<button type="button" class="scp-btn" data-act="loc-add">Add location</button>',
+      body: list || '<div class="scp-muted">No locations yet. Add one per office (e.g. Luxembourg, Chennai) with its holidays for the year.</div>' });
   }
 
   /* --- Body ---------------------------------------------------------- */
@@ -433,9 +503,11 @@
     } else if (act === 'loc-name') {
       findLoc(el.getAttribute('data-loc')).name = el.value;
     }
+    refreshSummaries();
   }
 
   function bind(body) {
+    ui.bindSections(body);
     body.addEventListener('click', onClick);
     body.addEventListener('change', onChange);
     body.addEventListener('input', onInput);
