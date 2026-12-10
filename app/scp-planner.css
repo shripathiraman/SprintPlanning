@@ -495,6 +495,24 @@
 #scp-root .scp-confirm__foot, #scp-modal .scp-confirm__foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--scp-line); background: #f9fafb;
   border-radius: 0 0 12px 12px; }
 
+
+/* ---- Summary email after Publish (FR-42 to FR-45) ---- */
+#scp-root .scp-btn--sm, #scp-modal .scp-btn--sm { padding: 3px 10px; font-size: 12px; }
+#scp-root .scp-notice .scp-btn--sm { margin-left: 8px; vertical-align: baseline; }
+#scp-modal .scp-confirm.scp-email { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+#scp-modal .scp-email__body { padding: 12px 22px 16px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+#scp-modal .scp-email__field { display: flex; flex-direction: column; gap: 4px; }
+#scp-modal .scp-email__label { font-size: 12px; font-weight: 700; color: var(--scp-muted); text-transform: uppercase; letter-spacing: .4px; }
+#scp-modal .scp-email__hint { font-size: 12px; font-weight: 400; color: var(--scp-muted); text-transform: none; letter-spacing: 0; }
+#scp-modal .scp-email__to { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
+#scp-modal .scp-email__risk { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+#scp-modal .scp-email__risk .scp-input { flex: 1 1 auto; min-width: 0; }
+#scp-modal .scp-email__preview { width: 100%; height: 320px; border: 1px solid var(--scp-line); border-radius: 8px; background: var(--scp-bg); }
+#scp-modal .scp-email__msg:empty { display: none; }
+#scp-modal .scp-email__msg { padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+#scp-modal .scp-email__msg--ok { background: var(--scp-ok-bg); color: var(--scp-ok); }
+#scp-modal .scp-email__msg--warn { background: var(--scp-warn-bg); color: var(--scp-warn); }
+
 /* ---- No permission to add attachments: nothing can be saved (as the Release Impact admin tool) ---- */
 #scp-root .scp-topbar, #scp-modal .scp-topbar { gap: 16px; align-items: center; flex-wrap: wrap; }
 #scp-root .scp-nowrite, #scp-modal .scp-nowrite { color: #b54708; font-size: 13px; font-weight: 600; }

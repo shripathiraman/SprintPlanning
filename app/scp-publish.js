@@ -1,5 +1,6 @@
 /*
  * scp-publish.js — Sprint Capacity Planner · Publish to team (FR-29, US-23, US-24)
+ *   and the summary email after Publish (FR-42 to FR-45, US-33)
  *
  * Publish makes the plan readable by the whole team without exposing leave:
  *
@@ -686,8 +687,10 @@
       s.publishing = false;
       // The plan only: unsaved Config changes are not saved by Publish (PRD v0.17).
       return SCP.app.savePlan(false, { planOnly: true }).then(function () {
+        lastPublished = { url: page.url, title: page.title };
         SCP.app.notice('ok', 'Published to <a href="' + ui.esc(ui.safeUrl(page.url)) + '" target="_blank" rel="noopener" data-test="published-link">' +
-          ui.esc(page.title) + '</a>, readable by everyone who can view it. A day off shows only as “Away”; leave types, availability % and notes are not on it.');
+          ui.esc(page.title) + '</a>, readable by everyone who can view it. A day off shows only as “Away”; leave types, availability % and notes are not on it.' +
+          ' <button type="button" class="scp-btn scp-btn--sm" data-act="email-summary">Email summary</button>');
         return page;
       });
     }).catch(function (err) {
@@ -698,4 +701,443 @@
       return null;
     });
   };
+
+  /* ------------------------------------------------------------------ */
+  /* Summary email after Publish (FR-42 to FR-45, US-33, PRD v0.27)      */
+  /* ------------------------------------------------------------------ */
+
+  /*
+   * After a successful Publish, the success message carries an Email summary
+   * button (FR-42). It opens a dialog inside the page with up to three risks
+   * generated from the plan, which the SM can change (FR-43), the To line from
+   * the team members' Jira emails (FR-44), a preview, Download .eml and Copy
+   * email (FR-45). The email is an executive summary: no person's days away,
+   * availability, role split, tickets or names. Nothing in the dialog is saved.
+   */
+
+  var EMAIL = {
+    maxRisks: 3,
+    maxLen: 200,
+    colours: {
+      bg: '#f5f6f8', card: '#ffffff', line: '#e4e7ec', text: '#101828', muted: '#667085',
+      primary: '#1d4ed8',
+      feasible: { fg: '#166534', bg: '#e3f4e8' },
+      atRisk: { fg: '#854d0e', bg: '#fef3c7' },
+      notFeasible: { fg: '#b42318', bg: '#fde4e1' }
+    },
+    status: { feasible: 'Feasible', atRisk: 'At risk', notFeasible: 'Not feasible' },
+    font: 'Segoe UI, Helvetica, Arial, sans-serif'
+  };
+
+  /** The page published last in this visit: { url, title } (FR-42). */
+  var lastPublished = null;
+
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+  /**
+   * Up to three risks from the plan, in the order of FR-43: roles over their
+   * capacity, the number of people above 100%, work on no person, flagged
+   * tickets, people with work but no working time left. Counts, never names.
+   */
+  publish.emailRisks = function (cal) {
+    var calc = SCP.calc;
+    var v = cal.verdict;
+    var out = [];
+    v.gaps.forEach(function (g) {
+      var role = g.role === 'dev' ? 'Dev' : 'BA';
+      out.push(role + ' work is ' + calc.fmt1(g.gap) + ' MD over ' + role + ' capacity');
+    });
+    if (v.over.length) {
+      out.push(v.over.length === 1 ? '1 person is planned above their capacity'
+        : v.over.length + ' people are planned above their capacity');
+    }
+    var un = cal.unassigned.reduce(function (s, k) { return s + k.md; }, 0);
+    if (un > 0.05) { out.push(calc.fmt1(un) + ' MD of work is not yet on a person'); }
+    if (cal.flagged.length) {
+      out.push(cal.flagged.length === 1 ? '1 ticket has missing Story Points, Dev or BA'
+        : cal.flagged.length + ' tickets have missing Story Points, Dev or BA');
+    }
+    if (v.onAbsence.length) {
+      out.push(v.onAbsence.length === 1 ? '1 person has work planned but no working time left in the sprint'
+        : v.onAbsence.length + ' people have work planned but no working time left in the sprint');
+    }
+    return out.slice(0, EMAIL.maxRisks);
+  };
+
+  /** An absolute link for the email: Confluence gives a path on this site. */
+  function absolute(url) {
+    var u = ui.safeUrl(url);
+    return /^\//.test(u) ? window.location.origin + u : u;
+  }
+
+  /** What the email shows, from the open plan and the page just published (FR-45). */
+  publish.emailModel = function (page) {
+    var s = S();
+    var plan = s.plan;
+    var calc = SCP.calc;
+    var cal = calc.planCalendar(plan, s.config);
+    var t = cal.capacity.totals;
+    var pub = plan.published || {};
+    return {
+      squad: publish.squad(),
+      sprint: plan.sprint.name,
+      dates: calc.fmtRange(plan.sprint.start, plan.sprint.end),
+      workingDays: cal.W,
+      status: cal.verdict.status,
+      // The verdict's own sentence, without the status the badge already shows ("At risk — …").
+      verdict: SCP.tabs.calendar.verdictText(cal).title.replace(/^[^\u2014]*\u2014\s*/, '').replace(/^./, function (c) { return c.toUpperCase(); }),
+      net: calc.fmt1(t.net),
+      assigned: calc.fmt1(t.planned),
+      remaining: calc.fmt1(Math.abs(t.remaining)),
+      over: t.remaining < -0.05,
+      url: absolute(page.url),
+      publishedBy: pub.by || SCP.store.currentUser() || '',
+      publishedAt: pub.at || new Date().toISOString(),
+      risks: publish.emailRisks(cal)
+    };
+  };
+
+  publish.emailSubject = function (m) {
+    return 'Sprint plan: ' + m.sprint + ' - ' + m.squad;
+  };
+
+  /**
+   * The email body: tables and inline styles only, 600px wide, so Outlook
+   * (which ignores most CSS) shows it as designed (FR-45).
+   */
+  publish.emailHtml = function (m, risks) {
+    var c = EMAIL.colours;
+    var v = c[m.status] || c.atRisk;
+    var e = ui.esc;
+    var font = 'font-family:' + EMAIL.font + ';';
+    function fig(label, value, colour) {
+      return '<td width="33%" valign="top" style="padding:14px 16px;border:1px solid ' + c.line + ';background:' + c.card + ';">' +
+        '<div style="' + font + 'font-size:12px;color:' + c.muted + ';text-transform:uppercase;letter-spacing:.4px;">' + e(label) + '</div>' +
+        '<div style="' + font + 'font-size:22px;font-weight:700;color:' + (colour || c.text) + ';padding-top:4px;">' + e(value) + ' MD</div></td>';
+    }
+    var riskRows = risks.length ? risks.map(function (r) {
+      return '<tr><td width="18" valign="top" style="' + font + 'font-size:14px;color:' + v.fg + ';padding:3px 0;">&#9679;</td>' +
+        '<td style="' + font + 'font-size:14px;color:' + c.text + ';padding:3px 0;line-height:20px;">' + e(r) + '</td></tr>';
+    }).join('') : '<tr><td style="' + font + 'font-size:14px;color:' + c.muted + ';padding:3px 0;">No open risks</td></tr>';
+    var when = ui.fmtWhen(m.publishedAt);
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>' + e(publish.emailSubject(m)) + '</title></head>' +
+      '<body style="margin:0;padding:0;background:' + c.bg + ';">' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' + c.bg + ';">' +
+      '<tr><td align="center" style="padding:24px 12px;">' +
+      '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:' + c.card + ';border:1px solid ' + c.line + ';">' +
+      // Header band
+      '<tr><td style="background:' + c.primary + ';padding:22px 28px;">' +
+      '<div style="' + font + 'font-size:12px;color:#dbe6fd;text-transform:uppercase;letter-spacing:.6px;">Sprint plan published</div>' +
+      '<div style="' + font + 'font-size:22px;font-weight:700;color:#ffffff;padding-top:6px;">' + e(m.sprint) + ' - ' + e(m.squad) + '</div>' +
+      '<div style="' + font + 'font-size:14px;color:#dbe6fd;padding-top:4px;">' + e(m.dates) + ' · ' + e(plural(m.workingDays, 'working day', 'working days')) + '</div>' +
+      '</td></tr>' +
+      // Verdict
+      '<tr><td style="padding:22px 28px 6px;">' +
+      '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>' +
+      '<td style="background:' + v.bg + ';border:1px solid ' + v.fg + ';padding:6px 14px;' + font + 'font-size:14px;font-weight:700;color:' + v.fg + ';">' +
+      e(EMAIL.status[m.status] || m.status) + '</td></tr></table>' +
+      '<div style="' + font + 'font-size:14px;color:' + c.muted + ';padding-top:10px;">' + e(m.verdict) + '</div>' +
+      '</td></tr>' +
+      // Figures
+      '<tr><td style="padding:16px 28px 6px;">' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>' +
+      fig('Net capacity', m.net) + fig('Work assigned', m.assigned) +
+      fig(m.over ? 'Over by' : 'Remaining', m.remaining, m.over ? c.notFeasible.fg : c.feasible.fg) +
+      '</tr></table></td></tr>' +
+      // Risks
+      '<tr><td style="padding:18px 28px 4px;">' +
+      '<div style="' + font + 'font-size:15px;font-weight:700;color:' + c.text + ';padding-bottom:6px;">Key risks</div>' +
+      '<table role="presentation" cellpadding="0" cellspacing="0" border="0">' + riskRows + '</table>' +
+      '</td></tr>' +
+      // Button
+      '<tr><td style="padding:22px 28px 26px;">' +
+      '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>' +
+      '<td style="background:' + c.primary + ';">' +
+      '<a href="' + e(m.url) + '" target="_blank" style="display:inline-block;padding:12px 22px;' + font + 'font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">' +
+      'View the full plan in Confluence</a></td></tr></table>' +
+      '</td></tr>' +
+      // Footer
+      '<tr><td style="padding:14px 28px;border-top:1px solid ' + c.line + ';background:#f9fafb;' + font + 'font-size:12px;color:' + c.muted + ';">' +
+      'Published by ' + e(m.publishedBy || 'the Scrum Master') + (when ? ' on ' + e(when) : '') +
+      '</td></tr>' +
+      '</table></td></tr></table></body></html>';
+  };
+
+  /** The plain-text copy that goes with the HTML (FR-45). */
+  publish.emailText = function (m, risks) {
+    var when = ui.fmtWhen(m.publishedAt);
+    return [
+      m.sprint + ' - ' + m.squad,
+      m.dates + ' · ' + plural(m.workingDays, 'working day', 'working days'),
+      '',
+      'Verdict: ' + (EMAIL.status[m.status] || m.status),
+      m.verdict,
+      '',
+      'Net capacity: ' + m.net + ' MD',
+      'Work assigned: ' + m.assigned + ' MD',
+      (m.over ? 'Over by: ' : 'Remaining: ') + m.remaining + ' MD',
+      '',
+      'Key risks:'
+    ].concat(risks.length ? risks.map(function (r) { return '- ' + r; }) : ['No open risks']).concat([
+      '',
+      'View the full plan in Confluence: ' + m.url,
+      '',
+      'Published by ' + (m.publishedBy || 'the Scrum Master') + (when ? ' on ' + when : '')
+    ]).join('\r\n');
+  };
+
+  /** Base64 of a string's UTF-8 bytes, in lines of 76 (MIME). */
+  function b64(text) {
+    var bytes = new TextEncoder().encode(text);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin).replace(/(.{76})/g, '$1\r\n');
+  }
+
+  /** A header value in RFC 2047 encoding when it is not plain ASCII. */
+  function headerWord(text) {
+    return /^[\x20-\x7e]*$/.test(text) ? text : '=?UTF-8?B?' + b64(text).replace(/\r\n/g, '') + '?=';
+  }
+
+  /**
+   * The .eml: To, Subject, X-Unsent (Outlook opens it as a new email ready to
+   * send) and an HTML part with a plain-text copy (FR-45).
+   */
+  publish.eml = function (to, subject, html, text) {
+    var boundary = 'scp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+    return [
+      'To: ' + to.join(', '),
+      'Subject: ' + headerWord(subject),
+      'X-Unsent: 1',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/alternative; boundary="' + boundary + '"',
+      '',
+      '--' + boundary,
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      b64(text),
+      '--' + boundary,
+      'Content-Type: text/html; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      b64(html),
+      '--' + boundary + '--',
+      ''
+    ].join('\r\n');
+  };
+
+  /** "Sprint 26 - Squad Orion - plan summary.eml", without characters a file name may not hold. */
+  publish.emlName = function (m) {
+    return (m.sprint + ' - ' + m.squad + ' - plan summary').replace(/[\\/:*?"<>|]+/g, '_') + '.eml';
+  };
+
+  /** An address Jira really gives: hidden or masked ones ("ana at example dot com") do not count (FR-44). */
+  function realEmail(a) {
+    return typeof a === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.trim());
+  }
+
+  /**
+   * To from Jira (FR-44): each member of the plan's team, read one by one.
+   * Resolves { to: [addresses], missing: [names], failed: bool }.
+   */
+  publish.memberEmails = function () {
+    var team = (S().config.teams || []).filter(function (t) { return t.name === publish.squad(); })[0];
+    var members = team ? team.members : [];
+    return Promise.all(members.map(function (mb) {
+      return SCP.jira.get('/rest/api/2/user?username=' + encodeURIComponent(mb.id)).then(function (u) {
+        return { name: mb.name, email: u && realEmail(u.emailAddress) ? u.emailAddress.trim() : '' };
+      }, function () { return { name: mb.name, email: '', failed: true }; });
+    })).then(function (list) {
+      var to = [];
+      list.forEach(function (x) { if (x.email && to.indexOf(x.email) === -1) { to.push(x.email); } });
+      return {
+        to: to,
+        missing: list.filter(function (x) { return !x.email; }).map(function (x) { return x.name; }),
+        failed: list.length > 0 && list.every(function (x) { return x.failed; }),
+        members: list.length
+      };
+    });
+  };
+
+  /** Put text on the clipboard: HTML with a plain-text copy where the browser allows it. */
+  function clip(html, text) {
+    if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write) {
+      var item = {};
+      if (html) { item['text/html'] = new Blob([html], { type: 'text/html' }); }
+      item['text/plain'] = new Blob([text], { type: 'text/plain' });
+      return navigator.clipboard.write([new ClipboardItem(item)]);
+    }
+    if (!html && navigator.clipboard && navigator.clipboard.writeText) { return navigator.clipboard.writeText(text); }
+    return Promise.reject(new Error('no clipboard'));
+  }
+
+  /** Select the preview's body, then try the browser's own copy (FR-45 fallback). */
+  function selectPreview(frame) {
+    try {
+      var doc = frame.contentDocument;
+      var range = doc.createRange();
+      range.selectNodeContents(doc.body);
+      var sel = doc.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      frame.focus();
+      return doc.execCommand('copy');
+    } catch {
+      return false;
+    }
+  }
+
+  /** The Email summary dialog (FR-42 to FR-45). */
+  publish.openEmail = function () {
+    if (!lastPublished || !S().plan) { return null; }
+    var m = publish.emailModel(lastPublished);
+    var risks = m.risks.slice();
+    var rcpt = { to: [], missing: [], loading: true };
+    var host = document.createElement('div');
+    host.id = 'scp-modal';
+    host.className = 'scp';
+    host.innerHTML = '<dialog class="scp-confirm scp-email" data-test="email-dialog" aria-labelledby="scp-email-title">' +
+      '<h2 class="scp-confirm__title" id="scp-email-title">Email summary</h2>' +
+      '<div class="scp-email__body">' +
+      '<div class="scp-email__field"><div class="scp-email__label">To</div><div data-test="email-to"></div></div>' +
+      '<div class="scp-email__field"><div class="scp-email__label">Subject</div><div data-test="email-subject">' + ui.esc(publish.emailSubject(m)) + '</div></div>' +
+      '<div class="scp-email__field"><div class="scp-email__label">Key risks <span class="scp-email__hint">(at most ' + EMAIL.maxRisks + '; change them before you download or copy)</span></div>' +
+      '<div data-test="email-risks"></div></div>' +
+      '<div class="scp-email__label">Preview</div>' +
+      '<iframe class="scp-email__preview" data-test="email-preview" title="Email preview" sandbox="allow-same-origin"></iframe>' +
+      '<div class="scp-email__msg" data-test="email-msg" role="status"></div>' +
+      '</div>' +
+      '<div class="scp-confirm__foot">' +
+      '<button type="button" class="scp-btn" data-act="email-close">Close</button>' +
+      '<button type="button" class="scp-btn" data-act="email-copy">Copy email</button>' +
+      '<button type="button" class="scp-btn scp-btn--primary" data-act="email-download">Download .eml</button>' +
+      '</div></dialog>';
+    document.body.appendChild(host);
+    var dlg = host.firstChild;
+    var frame = dlg.querySelector('[data-test=email-preview]');
+
+    function q(sel) { return dlg.querySelector(sel); }
+    function say(kind, text) {
+      var el = q('[data-test=email-msg]');
+      el.className = 'scp-email__msg' + (text ? ' scp-email__msg--' + kind : '');
+      el.textContent = text || '';
+    }
+    function kept() {
+      return risks.map(function (r) { return r.trim(); }).filter(Boolean);
+    }
+    function preview() {
+      frame.srcdoc = publish.emailHtml(m, kept());
+    }
+    function drawTo() {
+      var el = q('[data-test=email-to]');
+      if (rcpt.loading) { el.innerHTML = '<span class="scp-email__hint">Reading the team’s emails from Jira…</span>'; return; }
+      var html = rcpt.to.length
+        ? '<div class="scp-email__to"><span data-test="email-to-list">' + ui.esc(rcpt.to.join('; ')) + '</span>' +
+          '<button type="button" class="scp-btn scp-btn--sm" data-act="email-copy-to">Copy addresses</button></div>'
+        : '<div class="scp-email__hint" data-test="email-to-empty">' +
+          (rcpt.failed ? 'Jira could not be asked for the team’s emails. ' : 'Jira gives no email for anyone in ' + ui.esc(m.squad) + '. ') +
+          'Add the recipients in your mail app.</div>';
+      if (rcpt.missing.length && !rcpt.failed) {
+        html += '<div class="scp-email__hint" data-test="email-missing">No email from Jira: ' + ui.esc(rcpt.missing.join(', ')) +
+          '. Add them in your mail app.</div>';
+      }
+      html += '<div class="scp-email__hint">Add management and anyone outside the team in your mail app.</div>';
+      el.innerHTML = html;
+      var b = q('[data-act=email-copy-to]');
+      if (b) {
+        b.addEventListener('click', function () {
+          clip('', rcpt.to.join('; ')).then(function () { say('ok', 'Addresses copied.'); },
+            function () { say('warn', 'The browser did not allow copying. Select the addresses and copy them by hand.'); });
+        });
+      }
+    }
+    function drawRisks() {
+      var el = q('[data-test=email-risks]');
+      el.innerHTML = risks.map(function (r, i) {
+        return '<div class="scp-email__risk"><input type="text" class="scp-input" data-act="email-risk" data-i="' + i + '" maxlength="' + EMAIL.maxLen + '"' +
+          ' aria-label="Risk ' + (i + 1) + '" value="' + ui.esc(r) + '">' +
+          '<button type="button" class="scp-btn scp-btn--sm" data-act="email-risk-del" data-i="' + i + '" aria-label="Delete risk ' + (i + 1) + '">Delete</button></div>';
+      }).join('') +
+        (risks.length ? '' : '<div class="scp-email__hint" data-test="email-no-risks">No open risks: the email says so.</div>') +
+        '<button type="button" class="scp-btn scp-btn--sm" data-act="email-risk-add"' + (risks.length >= EMAIL.maxRisks ? ' disabled' : '') + '>Add a risk</button>';
+      el.querySelectorAll('[data-act=email-risk]').forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          risks[+inp.getAttribute('data-i')] = inp.value.slice(0, EMAIL.maxLen);
+          preview();
+        });
+      });
+      el.querySelectorAll('[data-act=email-risk-del]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          risks.splice(+b.getAttribute('data-i'), 1);
+          drawRisks();
+          preview();
+        });
+      });
+      q('[data-act=email-risk-add]').addEventListener('click', function () {
+        if (risks.length >= EMAIL.maxRisks) { return; }
+        risks.push('');
+        drawRisks();
+        var last = el.querySelectorAll('[data-act=email-risk]');
+        last[last.length - 1].focus();
+      });
+    }
+    function close() {
+      try { if (dlg.open && dlg.close) { dlg.close(); } } catch { /* already closed */ }
+      if (host.parentNode) { host.parentNode.removeChild(host); }
+    }
+
+    q('[data-act=email-close]').addEventListener('click', close);
+    dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(); });   // Esc
+    q('[data-act=email-download]').addEventListener('click', function () {
+      var r = kept();
+      var file = publish.eml(rcpt.to, publish.emailSubject(m), publish.emailHtml(m, r), publish.emailText(m, r));
+      var blob = new Blob([file], { type: 'message/rfc822' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = publish.emlName(m);
+      a.setAttribute('data-test', 'email-eml');
+      host.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) { a.parentNode.removeChild(a); } }, 1000);
+      say('ok', 'Downloaded “' + a.download + '”. Open it to get a new email ready to send.');
+    });
+    q('[data-act=email-copy]').addEventListener('click', function () {
+      var r = kept();
+      clip(publish.emailHtml(m, r), publish.emailText(m, r)).then(function () {
+        say('ok', 'Email copied. Paste it into a new email; it keeps its layout.');
+      }, function () {
+        if (selectPreview(frame)) {
+          say('ok', 'Email copied. Paste it into a new email; it keeps its layout.');
+        } else {
+          say('warn', 'The browser did not allow copying. The preview is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
+        }
+      });
+    });
+
+    drawTo();
+    drawRisks();
+    preview();
+    if (typeof dlg.showModal === 'function') { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
+    q('[data-act=email-close]').focus();
+
+    return publish.memberEmails().then(function (r) {
+      rcpt = r;
+      drawTo();
+      return dlg;
+    }, function () {
+      rcpt = { to: [], missing: [], failed: true };
+      drawTo();
+      return dlg;
+    });
+  };
+
+  // The success message is redrawn from its HTML, so its button is answered here (FR-42).
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#scp-root [data-act="email-summary"]') : null;
+    if (b) { publish.openEmail(); }
+  });
 }(window.SCP = window.SCP || {}));
