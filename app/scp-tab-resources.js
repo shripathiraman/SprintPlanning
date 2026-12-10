@@ -385,10 +385,12 @@
       var sprint = calc.sprintDays(p, cfg());
       p.resources.forEach(function (r) {
         var mine = 0;
-        sprint.forEach(function (d) { mine += calc.leaveOn(p, r.id, d); });
+        // A day away that is now an office holiday does not count, as in the grid and in capacity.
+        var hols = calc.sprintHolidays(r.location, cfg(), p).map(function (h) { return h.date; });
+        sprint.forEach(function (d) { if (hols.indexOf(d) === -1) { mine += calc.leaveOn(p, r.id, d); } });
         if (mine) { people += 1; total += mine; }
       });
-      return total ? calc.fmt1(total).replace(/\.0$/, '') + ' days away · ' + plural(people, 'person', 'people') : 'no days away';
+      return total ? calc.fmt1(total).replace(/\.0$/, '') + (total === 1 ? ' day' : ' days') + ' away · ' + plural(people, 'person', 'people') : 'no days away';
     },
     holidays: function () {
       var rows = tab.holidayRows();

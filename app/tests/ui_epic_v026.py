@@ -57,6 +57,17 @@ def _(app):
     check(sections(app)["holidays"][1] == "none in this sprint", sections(app)["holidays"])
 
 
+
+@test("US-32 AC-13 A day away that later becomes an office holiday is not counted in the Leave summary")
+def _(app):
+    start(app)
+    app.page.click("[data-focus='leave-priya-2027-01-13']")
+    app.settle()
+    check(sections(app)["leave"][1] == "1 day away · 1 person", sections(app)["leave"])
+    app.page.evaluate("() => { SCP.state.config.locations.find(l => l.id === 'ch').holidays.push({date: '2027-01-13', name: 'Bhogi'}); SCP.app.render(); }")
+    app.settle()
+    check(sections(app)["leave"][1] == "no days away", sections(app)["leave"])
+
 @test("US-32 AC-14 Resources says 'Needs attention' while a person has no location, and stops once set")
 def _(app):
     start(app, with_last_plan=False)
